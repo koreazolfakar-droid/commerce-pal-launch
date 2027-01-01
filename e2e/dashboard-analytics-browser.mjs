@@ -258,7 +258,11 @@ try {
       await page
         .locator(".analytics-periods button")
         .first()
-        .evaluate((el) => el.getBoundingClientRect().height >= 44),
+        // A finger's size on touch layouts; the shared 28px segment beside a mouse.
+        .evaluate(
+          (el, touch) => el.getBoundingClientRect().height >= (touch ? 44 : 28),
+          width < 1024,
+        ),
       true,
     );
     if (width === 320) {

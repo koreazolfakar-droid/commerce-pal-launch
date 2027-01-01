@@ -7,7 +7,8 @@ export function readQueryValue<T extends QueryValue>(
   allowed?: readonly T[],
 ): T {
   const raw = params.get(key);
-  if (raw == null || raw.length > 500) return fallback;
+  // Long enough for a list of brand ids, short enough for any address bar.
+  if (raw == null || raw.length > 4000) return fallback;
   let value: QueryValue = raw;
   if (typeof fallback === "number") {
     value = Number(raw);

@@ -1,3 +1,4 @@
+import "@/dashboard/styles/tools.css";
 import {
   BackgroundTool,
   Choice,
@@ -14,6 +15,7 @@ import {
   type View,
 } from "@/dashboard/components/image-editor/ImageStage";
 import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
+import { useSay } from "@/dashboard/hooks/useSay";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   autoArrange,
@@ -80,6 +82,7 @@ type EditorOptions = {
 };
 
 type EditorRequest = {
+  id: number;
   source: File | string;
   options: EditorOptions;
   resolve: (file: File | null) => void;
@@ -133,11 +136,6 @@ const TOOLS = [
 const STORE_TOOL = { id: "store", label: "In store", icon: Store } as const;
 type ToolId = (typeof TOOLS)[number]["id"] | "store";
 
-const ICON_BUTTON =
-  "grid size-11 shrink-0 place-items-center rounded-lg text-foreground transition-colors hover:bg-muted disabled:opacity-35";
-const TEXT_BUTTON =
-  "h-11 shrink-0 rounded-lg px-3 text-[13px] font-semibold transition-colors disabled:opacity-35";
-
 function SmartImageEditorDialog({
   request,
   onDone,
@@ -146,6 +144,7 @@ function SmartImageEditorDialog({
   onDone: (file: File | null) => void;
 }) {
   const { t } = useLanguage();
+  const say = useSay();
   const { options, source } = request;
   const preset = options.preset ?? "square";
   const isHeroPreset = preset === "hero-desktop" || preset === "hero-mobile";
@@ -351,7 +350,7 @@ function SmartImageEditorDialog({
   // The host page's own rules reach in here (gaps between form blocks, a width
   // limit on phone dialogs); `!` keeps the editor on the full screen.
   return (
-    <div className="fixed inset-0 z-[140] m-0! grid place-items-center bg-slate-950/65 md:p-4">
+    <div className="te-back m-0!">
       <div
         ref={dialogRef}
         role="dialog"
@@ -360,48 +359,46 @@ function SmartImageEditorDialog({
         tabIndex={-1}
         onPointerDownCapture={startGesture}
         onKeyDownCapture={onKeyDownCapture}
-        className="flex h-[100dvh] w-full flex-col overflow-hidden bg-card text-foreground outline-none max-md:max-w-none! md:h-[min(720px,calc(100dvh-2rem))] md:max-w-5xl md:rounded-2xl md:shadow-2xl"
+        className="te-editor max-md:max-w-none!"
       >
-        <header className="flex shrink-0 items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)] md:px-3">
-          <button
-            type="button"
-            onClick={() => onDone(null)}
-            disabled={saving}
-            className={ICON_BUTTON}
-            aria-label={t("Close image editor")}
-          >
-            <X className="size-5" aria-hidden="true" />
-          </button>
-          <h2 className="min-w-0 flex-1 truncate py-3.5 text-[15px] font-semibold">
-            {t(options.title ?? "Adjust image")}
-          </h2>
+        <header className="te-head">
+          <h2>{t(options.title ?? "Adjust image")}</h2>
           {/* Undo points back in time, which is to the left in both languages. */}
           <div dir="ltr" className="flex">
             <button
               type="button"
               onClick={() => step(undo)}
               disabled={!history?.past.length || saving}
-              className={ICON_BUTTON}
+              className="te-icon"
               aria-label={t("Undo")}
               title={t("Undo")}
             >
-              <Undo2 className="size-5" aria-hidden="true" />
+              <Undo2 aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => step(redo)}
               disabled={!history?.future.length || saving}
-              className={ICON_BUTTON}
+              className="te-icon"
               aria-label={t("Redo")}
               title={t("Redo")}
             >
-              <Redo2 className="size-5" aria-hidden="true" />
+              <Redo2 aria-hidden="true" />
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => onDone(null)}
+            disabled={saving}
+            className="te-icon"
+            aria-label={t("Close image editor")}
+          >
+            <X aria-hidden="true" />
+          </button>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+          <div className="te-canvas flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="relative min-h-0 flex-1 p-3 pb-0 md:p-6 md:pb-2">
               {view && tool === "store" ? (
                 <StorefrontPreview view={view} mode={storeMode} />
@@ -416,11 +413,8 @@ function SmartImageEditorDialog({
               ) : null}
               {(!ready && !error) || cutting ? (
                 <div className="pointer-events-none absolute inset-0 grid place-items-center">
-                  <span className="grid size-11 place-items-center rounded-full bg-card shadow-md">
-                    <Loader2
-                      className="size-5 animate-spin text-primary"
-                      aria-label={t("Loading…")}
-                    />
+                  <span className="te-wait">
+                    <Loader2 className="animate-spin" aria-label={t("Loading…")} />
                   </span>
                 </div>
               ) : null}
@@ -431,11 +425,11 @@ function SmartImageEditorDialog({
                 aria-pressed={comparing}
                 onClick={() => setComparing(!comparing)}
                 disabled={!ready || saving}
-                className={`${TEXT_BUTTON} ${comparing ? "bg-primary text-primary-foreground" : "border border-border bg-card text-foreground hover:bg-muted"}`}
+                className="te-button"
               >
                 {t("Before")}
               </button>
-              <p className="min-w-0 text-center text-xs leading-4 text-muted-foreground">
+              <p className="sc-muted min-w-0 text-center">
                 {comparing
                   ? t("The picture before your edits")
                   : tool === "store"
@@ -446,19 +440,15 @@ function SmartImageEditorDialog({
                 type="button"
                 onClick={() => opened && apply(opened)}
                 disabled={!history?.past.length || saving}
-                className={`${TEXT_BUTTON} text-foreground hover:bg-muted`}
+                className="te-button is-ghost"
               >
                 {t("Reset")}
               </button>
             </div>
           </div>
 
-          <div className="flex max-h-[60%] shrink-0 flex-col border-t border-border md:max-h-none md:w-[340px] md:border-s md:border-t-0">
-            <div
-              role="group"
-              aria-label={t("Editing tools")}
-              className="order-2 flex shrink-0 border-t border-border px-1 md:order-none md:border-b md:border-t-0"
-            >
+          <div className="te-side">
+            <div role="group" aria-label={t("Editing tools")} className="te-tabs">
               {tools.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -469,17 +459,14 @@ function SmartImageEditorDialog({
                     setTool(id);
                     setComparing(false);
                   }}
-                  className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${
-                    tool === id ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                  }`}
                 >
-                  <Icon className="size-5" aria-hidden="true" />
-                  <span className="max-w-full truncate">{t(label)}</span>
+                  <Icon aria-hidden="true" />
+                  <span>{t(label)}</span>
                 </button>
               ))}
             </div>
 
-            <div className="min-h-[9.5rem] overflow-y-auto overscroll-contain px-4 py-2.5 md:min-h-0 md:flex-1 md:py-4 [@media(max-height:480px)]:min-h-0">
+            <div className="te-tool">
               {state && picture ? (
                 <fieldset disabled={saving} className="contents">
                   {tool === "size" ? (
@@ -526,10 +513,10 @@ function SmartImageEditorDialog({
               ) : null}
             </div>
 
-            <div className="order-3 shrink-0 border-t border-border p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:p-4">
+            <div className="te-foot">
               {error ? (
-                <p role="alert" className="pb-2 text-[13px] font-medium text-destructive">
-                  {t(error)}
+                <p role="alert" className="sc-notice" data-tone="bad">
+                  {say(error)}
                 </p>
               ) : null}
               <button
@@ -537,12 +524,12 @@ function SmartImageEditorDialog({
                 data-testid="image-save"
                 onClick={() => void save()}
                 disabled={!ready || saving}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-50"
+                className="te-save sc-btn is-tall is-primary"
               >
                 {saving ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Check className="size-4" aria-hidden="true" />
+                  <Check aria-hidden="true" />
                 )}
                 {fillsFrame ? t("Use this crop") : t("Save adjustment")}
               </button>
@@ -556,10 +543,12 @@ function SmartImageEditorDialog({
 
 export function useSmartImageEditor() {
   const [request, setRequest] = useState<EditorRequest | null>(null);
+  const nextId = useRef(0);
 
   const edit = useCallback((source: File | string, options: EditorOptions = {}) => {
     return new Promise<File | null>((resolve) => {
-      setRequest({ source, options, resolve });
+      nextId.current += 1;
+      setRequest({ id: nextId.current, source, options, resolve });
     });
   }, []);
 
@@ -571,7 +560,8 @@ export function useSmartImageEditor() {
   }, []);
 
   const dialog: ReactNode = request ? (
-    <SmartImageEditorDialog request={request} onDone={finish} />
+    // A new picture starts from scratch, also when several are waiting.
+    <SmartImageEditorDialog key={request.id} request={request} onDone={finish} />
   ) : null;
 
   return {

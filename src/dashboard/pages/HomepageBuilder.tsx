@@ -1,315 +1,122 @@
-import "@/dashboard/styles/storefront.css";
-import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import { useLocation } from "wouter";
-import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
-import { useLanguage } from "@/dashboard/i18n";
-import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { useEffect, useMemo, useRef, useState } from "react";
+import "@/dashboard/styles/homepage.css";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
-  ArrowLeft,
-  ArrowRight,
   ArrowUp,
-  BadgeCheck,
   Check,
-  ChevronDown,
-  CreditCard,
+  Clock,
   Copy,
-  GripVertical,
+  Eye,
+  EyeOff,
   Loader2,
-  Monitor,
-  MoreHorizontal,
-  Pencil,
   Plus,
-  Save,
-  Smartphone,
-  Tablet,
+  Search,
+  SlidersHorizontal,
   Trash2,
   X,
-  Zap,
 } from "lucide-react";
-import { toast } from "@/dashboard/lib/toast";
+import { useLocation, useSearch } from "wouter";
+import { DealsManager } from "@/dashboard/components/DealsManager";
+import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
+import { DashboardMediaPicker } from "@/dashboard/components/DashboardMediaPicker";
+import AddSectionDialog from "@/dashboard/components/homepage/AddSectionDialog";
+import DraftPreview from "@/dashboard/components/homepage/DraftPreview";
+import EditorHead from "@/dashboard/components/homepage/EditorHead";
+import {
+  Card,
+  DateField,
+  NumberField,
+  RichTextField,
+  SelectField,
+  SwitchRow,
+  TextField,
+} from "@/dashboard/components/homepage/fields";
+import { SectionRow } from "@/dashboard/components/homepage/SectionRows";
+import SourceField, {
+  isSourceKind,
+  useSourceOptions,
+} from "@/dashboard/components/homepage/SourceField";
+import StorePreview from "@/dashboard/components/homepage/StorePreview";
+import {
+  AdCardsIcon,
+  CORE_HOMEPAGE_SECTION_KEYS,
+  counted,
+  DealsIcon,
+  endsIn,
+  isSectionLive,
+  isSectionOn,
+  productCount,
+  chosenProductIds,
+  productSourceOf,
+  sourceValueOf,
+  sectionIcon,
+  sectionName,
+  sectionTypeDescription,
+  sectionTypeLabel,
+  storeUses,
+} from "@/dashboard/components/homepage/sectionText";
+import MoreMenu, { type MoreMenuItem } from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
 import {
   listDashboardBrands,
   listDashboardProducts,
   type DashboardBrand,
   type DashboardProduct,
 } from "@/dashboard/data/catalog";
-import { loadHomepagePreviewProducts, type PreviewProduct } from "@/dashboard/data/homepagePreview";
-import {
-  createSection,
-  isSectionWithinSchedule,
-  sectionTypeDescriptions,
-  sectionTypeLabels,
-  type DisplayMode,
-  type HomepageSection,
-  type SectionType,
-} from "@/dashboard/data/homepageSections";
 import {
   deleteDashboardHomepageSection,
   loadDashboardHomepageWorkspace,
   saveDashboardHomepageSections,
 } from "@/dashboard/data/homepage";
-import { DealsManager } from "@/dashboard/components/DealsManager";
-import { DashboardMediaPicker } from "@/dashboard/components/DashboardMediaPicker";
+import { loadHomepageFacts, type HomepageFacts } from "@/dashboard/data/homepageFacts";
+import {
+  createSection,
+  type HomepageSection,
+  type SectionType,
+} from "@/dashboard/data/homepageSections";
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { useLanguage } from "@/dashboard/i18n";
+import { formatShortTime } from "@/dashboard/lib/format";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
+import type { AdCardPlacement } from "@/lib/adCards";
+import { dealsVisible, readDealsConfig } from "@/lib/homeDeals";
 
-function Toggle({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label?: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-[#5968ea]" : "bg-slate-200"}`}
-    >
-      <span
-        className={`absolute top-1 size-4 rounded-full bg-white shadow transition ${checked ? "start-6" : "start-1"}`}
-      />
-    </button>
-  );
-}
-function Field({
-  label,
-  value,
-  onChange,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-}) {
-  const { t } = useLanguage();
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] outline-none focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
-      />
-    </label>
-  );
-}
-function TextareaField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useLanguage();
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={4}
-        className="w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-[12px] outline-none focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
-      />
-    </label>
-  );
-}
-function RichTextField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useLanguage();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const wrap = (before: string, after = before) => {
-    const el = ref.current;
-    if (!el) return;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = value.slice(start, end) || "your text";
-    const next = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`;
-    onChange(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + before.length, start + before.length + selected.length);
-    });
-  };
-  return (
-    <div>
-      <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t(label)}</span>
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-[#6974eb] focus-within:ring-4 focus-within:ring-[#6974eb]/10">
-        <div className="flex flex-wrap gap-1 border-b border-slate-100 bg-slate-50 p-2">
-          <button
-            type="button"
-            onClick={() => wrap("**")}
-            className="rounded-md px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-white"
-          >
-            B
-          </button>
-          <button
-            type="button"
-            onClick={() => wrap("_")}
-            className="rounded-md px-2 py-1 text-[10px] italic text-slate-600 hover:bg-white"
-          >
-            I
-          </button>
-          <button
-            type="button"
-            onClick={() => wrap("## ", "")}
-            className="rounded-md px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-white"
-          >
-            H2
-          </button>
-          <button
-            type="button"
-            onClick={() => wrap("- ", "")}
-            className="rounded-md px-2 py-1 text-[10px] text-slate-600 hover:bg-white"
-          >
-            {t("List")}
-          </button>
-          <button
-            type="button"
-            onClick={() => wrap("[", "](https://)")}
-            className="rounded-md px-2 py-1 text-[10px] text-slate-600 hover:bg-white"
-          >
-            {t("Link")}
-          </button>
-          <span className="ml-auto px-2 py-1 text-[9px] text-slate-400">
-            {t("Safe rich text markers only")}
-          </span>
-        </div>
-        <textarea
-          ref={ref}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          rows={6}
-          className="w-full resize-none border-0 p-3 text-[12px] outline-none"
-        />
-      </div>
-    </div>
-  );
-}
+/** The rows that are not a section of their own, and the page parts they stand for. */
+const DEALS = "deals";
+const AD_CARDS = "ad-cards";
+const DEALS_PAGE = "/dashboard/deals";
+const HOME_PAGE = "/dashboard/homepage";
 
-function SectionCard({
-  section,
-  selected,
-  onSelect,
-  onToggle,
-  onDuplicate,
-  onDelete,
-  onMove,
-}: {
-  section: HomepageSection;
-  selected: boolean;
-  onSelect: () => void;
-  onToggle: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  onMove: (direction: "up" | "down") => void;
-}) {
-  const { t } = useLanguage();
-  return (
-    <li
-      draggable
-      onDragStart={(e) => e.dataTransfer.setData("section-id", section.id)}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        const source = e.dataTransfer.getData("section-id");
-        window.dispatchEvent(
-          new CustomEvent("homepage-reorder", {
-            detail: { source, target: section.id },
-          }),
-        );
-      }}
-      className={`sc-sf-section${selected ? " is-selected" : ""}${!section.enabled ? " is-off" : ""}`}
-    >
-      <div className="sc-sf-section-row">
-        <div className="sc-sf-grip" aria-hidden="true">
-          <GripVertical className="size-4" />
-        </div>
-        <button
-          type="button"
-          onClick={onSelect}
-          aria-current={selected ? "true" : undefined}
-          className="sc-sf-section-main"
-        >
-          <div className="sc-sf-section-name">{section.name}</div>
-          <div className="sc-sf-section-meta">
-            <span>{sectionTypeLabels[section.type]}</span>
-            <span className="tabular-nums">#{section.order}</span>
-            {section.status === "published" ? (
-              <span className="sc-sf-pill" data-tone="success">
-                {t("Published")}
-              </span>
-            ) : (
-              <span className="sc-sf-pill">{t("Draft")}</span>
-            )}
-          </div>
-        </button>
-        <Toggle
-          checked={section.enabled}
-          onChange={onToggle}
-          label={`${t("Visible in preview")}: ${section.name}`}
-        />
-      </div>
-      <div className="sc-sf-section-foot">
-        <span>{section.enabled ? t("Visible in preview") : t("Hidden from preview")}</span>
-        <div className="sc-sf-section-tools">
-          <button
-            type="button"
-            title={t("Move up")}
-            aria-label={`${t("Move up")}: ${section.name}`}
-            onClick={() => onMove("up")}
-            className="sc-sf-icon-button"
-          >
-            <ArrowUp />
-          </button>
-          <button
-            type="button"
-            title={t("Move down")}
-            aria-label={`${t("Move down")}: ${section.name}`}
-            onClick={() => onMove("down")}
-            className="sc-sf-icon-button"
-          >
-            <ArrowDown />
-          </button>
-          <button
-            type="button"
-            title={t("Duplicate")}
-            aria-label={`${t("Duplicate")}: ${section.name}`}
-            onClick={onDuplicate}
-            className="sc-sf-icon-button"
-          >
-            <Copy />
-          </button>
-          <button
-            type="button"
-            title={t("Delete")}
-            aria-label={`${t("Delete")}: ${section.name}`}
-            onClick={onDelete}
-            data-tone="danger"
-            className="sc-sf-icon-button"
-          >
-            <Trash2 />
-          </button>
-        </div>
-      </div>
-    </li>
-  );
-}
+/** The core section that ad cards of each place come after. */
+const AD_CARD_AFTER: Record<AdCardPlacement, string> = {
+  after_hero: "hero",
+  after_categories: "categories",
+  after_brands: "brands",
+  after_featured: "featured_products",
+  after_deals: "featured_products",
+  after_new_items: "featured_products",
+  after_brand_sections: "featured_products",
+};
+
+/** Where each part is in the store's page. */
+const STORE_MARKS: Record<string, string> = {
+  hero: '[data-testid="home-hero"]',
+  trust: '[data-testid="trust-benefits-rail"]',
+  categories: '[data-testid="category-section"]',
+  brands: '[data-testid="top-brands"]',
+  featured_products: '[data-testid="best-sellers"]',
+  [DEALS]: '[data-testid="deals-section"]',
+  [AD_CARDS]: ".ad-card",
+};
+
+/** Off is one flag; on makes sure that neither of the two hides the section. */
+const switchPatch = (on: boolean): Partial<HomepageSection> =>
+  on ? { enabled: true, showOnStorefront: true } : { enabled: false };
+
+const words = (value: unknown) =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
 function TrustItems({
   section,
@@ -318,7 +125,8 @@ function TrustItems({
   section: HomepageSection;
   update: (patch: Partial<HomepageSection>) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const items =
     (section.settings.items as {
       icon: string;
@@ -327,64 +135,69 @@ function TrustItems({
     }[]) ?? [];
   const setItems = (next: typeof items) =>
     update({ settings: { ...section.settings, items: next } });
+  const change = (index: number, patch: Partial<(typeof items)[number]>) =>
+    setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   return (
-    <div className="space-y-3">
-      {items.map((item, index) => (
-        <div key={`${item.title}-${index}`} className="rounded-xl border border-slate-200 p-3">
-          <div className="grid gap-2 sm:grid-cols-[100px_1fr_1fr_32px]">
-            <input
-              value={item.icon}
-              onChange={(e) =>
-                setItems(items.map((x, i) => (i === index ? { ...x, icon: e.target.value } : x)))
-              }
-              className="h-9 rounded-lg border border-slate-200 px-2 text-[11px]"
-              placeholder={t("Icon")}
-            />
-            <input
-              value={item.title}
-              onChange={(e) =>
-                setItems(items.map((x, i) => (i === index ? { ...x, title: e.target.value } : x)))
-              }
-              className="h-9 rounded-lg border border-slate-200 px-2 text-[11px]"
-              placeholder={t("Title")}
-            />
-            <input
-              value={item.description}
-              onChange={(e) =>
-                setItems(
-                  items.map((x, i) => (i === index ? { ...x, description: e.target.value } : x)),
-                )
-              }
-              className="h-9 rounded-lg border border-slate-200 px-2 text-[11px]"
-              placeholder={t("Description")}
-            />
+    <>
+      <ul className="hp-items">
+        {items.map((item, index) => (
+          <li key={index}>
+            <div className="hp-items-fields is-trust">
+              <input
+                dir="ltr"
+                aria-label={`${t("Icon")} ${index + 1}`}
+                value={item.icon}
+                onChange={(event) => change(index, { icon: event.target.value })}
+                placeholder={t("Icon")}
+              />
+              <input
+                dir="auto"
+                aria-label={`${t("Title")} ${index + 1}`}
+                value={item.title}
+                onChange={(event) => change(index, { title: event.target.value })}
+                placeholder={t("Title")}
+              />
+              <input
+                dir="auto"
+                aria-label={`${t("Description")} ${index + 1}`}
+                value={item.description}
+                onChange={(event) => change(index, { description: event.target.value })}
+                placeholder={t("Description")}
+              />
+            </div>
             <button
+              type="button"
+              className="sc-btn is-icon is-ghost"
+              aria-label={`${t("Remove")} ${index + 1}`}
               onClick={() => setItems(items.filter((_, i) => i !== index))}
-              className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500"
             >
-              <X className="size-3.5" />
+              <X aria-hidden="true" />
             </button>
-          </div>
-        </div>
-      ))}
+          </li>
+        ))}
+      </ul>
       <button
+        type="button"
+        className="sc-btn hp-add-item"
         onClick={() =>
           setItems([
             ...items,
-            {
-              icon: "Zap",
-              title: "New benefit",
-              description: "Describe this customer benefit.",
-            },
+            ar
+              ? { icon: "Zap", title: "ميزة جديدة", description: "اكتب شو بتعني للزبون." }
+              : {
+                  icon: "Zap",
+                  title: "New benefit",
+                  description: "Describe this customer benefit.",
+                },
           ])
         }
-        className="flex items-center gap-1 text-[11px] font-bold text-[#5968ea]"
       >
-        <Plus className="size-3.5" /> {t("Add item")}
+        <Plus aria-hidden="true" /> {t("Add item")}
       </button>
-    </div>
+    </>
   );
 }
+
 function FaqItems({
   section,
   update,
@@ -392,56 +205,60 @@ function FaqItems({
   section: HomepageSection;
   update: (patch: Partial<HomepageSection>) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const items = (section.settings.items as { question: string; answer: string }[]) ?? [];
   const setItems = (next: typeof items) =>
     update({ settings: { ...section.settings, items: next } });
+  const change = (index: number, patch: Partial<(typeof items)[number]>) =>
+    setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   return (
-    <div className="space-y-3">
-      {items.map((item, index) => (
-        <div key={`${item.question}-${index}`} className="rounded-xl border border-slate-200 p-3">
-          <div className="flex gap-2">
-            <div className="flex-1 space-y-2">
+    <>
+      <ul className="hp-items">
+        {items.map((item, index) => (
+          <li key={index}>
+            <div className="hp-items-fields">
               <input
+                dir="auto"
+                aria-label={`${t("Question")} ${index + 1}`}
                 value={item.question}
-                onChange={(e) =>
-                  setItems(
-                    items.map((x, i) => (i === index ? { ...x, question: e.target.value } : x)),
-                  )
-                }
-                className="h-9 w-full rounded-lg border border-slate-200 px-2 text-[11px]"
+                onChange={(event) => change(index, { question: event.target.value })}
                 placeholder={t("Question")}
               />
               <textarea
-                value={item.answer}
-                onChange={(e) =>
-                  setItems(
-                    items.map((x, i) => (i === index ? { ...x, answer: e.target.value } : x)),
-                  )
-                }
+                dir="auto"
                 rows={2}
-                className="w-full rounded-lg border border-slate-200 p-2 text-[11px]"
+                aria-label={`${t("Answer")} ${index + 1}`}
+                value={item.answer}
+                onChange={(event) => change(index, { answer: event.target.value })}
                 placeholder={t("Answer")}
               />
             </div>
             <button
+              type="button"
+              className="sc-btn is-icon is-ghost"
+              aria-label={`${t("Remove")} ${index + 1}`}
               onClick={() => setItems(items.filter((_, i) => i !== index))}
-              className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500"
             >
-              <X className="size-3.5" />
+              <X aria-hidden="true" />
             </button>
-          </div>
-        </div>
-      ))}
+          </li>
+        ))}
+      </ul>
       <button
+        type="button"
+        className="sc-btn hp-add-item"
         onClick={() =>
-          setItems([...items, { question: "New question", answer: "Add a helpful answer." }])
+          setItems([
+            ...items,
+            lang === "ar"
+              ? { question: "سؤال جديد", answer: "اكتب جواب واضح." }
+              : { question: "New question", answer: "Add a helpful answer." },
+          ])
         }
-        className="flex items-center gap-1 text-[11px] font-bold text-[#5968ea]"
       >
-        <Plus className="size-3.5" /> {t("Add FAQ")}
+        <Plus aria-hidden="true" /> {t("Add FAQ")}
       </button>
-    </div>
+    </>
   );
 }
 
@@ -454,13 +271,11 @@ function ManualProductPicker({
   selectedIds: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const [query, setQuery] = useState("");
   const ids = [...new Set(selectedIds)].slice(0, 10);
   const byId = new Map(products.map((product) => [product.id, product]));
-  const selectedProducts = ids
-    .map((id) => byId.get(id))
-    .filter((product): product is DashboardProduct => Boolean(product));
   const normalizedQuery = query.trim().toLowerCase();
   const available =
     ids.length >= 10
@@ -480,855 +295,783 @@ function ManualProductPicker({
     if (from < 0 || to < 0 || from >= ids.length || to >= ids.length || from === to) return;
     const next = [...ids];
     const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
+    next.splice(to, 0, moved!);
     onChange(next);
   };
 
-  const move = (index: number, direction: -1 | 1) => {
-    reorder(index, index + direction);
-  };
-
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2.5">
-        <div className="text-[11px] font-bold text-indigo-700">
+    <div className="hp-picker">
+      <div>
+        <p className="sc-strong">
           {t("Manual order · the first product here is the first product customers see.")}
-        </div>
-        <div className="mt-0.5 text-[10px] text-indigo-500">
+        </p>
+        <p className="sc-muted">
           {t(
             "Drag to reorder on desktop, or use ↑ ↓ on mobile. You can add up to 10 active products.",
           )}
-        </div>
+        </p>
       </div>
 
-      {selectedProducts.length ? (
-        <div className="space-y-2">
-          {selectedProducts.map((product, index) => (
-            <div
-              key={product.id}
-              draggable
-              onDragStart={(event) => event.dataTransfer.setData("manual-product-id", product.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                const sourceId = event.dataTransfer.getData("manual-product-id");
-                reorder(ids.indexOf(sourceId), ids.indexOf(product.id));
-              }}
-              className="flex cursor-grab items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 active:cursor-grabbing"
-            >
-              <div className="grid size-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-black text-slate-500">
-                {index + 1}
-              </div>
-              {product.image ? (
-                <img
-                  src={product.image}
-                  alt=""
-                  className="size-10 shrink-0 rounded-lg border border-slate-100 object-contain"
-                />
-              ) : (
-                <div className="size-10 shrink-0 rounded-lg bg-slate-50" />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[11px] font-bold text-slate-700">{product.name}</div>
-                <div className="truncate text-[9px] text-slate-400">
-                  {[product.brand, product.category].filter(Boolean).join(" · ")}
+      {ids.length ? (
+        <ol className="hp-products">
+          {ids.map((id, index) => {
+            const product = byId.get(id);
+            const name = product?.name ?? (ar ? "منتج مش موجود بالكتالوج" : "Not in the catalog");
+            return (
+              <li
+                key={id}
+                draggable
+                onDragStart={(event) => event.dataTransfer.setData("manual-product-id", id)}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const sourceId = event.dataTransfer.getData("manual-product-id");
+                  reorder(ids.indexOf(sourceId), index);
+                }}
+              >
+                <span className="hp-products-place">{index + 1}</span>
+                <Thumb src={product?.image} />
+                <div className="grow">
+                  <bdi className="sc-one-line sc-strong">{name}</bdi>
+                  <span className="sc-sub-line">
+                    {[product?.brand, product?.category].filter(Boolean).join(" · ")}
+                  </span>
                 </div>
-              </div>
-              <button
-                type="button"
-                title={t("Move up")}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-                className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-50 disabled:opacity-25"
-              >
-                <ArrowUp className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                title={t("Move down")}
-                disabled={index === selectedProducts.length - 1}
-                onClick={() => move(index, 1)}
-                className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-50 disabled:opacity-25"
-              >
-                <ArrowDown className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                title={t("Remove")}
-                onClick={() => onChange(ids.filter((id) => id !== product.id))}
-                className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
+                <button
+                  type="button"
+                  className="sc-btn is-icon is-ghost"
+                  aria-label={`${t("Move up")}: ${name}`}
+                  disabled={index === 0}
+                  onClick={() => reorder(index, index - 1)}
+                >
+                  <ArrowUp aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="sc-btn is-icon is-ghost"
+                  aria-label={`${t("Move down")}: ${name}`}
+                  disabled={index === ids.length - 1}
+                  onClick={() => reorder(index, index + 1)}
+                >
+                  <ArrowDown aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="sc-btn is-icon is-ghost"
+                  aria-label={`${t("Remove")}: ${name}`}
+                  onClick={() => onChange(ids.filter((entry) => entry !== id))}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-[11px] text-slate-400">
-          {t("No products selected yet. Search below and tap Add.")}
-        </div>
+        <p className="hp-none">{t("No products selected yet. Search below and tap Add.")}</p>
       )}
 
-      <div>
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("Search product name, brand, category or SKU…")}
-          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px] outline-none focus:border-[#6974eb] focus:ring-4 focus:ring-[#6974eb]/10"
-        />
-        {ids.length >= 10 ? (
-          <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-700">
-            {t("Product limit reached. Remove one product before adding another.")}
+      {ids.length >= 10 ? (
+        <p className="sc-notice" role="status">
+          {t("Product limit reached. Remove one product before adding another.")}
+        </p>
+      ) : (
+        <>
+          <div className="sc-search">
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              aria-label={t("Search product name, brand, category or SKU…")}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("Search product name, brand, category or SKU…")}
+            />
           </div>
-        ) : null}
-        <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-          {available.map((product) => (
-            <button
-              key={product.id}
-              type="button"
-              onClick={() => {
-                onChange([...ids, product.id]);
-                setQuery("");
-              }}
-              className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-start hover:bg-slate-50"
-            >
-              {product.image ? (
-                <img
-                  src={product.image}
-                  alt=""
-                  className="size-9 shrink-0 rounded-lg border border-slate-100 object-contain"
-                />
-              ) : (
-                <div className="size-9 shrink-0 rounded-lg bg-slate-50" />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[11px] font-semibold text-slate-700">
-                  {product.name}
-                </div>
-                <div className="truncate text-[9px] text-slate-400">
-                  {[product.brand, product.category, product.sku].filter(Boolean).join(" · ")}
-                </div>
-              </div>
-              <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[9px] font-bold text-indigo-600">
-                {t("Add")}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
+          <ul className="hp-products is-choices">
+            {available.map((product) => (
+              <li key={product.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange([...ids, product.id]);
+                    setQuery("");
+                  }}
+                >
+                  <Thumb src={product.image} />
+                  <span className="grow">
+                    <bdi className="sc-one-line sc-strong">{product.name}</bdi>
+                    <span className="sc-sub-line">
+                      {[product.brand, product.category, product.sku].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="sc-link">
+                    <Plus aria-hidden="true" />
+                    {t("Add")}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!available.length ? (
+              <li className="hp-none">{ar ? "ما في منتج بهالاسم." : "No product matches."}</li>
+            ) : null}
+          </ul>
+        </>
+      )}
     </div>
+  );
+}
+
+/** Names on and off a list; what was saved before and is not on the list stays. */
+function NameChecks({
+  names,
+  chosen,
+  onChange,
+}: {
+  names: { value: string; label: string }[];
+  chosen: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const extra = chosen.filter((value) => !names.some((name) => name.value === value));
+  return (
+    <div className="hp-checks">
+      {[...names, ...extra.map((value) => ({ value, label: value }))].map(({ value, label }) => (
+        <label key={value}>
+          <input
+            type="checkbox"
+            className="sc-check"
+            checked={chosen.includes(value)}
+            onChange={() =>
+              onChange(
+                chosen.includes(value)
+                  ? chosen.filter((entry) => entry !== value)
+                  : [...chosen, value],
+              )
+            }
+          />
+          <bdi>{label}</bdi>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function CategoryChoice({
+  chosen,
+  onChange,
+}: {
+  chosen: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useLanguage();
+  const { options } = useSourceOptions("category");
+  if (!options)
+    return (
+      <TextField
+        label={t("Categories (comma separated)")}
+        value={chosen.join(", ")}
+        onChange={(value) =>
+          onChange(
+            value
+              .split(",")
+              .map((entry) => entry.trim())
+              .filter(Boolean),
+          )
+        }
+      />
+    );
+  // The section keeps names, as it always did.
+  return (
+    <NameChecks
+      names={options.map((option) => ({ value: option.names[1]!, label: option.label }))}
+      chosen={chosen}
+      onChange={onChange}
+    />
   );
 }
 
 function Editor({
   section,
   update,
+  moveTo,
+  position,
+  places,
   brands,
   products,
   productsReady,
+  productsError,
+  productsLoading,
+  retryProducts,
+  openBanners,
 }: {
   brands: DashboardBrand[];
   products: DashboardProduct[];
   productsReady: boolean;
+  productsError: string;
+  productsLoading: boolean;
+  retryProducts: () => void;
   section: HomepageSection;
+  /** Where the section stands among the rows, and where it may go, counted from 1. */
+  position: number;
+  places: number[];
   update: (patch: Partial<HomepageSection>) => void;
+  moveTo: (position: number) => void;
+  openBanners: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const set = (key: keyof HomepageSection, value: unknown) => update({ [key]: value });
   const settings = section.settings;
   const setSetting = (key: string, value: unknown) =>
     update({ settings: { ...settings, [key]: value } });
-  const productSource = String(
-    settings.source ?? (section.sectionId === "featured_products" ? "best_sellers" : "collection"),
+  const text = (key: string, fallback = "") => String(settings[key] ?? fallback);
+  const productSource = productSourceOf(section);
+  const manualProductIds = chosenProductIds(section);
+  /** A collection's address is not a list of products, nor the other way round. */
+  const changeSource = (source: string) =>
+    update({
+      settings: {
+        ...settings,
+        source,
+        sourceValue: source === "manual" ? manualProductIds.join(",") : "",
+        // An emptied own choice leaves a count of 0, which would show one product.
+        ...(source !== "manual" && !(Number(settings.count ?? 5) >= 1) ? { count: 5 } : {}),
+        ...(source === "manual" ? { manualProductIds } : {}),
+        ...(typeof settings.collection === "string" ? { collection: "" } : {}),
+      },
+    });
+  const core = CORE_HOMEPAGE_SECTION_KEYS.has(section.sectionId);
+  const hasProducts = ["product-carousel", "featured-products"].includes(section.type);
+  const idle = !storeUses(section, "settings");
+  const layouts = [
+    { value: "carousel", label: t("Horizontal carousel") },
+    { value: "grid", label: t("Product grid") },
+  ];
+  const backwards = Boolean(
+    section.startDate && section.endDate && section.startDate > section.endDate,
   );
-  const manualProductIds = Array.isArray(settings.manualProductIds)
-    ? settings.manualProductIds.filter((id): id is string => typeof id === "string")
-    : String(settings.sourceValue ?? "")
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean);
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <div className="text-[13px] font-bold text-[#14203a]">{t("Section settings")}</div>
-            <div className="mt-1 text-[11px] text-slate-400">
-              {t("Common fields shared by every section type.")}
-            </div>
-          </div>
-          <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-600">
-            {sectionTypeLabels[section.type]}
-          </span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("Internal name")} value={section.name} onChange={(v) => set("name", v)} />
-          {["hero", "categories", "brands", "featured_products", "trust"].includes(
-            section.sectionId,
-          ) ? (
-            <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                {t("Section ID")}
-              </span>
-              <input
-                value={section.sectionId}
-                readOnly
-                className="h-10 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3 text-[12px] text-slate-500 outline-none"
-              />
-              <span className="mt-1 block text-[9px] text-slate-400">
-                {t("Core storefront key — locked for safety.")}
-              </span>
-            </label>
-          ) : (
-            <Field
-              label={t("Section ID")}
-              value={section.sectionId}
-              onChange={(v) => set("sectionId", v)}
-            />
-          )}
-          <Field
-            label={t("Display order")}
-            value={String(section.order)}
-            onChange={(v) => set("order", Number(v) || 1)}
-          />
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{t("Status")}</span>
-            <select
-              value={section.status}
-              onChange={(e) => set("status", e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none"
-            >
-              <option value="draft">{t("Draft")}</option>
-              <option value="published">{t("Published")}</option>
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-              {t("Background style")}
+    <div className="hp-editor">
+      <div className="hp-editor-main">
+        {section.sectionId === "hero" ? (
+          <div className="sc-notice" data-tone="neutral">
+            <span className="grow">
+              {ar
+                ? "الصور والكلام والأزرار بصفحة البنرات. هون بتقرّر إذا القسم ظاهر ووين مكانو."
+                : "Pictures, words and buttons live on the banners page. Here you decide whether the section shows, and where."}
             </span>
-            <select
-              value={section.background}
-              onChange={(e) => set("background", e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none"
-            >
-              <option value="surface">{t("White surface")}</option>
-              <option value="mist">{t("Soft gray")}</option>
-              <option value="navy">{t("Dark navy")}</option>
-              <option value="purple">{t("Purple campaign")}</option>
-            </select>
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-              {t("Text alignment")}
-            </span>
-            <select
-              value={section.alignment}
-              onChange={(e) => set("alignment", e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none"
-            >
-              <option value="left">{t("Left")}</option>
-              <option value="center">{t("Center")}</option>
-              <option value="right">{t("Right")}</option>
-            </select>
-          </label>
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {[
-            ["showOnStorefront", "Show on storefront"],
-            ["showOnDesktop", "Show on desktop"],
-            ["showOnTablet", "Show on tablet"],
-            ["showOnMobile", "Show on mobile"],
-          ].map(([key, label]) => (
-            <div
-              key={key}
-              className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5"
-            >
-              <span className="text-[13px] text-foreground">{t(label)}</span>
-              <Toggle
-                label={t(label)}
-                checked={Boolean(section[key as keyof HomepageSection])}
-                onChange={(v) => set(key as keyof HomepageSection, v)}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field
-            label={t("Start date (optional)")}
-            value={section.startDate}
-            onChange={(v) => set("startDate", v)}
-            placeholder="2026-11-27"
-          />
-          <Field
-            label={t("End date (optional)")}
-            value={section.endDate}
-            onChange={(v) => set("endDate", v)}
-            placeholder="2026-12-01"
-          />
-        </div>
-      </div>
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-        <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Content and CTAs")}</div>
-        <div className="space-y-4">
-          <Field
-            label={t("Small label / eyebrow")}
-            value={section.eyebrow}
-            onChange={(v) => set("eyebrow", v)}
-          />
-          <Field label={t("Title")} value={section.title} onChange={(v) => set("title", v)} />
-          <Field
-            label={t("Subtitle")}
-            value={section.subtitle}
-            onChange={(v) => set("subtitle", v)}
-          />
-          <RichTextField
-            label={t("Description / rich text")}
-            value={section.description}
-            onChange={(v) => set("description", v)}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t("Button text")}
-              value={section.buttonText}
-              onChange={(v) => set("buttonText", v)}
-            />
-            <Field
-              label={t("Button link")}
-              value={section.buttonLink}
-              onChange={(v) => set("buttonLink", v)}
-            />
-            <Field
-              label={t("Secondary button")}
-              value={section.secondaryButtonText}
-              onChange={(v) => set("secondaryButtonText", v)}
-            />
-            <Field
-              label={t("Secondary link")}
-              value={section.secondaryButtonLink}
-              onChange={(v) => set("secondaryButtonLink", v)}
-            />
+            <button type="button" className="sc-link" onClick={openBanners}>
+              {ar ? "البنرات الرئيسية" : "Hero banners"}
+            </button>
           </div>
-        </div>
-      </div>
-      {["hero", "text", "image-text", "banner", "promo", "custom"].includes(section.type) && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Media")}</div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <DashboardMediaPicker
-              label={t("Desktop image")}
-              value={String(settings.media ?? "")}
-              onChange={(v) => setSetting("media", v)}
-            />
-            <DashboardMediaPicker
-              label={t("Mobile image (optional)")}
-              value={String(settings.mobileMedia ?? "")}
-              onChange={(v) => setSetting("mobileMedia", v)}
-            />
-          </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t("Overlay opacity")}
-              value={String(settings.overlay ?? 0)}
-              onChange={(v) => setSetting("overlay", Number(v) || 0)}
-            />
-            <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                {t("Image position")}
-              </span>
-              <select
-                value={String(settings.imagePosition ?? "right")}
-                onChange={(e) => setSetting("imagePosition", e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
-              >
-                <option value="left">{t("left")}</option>
-                <option value="right">{t("right")}</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      )}
-      {["product-carousel", "featured-products"].includes(section.type) && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-1 text-[13px] font-bold text-[#14203a]">{t("Products and order")}</div>
-          <div className="mb-4 text-[10px] text-slate-400">
-            {t(
+        ) : null}
+
+        {hasProducts ? (
+          <Card
+            title={t("Products and order")}
+            idle={idle}
+            note={t(
               "Choose an automatic source or take full manual control of exactly what appears first.",
             )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                {t("Products source")}
-              </span>
-              <select
+          >
+            <div className="hp-pair">
+              <SelectField
+                label={t("Products source")}
                 value={productSource}
-                onChange={(e) => update({ settings: { ...settings, source: e.target.value } })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
-              >
-                <option value="best_sellers">{t("Automatic · Best sellers")}</option>
-                <option value="newest">{t("Automatic · Newest products")}</option>
-                <option value="manual">{t("Manual · I choose and order products")}</option>
-                <option value="collection">{t("Collection")}</option>
-                <option value="brand">{t("Brand")}</option>
-                <option value="category">{t("Category")}</option>
-              </select>
-            </label>
-
-            {productSource === "best_sellers" || productSource === "newest" ? (
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2.5">
-                <div className="text-[11px] font-bold text-emerald-700">{t("Automatic mode")}</div>
-                <div className="mt-0.5 text-[10px] leading-4 text-emerald-600">
-                  {productSource === "best_sellers"
+                onChange={changeSource}
+                options={[
+                  { value: "best_sellers", label: t("Automatic · Best sellers") },
+                  { value: "newest", label: t("Automatic · Newest products") },
+                  { value: "manual", label: t("Manual · I choose and order products") },
+                  { value: "collection", label: t("Collection") },
+                  { value: "brand", label: t("Brand") },
+                  { value: "category", label: t("Category") },
+                ]}
+                hint={
+                  productSource === "best_sellers"
                     ? t("Uses products marked Best Seller and keeps their storefront sort order.")
-                    : t("Uses the newest active products automatically.")}
-                </div>
-              </div>
-            ) : productSource !== "manual" ? (
-              <Field
-                label={t("Source")}
-                value={String(settings.sourceValue ?? "")}
-                onChange={(v) => setSetting("sourceValue", v)}
-                placeholder={t("Collection, brand or category name / slug")}
+                    : productSource === "newest"
+                      ? t("Uses the newest active products automatically.")
+                      : undefined
+                }
               />
-            ) : null}
-
+              {productSource === "collection" ? (
+                <SourceField
+                  kind="collection"
+                  // The store reads "collection" first when a section has it.
+                  value={
+                    typeof settings.collection === "string"
+                      ? settings.collection
+                      : text("sourceValue")
+                  }
+                  onChange={(value) =>
+                    update({
+                      settings: {
+                        ...settings,
+                        sourceValue: value,
+                        ...(typeof settings.collection === "string" ? { collection: value } : {}),
+                      },
+                    })
+                  }
+                />
+              ) : productSource === "brand" || productSource === "category" ? (
+                <SourceField
+                  key={productSource}
+                  kind={productSource}
+                  value={text("sourceValue")}
+                  onChange={(value) => setSetting("sourceValue", value)}
+                />
+              ) : null}
+              {productSource !== "manual" ? (
+                <NumberField
+                  label={t("Number of products")}
+                  value={Number(settings.count ?? 5) || 5}
+                  min={1}
+                  fallback={5}
+                  hint={ar ? "المتجر بيعرض لحد 10." : "The store shows up to 10."}
+                  onChange={(value) => setSetting("count", value)}
+                />
+              ) : null}
+              <SelectField
+                label={t("Display layout")}
+                value={text("layout", "carousel")}
+                options={layouts}
+                onChange={(value) => setSetting("layout", value)}
+                hint={
+                  ar
+                    ? "بيبيّن بالمعاينة بس؛ بالمتجر الزبون بيختار الشكل."
+                    : "Kept with the section; in the store the customer picks the view."
+                }
+              />
+            </div>
             {productSource === "manual" ? (
-              <div className="sm:col-span-2">
-                {productsReady ? (
-                  <ManualProductPicker
-                    products={products}
-                    selectedIds={manualProductIds}
-                    onChange={(ids) =>
-                      update({
-                        settings: {
-                          ...settings,
-                          source: "manual",
-                          manualProductIds: ids,
-                          sourceValue: ids.join(","),
-                          count: ids.length,
-                        },
-                      })
-                    }
-                  />
-                ) : (
-                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-4 text-[11px] font-semibold text-slate-500">
-                    <Loader2 className="size-4 animate-spin text-indigo-500" />
-                    {t("Loading products only when you need manual ordering…")}
-                  </div>
-                )}
-              </div>
-            ) : null}
-
-            {productSource !== "manual" ? (
-              <Field
-                label={t("Number of products")}
-                value={String(settings.count ?? 5)}
-                onChange={(v) => setSetting("count", Number(v) || 1)}
-              />
-            ) : null}
-            <label className="block">
-              <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                {t("Display layout")}
-              </span>
-              <select
-                value={String(settings.layout ?? "carousel")}
-                onChange={(e) => setSetting("layout", e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px]"
-              >
-                <option value="carousel">{t("Horizontal carousel")}</option>
-                <option value="grid">{t("Product grid")}</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      )}
-      {["collection", "collection-grid"].includes(section.type) && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Collection source")}</div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field
-              label={t("Collection")}
-              value={String(settings.collection ?? "")}
-              onChange={(v) => setSetting("collection", v)}
-            />
-            <Field
-              label={t("Number of products")}
-              value={String(settings.count ?? 8)}
-              onChange={(v) => setSetting("count", Number(v) || 1)}
-            />
-            <Field
-              label={t("Layout")}
-              value={String(settings.layout ?? "carousel")}
-              onChange={(v) => setSetting("layout", v)}
-            />
-          </div>
-        </div>
-      )}
-      {section.type === "brands" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Brands selection")}</div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {brands
-              .map((item) => item.name)
-              .map((brand) => {
-                const selected = ((settings.brands as string[]) ?? []).includes(brand);
-                return (
-                  <label
-                    key={brand}
-                    className="flex items-center gap-2 rounded-xl border border-slate-100 p-3 text-[11px] font-semibold text-slate-600"
+              productsReady ? (
+                <ManualProductPicker
+                  products={products}
+                  selectedIds={manualProductIds}
+                  onChange={(ids) =>
+                    update({
+                      settings: {
+                        ...settings,
+                        source: "manual",
+                        manualProductIds: ids,
+                        sourceValue: ids.join(","),
+                        count: ids.length,
+                      },
+                    })
+                  }
+                />
+              ) : productsError ? (
+                <div role="alert" className="sc-notice" data-tone="bad">
+                  <span className="grow">
+                    {ar
+                      ? "ما قدرنا نحمّل المنتجات."
+                      : "Products could not be loaded for manual selection."}{" "}
+                    {localizeMessage(productsError)}
+                  </span>
+                  <button
+                    type="button"
+                    className="sc-link"
+                    disabled={productsLoading}
+                    onClick={retryProducts}
                   >
-                    <input
-                      type="checkbox"
-                      checked={selected}
-                      onChange={() =>
-                        setSetting(
-                          "brands",
-                          selected
-                            ? ((settings.brands as string[]) ?? []).filter((x) => x !== brand)
-                            : [...((settings.brands as string[]) ?? []), brand],
-                        )
-                      }
-                    />
-                    {brand}
-                  </label>
-                );
-              })}
-          </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t("Layout")}
-              value={String(settings.layout ?? "grid")}
-              onChange={(v) => setSetting("layout", v)}
-            />
-            <Field
-              label={t("Logo size")}
-              value={String(settings.logoSize ?? "medium")}
-              onChange={(v) => setSetting("logoSize", v)}
-            />
-          </div>
-        </div>
-      )}
-      {section.type === "categories" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">
-            {t("Categories selection")}
-          </div>
-          <Field
-            label={t("Categories (comma separated)")}
-            value={((settings.categories as string[]) ?? []).join(", ")}
-            onChange={(v) =>
-              setSetting(
-                "categories",
-                v
-                  .split(",")
-                  .map((x) => x.trim())
-                  .filter(Boolean),
+                    {t("Retry")}
+                  </button>
+                </div>
+              ) : (
+                <p role="status" className="sc-muted sc-inline">
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  {t("Loading products only when you need manual ordering…")}
+                </p>
               )
+            ) : null}
+          </Card>
+        ) : null}
+
+        {["collection", "collection-grid"].includes(section.type) ? (
+          <Card title={t("Collection source")} idle={idle}>
+            <div className="hp-pair">
+              <SourceField
+                kind="collection"
+                value={text("collection")}
+                onChange={(value) => setSetting("collection", value)}
+              />
+              <NumberField
+                label={t("Number of products")}
+                value={Number(settings.count ?? 8) || 8}
+                min={1}
+                fallback={8}
+                onChange={(value) => setSetting("count", value)}
+              />
+              <SelectField
+                label={t("Layout")}
+                value={text("layout", "carousel")}
+                options={layouts}
+                onChange={(value) => setSetting("layout", value)}
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        {section.type === "faq" ? (
+          <Card title={t("FAQ items")} idle={idle}>
+            <FaqItems section={section} update={update} />
+          </Card>
+        ) : null}
+
+        <Card
+          title={t("Content and CTAs")}
+          idle={!storeUses(section, "text")}
+          note={
+            section.sectionId === "featured_products"
+              ? ar
+                ? "المتجر بيعرض العنوان والعنوان الفرعي بس."
+                : "The store shows the title and the subtitle only."
+              : section.sectionId === "categories" || section.sectionId === "brands"
+                ? ar
+                  ? "المتجر بيعرض العنوان بس."
+                  : "The store shows the title only."
+                : undefined
+          }
+        >
+          <div className="hp-pair">
+            <TextField
+              label={t("Title")}
+              value={section.title}
+              onChange={(value) => set("title", value)}
+            />
+            <TextField
+              label={t("Small label / eyebrow")}
+              value={section.eyebrow}
+              onChange={(value) => set("eyebrow", value)}
+            />
+            <TextField
+              wide
+              label={t("Subtitle")}
+              value={section.subtitle}
+              onChange={(value) => set("subtitle", value)}
+            />
+            <RichTextField
+              label={t("Description / rich text")}
+              value={section.description}
+              onChange={(value) => set("description", value)}
+            />
+            <TextField
+              label={t("Button text")}
+              value={section.buttonText}
+              onChange={(value) => set("buttonText", value)}
+            />
+            <TextField
+              ltr
+              label={t("Button link")}
+              value={section.buttonLink}
+              placeholder="/collections/…"
+              onChange={(value) => set("buttonLink", value)}
+            />
+            <TextField
+              label={t("Secondary button")}
+              value={section.secondaryButtonText}
+              onChange={(value) => set("secondaryButtonText", value)}
+            />
+            <TextField
+              ltr
+              label={t("Secondary link")}
+              value={section.secondaryButtonLink}
+              placeholder="/collections/…"
+              onChange={(value) => set("secondaryButtonLink", value)}
+            />
+          </div>
+        </Card>
+
+        {["hero", "text", "image-text", "banner", "promo", "custom"].includes(section.type) ? (
+          <Card
+            title={t("Media")}
+            idle={section.sectionId === "hero"}
+            note={
+              section.sectionId === "hero"
+                ? undefined
+                : ar
+                  ? "المتجر بيستعمل صورة الكمبيوتر على كل الأجهزة."
+                  : "The store uses the desktop picture on every device."
+            }
+          >
+            <div className="hp-pair hp-media">
+              <DashboardMediaPicker
+                label="Desktop image"
+                value={text("media")}
+                onChange={(value) => setSetting("media", value)}
+              />
+              <DashboardMediaPicker
+                label="Mobile image (optional)"
+                value={text("mobileMedia")}
+                onChange={(value) => setSetting("mobileMedia", value)}
+              />
+            </div>
+            <div className="hp-pair">
+              <NumberField
+                label={t("Overlay opacity")}
+                value={Number(settings.overlay ?? 0) || 0}
+                min={0}
+                fallback={0}
+                onChange={(value) => setSetting("overlay", value)}
+              />
+              <SelectField
+                label={t("Image position")}
+                value={text("imagePosition", "right")}
+                options={[
+                  { value: "left", label: t("left") },
+                  { value: "right", label: t("right") },
+                ]}
+                onChange={(value) => setSetting("imagePosition", value)}
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        {section.type === "brands" ? (
+          <Card title={t("Brands selection")} idle={idle}>
+            <NameChecks
+              names={brands.map((brand) => ({ value: brand.name, label: brand.name }))}
+              chosen={words(settings.brands)}
+              onChange={(next) => setSetting("brands", next)}
+            />
+            <div className="hp-pair">
+              <SelectField
+                label={t("Layout")}
+                value={text("layout", "grid")}
+                options={layouts}
+                onChange={(value) => setSetting("layout", value)}
+              />
+              <SelectField
+                label={t("Logo size")}
+                value={text("logoSize", "medium")}
+                options={[
+                  { value: "small", label: ar ? "صغير" : "Small" },
+                  { value: "medium", label: ar ? "وسط" : "Medium" },
+                  { value: "large", label: ar ? "كبير" : "Large" },
+                ]}
+                onChange={(value) => setSetting("logoSize", value)}
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        {section.type === "categories" ? (
+          <Card title={t("Categories selection")} idle={idle}>
+            <CategoryChoice
+              chosen={words(settings.categories)}
+              onChange={(next) => setSetting("categories", next)}
+            />
+            <div className="hp-pair">
+              <NumberField
+                label={t("Grid columns")}
+                value={Number(settings.columns ?? 4) || 4}
+                min={1}
+                fallback={2}
+                onChange={(value) => setSetting("columns", value)}
+              />
+              <SwitchRow
+                title={t("Horizontal scroll on mobile")}
+                checked={Boolean(settings.mobileScroll)}
+                onChange={(value) => setSetting("mobileScroll", value)}
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        {section.type === "trust" ? (
+          <Card title={t("Benefits")} idle={idle}>
+            <TrustItems section={section} update={update} />
+          </Card>
+        ) : null}
+
+        {section.type === "announcement" ? (
+          <Card title={t("Announcement settings")} idle={idle}>
+            <div className="hp-pair">
+              <TextField
+                ltr
+                label={t("Icon name")}
+                value={text("icon", "Zap")}
+                onChange={(value) => setSetting("icon", value)}
+              />
+              <TextField
+                ltr
+                label={t("Link")}
+                value={text("link", "#")}
+                onChange={(value) => setSetting("link", value)}
+              />
+              <TextField
+                ltr
+                label={t("Background")}
+                value={text("background", "navy")}
+                onChange={(value) => setSetting("background", value)}
+              />
+              <TextField
+                ltr
+                label={t("Text color")}
+                value={text("textColor", "light")}
+                onChange={(value) => setSetting("textColor", value)}
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        {section.type === "countdown" ? (
+          <Card title={t("Countdown settings")} idle={idle}>
+            <div className="hp-pair">
+              <TextField
+                ltr
+                type={
+                  // A browser's date box shows no date with an offset: that one stays as text.
+                  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?)?$/.test(text("targetDate"))
+                    ? "datetime-local"
+                    : "text"
+                }
+                label={t("Target date and time")}
+                value={text("targetDate")}
+                onChange={(value) => setSetting("targetDate", value)}
+              />
+              <TextField
+                label={t("Timezone label")}
+                value={text("timezone", "Local time")}
+                onChange={(value) => setSetting("timezone", value)}
+              />
+            </div>
+          </Card>
+        ) : null}
+
+        {section.type === "video" ? (
+          <Card title={t("Video settings")} idle={idle}>
+            <TextField
+              ltr
+              type="url"
+              label={t("Safe video URL")}
+              value={text("videoUrl")}
+              onChange={(value) => setSetting("videoUrl", value)}
+              placeholder={t("https://video.example.com/...")}
+            />
+          </Card>
+        ) : null}
+      </div>
+
+      <div className="hp-editor-aside">
+        <Card title={ar ? "الظهور بالمتجر" : "Visibility"}>
+          <SelectField
+            label={t("Status")}
+            value={section.status}
+            options={[
+              { value: "published", label: t("Published") },
+              { value: "draft", label: t("Draft") },
+            ]}
+            onChange={(value) => set("status", value)}
+            hint={
+              section.status === "draft"
+                ? ar
+                  ? "المسودة ما بتبيّن للزباين أبداً."
+                  : "Customers never see a draft."
+                : undefined
             }
           />
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t("Grid columns")}
-              value={String(settings.columns ?? 4)}
-              onChange={(v) => setSetting("columns", Number(v) || 2)}
+          <div className="hp-switches">
+            <SwitchRow
+              title={ar ? "ظاهر بالمتجر" : "Show on storefront"}
+              description={ar ? "نفس المفتاح اللي بالقائمة" : "The same switch as in the list"}
+              checked={isSectionOn(section)}
+              onChange={(on) => update(switchPatch(on))}
             />
-            <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3">
-              <span className="text-[11px] font-semibold text-slate-600">
-                {t("Horizontal scroll on mobile")}
-              </span>
-              <Toggle
-                label={t("Horizontal scroll on mobile")}
-                checked={Boolean(settings.mobileScroll)}
-                onChange={(v) => setSetting("mobileScroll", v)}
+            {(
+              [
+                ["showOnDesktop", "Show on desktop", "على الكمبيوتر"],
+                ["showOnTablet", "Show on tablet", "على التابلت"],
+                ["showOnMobile", "Show on mobile", "على التليفون"],
+              ] as const
+            ).map(([key, english, arabic]) => (
+              <SwitchRow
+                key={key}
+                title={ar ? arabic : english}
+                checked={section[key]}
+                onChange={(value) => set(key, value)}
               />
-            </div>
+            ))}
           </div>
-        </div>
-      )}
-      {section.type === "trust" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Benefits")}</div>
-          <TrustItems section={section} update={update} />
-        </div>
-      )}
-      {section.type === "announcement" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">
-            {t("Announcement settings")}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t("Icon name")}
-              value={String(settings.icon ?? "Zap")}
-              onChange={(v) => setSetting("icon", v)}
-            />
-            <Field
-              label={t("Link")}
-              value={String(settings.link ?? "#")}
-              onChange={(v) => setSetting("link", v)}
-            />
-            <Field
-              label={t("Background")}
-              value={String(settings.background ?? "navy")}
-              onChange={(v) => setSetting("background", v)}
-            />
-            <Field
-              label={t("Text color")}
-              value={String(settings.textColor ?? "light")}
-              onChange={(v) => setSetting("textColor", v)}
-            />
-          </div>
-        </div>
-      )}
-      {section.type === "countdown" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Countdown settings")}</div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t("Target date and time")}
-              value={String(settings.targetDate ?? "")}
-              onChange={(v) => setSetting("targetDate", v)}
-            />
-            <Field
-              label={t("Timezone label")}
-              value={String(settings.timezone ?? "Local time")}
-              onChange={(v) => setSetting("timezone", v)}
-            />
-          </div>
-        </div>
-      )}
-      {section.type === "video" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("Video settings")}</div>
-          <Field
-            label={t("Safe video URL")}
-            value={String(settings.videoUrl ?? "")}
-            onChange={(v) => setSetting("videoUrl", v)}
-            placeholder={t("https://video.example.com/...")}
+          <DateField
+            label={t("Start date (optional)")}
+            value={section.startDate}
+            onChange={(value) => set("startDate", value)}
           />
-        </div>
-      )}
-      {section.type === "faq" && (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(33,47,82,.04)]">
-          <div className="mb-4 text-[13px] font-bold text-[#14203a]">{t("FAQ items")}</div>
-          <FaqItems section={section} update={update} />
-        </div>
-      )}
-    </div>
-  );
-}
+          <DateField
+            label={t("End date (optional)")}
+            value={section.endDate}
+            onChange={(value) => set("endDate", value)}
+            hint={ar ? "اليوم كامل، بتوقيت UTC." : "Whole days, in UTC."}
+            error={
+              backwards
+                ? ar
+                  ? "تاريخ النهاية قبل البداية، فالقسم ما رح يبيّن."
+                  : "The end is before the start, so the section will not show."
+                : undefined
+            }
+          />
+        </Card>
 
-function HomepageSectionRenderer({
-  section,
-  mode,
-}: {
-  section: HomepageSection;
-  mode: DisplayMode;
-}) {
-  const { t } = useLanguage();
-  const settings = section.settings;
-  const isDark = section.background === "navy" || section.background === "purple";
-  const align =
-    section.alignment === "center"
-      ? "text-center items-center"
-      : section.alignment === "right"
-        ? "text-end items-end"
-        : "text-start items-start";
-  const [productsToShow, setProductsToShow] = useState<PreviewProduct[]>([]);
-  const [previewError, setPreviewError] = useState("");
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const productSection = [
-    "product-carousel",
-    "featured-products",
-    "collection",
-    "collection-grid",
-  ].includes(section.type);
-  useEffect(() => {
-    if (!productSection) return;
-    let cancelled = false;
-    setPreviewLoading(true);
-    setPreviewError("");
-    setProductsToShow([]);
-    loadHomepagePreviewProducts(section)
-      .then((rows) => {
-        if (!cancelled) setProductsToShow(rows);
-      })
-      .catch(() => {
-        if (!cancelled)
-          setPreviewError("Unable to load products. Close and reopen the preview to retry.");
-      })
-      .finally(() => {
-        if (!cancelled) setPreviewLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [section, productSection]);
-  const media = String(settings.media ?? "");
-  if (section.type === "announcement")
-    return (
-      <div className="bg-[#14203a] px-4 py-2 text-center text-[11px] font-semibold text-white">
-        {section.title} <span className="ms-2 text-indigo-200">{section.buttonText}</span>
-      </div>
-    );
-  return (
-    <div
-      className={`relative overflow-hidden rounded-2xl p-6 sm:p-8 ${section.background === "mist" ? "bg-[#f4f6fb]" : section.background === "navy" ? "bg-[#14203a]" : section.background === "purple" ? "bg-gradient-to-br from-[#4a3ba6] to-[#8b54cf]" : "bg-white border border-slate-200"} ${isDark ? "text-white" : "text-[#14203a]"}`}
-      style={{
-        minHeight: section.type === "hero" || section.type === "promo" ? 210 : undefined,
-      }}
-    >
-      <div
-        className={`relative z-10 flex max-w-2xl flex-col ${align} ${section.spacing === "spacious" ? "gap-4 py-8" : section.spacing === "compact" ? "gap-1" : "gap-2"} ${section.type === "image-text" && String(settings.imagePosition ?? "right") === "right" ? "sm:me-[42%]" : ""}`}
-      >
-        {section.eyebrow && (
-          <div
-            className={`text-[10px] font-bold uppercase tracking-[.18em] ${isDark ? "text-indigo-200" : "text-indigo-600"}`}
-          >
-            {section.eyebrow}
-          </div>
-        )}
-        <h3 className="text-[22px] font-bold tracking-[-.04em]">{section.title}</h3>
-        {section.subtitle && (
-          <div
-            className={`text-[12px] font-semibold ${isDark ? "text-indigo-100" : "text-slate-500"}`}
-          >
-            {section.subtitle}
-          </div>
-        )}
-        <p
-          className={`max-w-xl text-[12px] leading-5 ${isDark ? "text-indigo-100/80" : "text-slate-500"}`}
-        >
-          {section.description}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            className={`rounded-lg px-3 py-2 text-[10px] font-bold ${isDark ? "bg-white text-[#25315c]" : "bg-[#5968ea] text-white"}`}
-          >
-            {section.buttonText || t("Explore section")}
-          </button>
-          {section.secondaryButtonText && (
-            <button
-              className={`rounded-lg border px-3 py-2 text-[10px] font-bold ${isDark ? "border-white/30 text-white" : "border-slate-200 text-slate-600"}`}
-            >
-              {section.secondaryButtonText}
-            </button>
+        <Card title={ar ? "المكان والاسم" : "Place and name"}>
+          {section.sectionId === "trust" ? null : (
+            <SelectField
+              label={t("Display order")}
+              value={String(position)}
+              options={places.map((place) => ({ value: String(place), label: String(place) }))}
+              onChange={(value) => moveTo(Number(value))}
+            />
           )}
-        </div>
-      </div>
-      {media && ["hero", "promo", "banner", "image-text"].includes(section.type) && (
-        <img
-          src={media}
-          alt="Section media"
-          className={`absolute inset-y-0 h-full w-[42%] object-cover ${section.type === "image-text" && String(settings.imagePosition ?? "right") === "left" ? "start-0" : "end-0"}`}
-          style={{ opacity: 0.84 }}
-        />
-      )}
-      {section.type === "brands" && (
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {((settings.brands as string[]) ?? []).map((brand) => (
-            <div
-              key={brand}
-              className="rounded-xl border border-slate-200 bg-white/80 p-3 text-center text-[11px] font-bold text-slate-600"
-            >
-              {brand}
-            </div>
-          ))}
-        </div>
-      )}
-      {["product-carousel", "featured-products", "collection", "collection-grid"].includes(
-        section.type,
-      ) && (
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {previewLoading ? (
-            <p role="status">{t("Loading products…")}</p>
-          ) : previewError ? (
-            <p role="alert">{previewError}</p>
-          ) : !productsToShow.length ? (
-            <p>{t("No matching active products. Choose an existing source.")}</p>
-          ) : (
-            productsToShow.map((product) => (
-              <div
-                key={product.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
-              >
-                {product.image ? (
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="h-20 w-full object-contain"
-                  />
-                ) : (
-                  <div className="h-20 p-3 text-xs text-slate-400">{t("No image")}</div>
-                )}
-                <div className="p-2">
-                  <div className="truncate text-[10px] font-bold text-slate-700">
-                    {product.name}
-                  </div>
-                  <div className="mt-1 text-[10px] text-slate-500">
-                    {product.currency} {product.price}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-      {section.type === "categories" && (
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {((settings.categories as string[]) ?? []).map((category) => (
-            <div
-              key={category}
-              className="rounded-xl bg-[#eef0ff] p-4 text-[11px] font-bold text-indigo-700"
-            >
-              {category}
-            </div>
-          ))}
-        </div>
-      )}
-      {section.type === "trust" && (
-        <div className="mt-5 grid gap-3 sm:grid-cols-4">
-          {(
-            (settings.items as {
-              icon: string;
-              title: string;
-              description: string;
-            }[]) ?? []
-          ).map((item) => (
-            <div key={item.title} className="rounded-xl border border-slate-200 bg-white/80 p-3">
-              <div className="mb-2 grid size-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
-                <BadgeCheck className="size-4" />
-              </div>
-              <div className="text-[11px] font-bold text-slate-700">{item.title}</div>
-              <div className="mt-1 text-[10px] leading-4 text-slate-400">{item.description}</div>
-            </div>
-          ))}
-        </div>
-      )}
-      {section.type === "faq" && (
-        <div className="mt-5 space-y-2">
-          {((settings.items as { question: string; answer: string }[]) ?? []).map((item) => (
-            <div key={item.question} className="rounded-xl border border-slate-200 bg-white/70 p-3">
-              <div className="text-[11px] font-bold text-slate-700">{item.question}</div>
-              <div className="mt-1 text-[10px] text-slate-500">{item.answer}</div>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="absolute end-3 top-3 rounded-full bg-black/5 px-2 py-1 text-[9px] font-bold uppercase tracking-wider opacity-70">
-        {mode}
+          <TextField
+            label={t("Internal name")}
+            value={section.name}
+            hint={ar ? "بتشوفو أنت بس، هون باللوحة." : "Only seen here, in the dashboard."}
+            onChange={(value) => set("name", value)}
+          />
+          <TextField
+            ltr
+            label={t("Section ID")}
+            value={section.sectionId}
+            readOnly={core}
+            hint={
+              core
+                ? t("Core storefront key — locked for safety.")
+                : ar
+                  ? "أحرف إنكليزية صغيرة وأرقام و - أو _"
+                  : "Small letters, numbers, - or _"
+            }
+            onChange={(value) => set("sectionId", value)}
+          />
+        </Card>
+
+        <Card title={ar ? "الشكل" : "Look"} idle={core}>
+          <SelectField
+            label={t("Background style")}
+            value={section.background}
+            options={[
+              { value: "surface", label: t("White surface") },
+              { value: "mist", label: t("Soft gray") },
+              { value: "navy", label: t("Dark navy") },
+              { value: "purple", label: t("Purple campaign") },
+            ]}
+            onChange={(value) => set("background", value)}
+          />
+          <SelectField
+            label={t("Text alignment")}
+            value={section.alignment}
+            options={[
+              { value: "left", label: t("Left") },
+              { value: "center", label: t("Center") },
+              { value: "right", label: t("Right") },
+            ]}
+            onChange={(value) => set("alignment", value)}
+          />
+        </Card>
       </div>
     </div>
   );
 }
-
-const CORE_HOMEPAGE_SECTION_KEYS = new Set([
-  "hero",
-  "categories",
-  "brands",
-  "featured_products",
-  "trust",
-]);
 
 function createHomepageUuid() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -1344,46 +1087,92 @@ function createHomepageSectionKey(type: string, suffix = Date.now()) {
   return `${base}_${suffix}`.slice(0, 80);
 }
 
-export default function HomepageBuilderPage({ initialDeals = false }: { initialDeals?: boolean } = {}) {
+/** The store draws the service promises right under the banners, wherever they are saved. */
+function asInStore(sections: HomepageSection[]) {
+  const trust = sections.find((section) => section.sectionId === "trust");
+  const hero = sections.findIndex((section) => section.sectionId === "hero");
+  if (!trust || hero < 0) return sections;
+  const rest = sections.filter((section) => section !== trust);
+  rest.splice(rest.findIndex((section) => section.sectionId === "hero") + 1, 0, trust);
+  return rest;
+}
+
+export default function HomepageBuilderPage({
+  initialDeals = false,
+}: { initialDeals?: boolean } = {}) {
   const [, navigate] = useLocation();
+  const search = useSearch();
   const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const [brands, setBrands] = useState<DashboardBrand[]>([]);
   const [products, setProducts] = useState<DashboardProduct[]>([]);
   const [productsReady, setProductsReady] = useState(false);
   const [productsLoading, setProductsLoading] = useState(false);
   const [productsError, setProductsError] = useState("");
+  const [facts, setFacts] = useState<HomepageFacts | null>(null);
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
   const [sections, setSections] = useState<HomepageSection[]>([]);
+  const featured = sections.find((section) => section.sectionId === "featured_products");
+  const featuredSource = featured ? productSourceOf(featured) : "";
+  const { options: sourceOptions } = useSourceOptions(
+    isSourceKind(featuredSource) ? featuredSource : null,
+  );
   const [selectedId, setSelectedId] = useState("");
   const [persistedIds, setPersistedIds] = useState<Set<string>>(new Set());
   const [canDelete, setCanDelete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  const [savedCount, setSavedCount] = useState(0);
   const mutationLock = useRef(false);
   const [dirty, setDirty] = useState(false);
   useDashboardUnsavedChanges(dirty);
-  const [mode, setMode] = useState<DisplayMode>("desktop");
   const [showAdd, setShowAdd] = useState(false);
-  const [dealsOpen, setDealsOpen] = useState(initialDeals);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<HomepageSection | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
 
-  const selected = sections.find((section) => section.id === selectedId) ?? sections[0];
+  // What is open is in the address, so the browser's Back closes it.
+  const editing = initialDeals ? DEALS : (new URLSearchParams(search).get("edit") ?? "");
+  const dealsOpen = editing === DEALS;
+  const edited = sections.find((section) => section.id === editing);
   const dealsSection = sections.find((section) => section.sectionId === "featured_products");
+  const open = (id: string) => {
+    setSelectedId(id);
+    navigate(`${HOME_PAGE}?edit=${encodeURIComponent(id)}`);
+  };
+  const closeEditor = () => navigate(HOME_PAGE);
+
+  // A new screen starts at its top; coming back lands on the row that was open.
+  const lastEditing = useRef(editing);
+  useEffect(() => {
+    if (loading || lastEditing.current === editing) return;
+    const from = lastEditing.current;
+    lastEditing.current = editing;
+    if (editing) {
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>(".hp-page h1")?.focus({ preventScroll: true });
+    } else {
+      const row = document.getElementById(`hp-edit-${from}`)?.closest("li");
+      row?.scrollIntoView({ block: "nearest" });
+      row?.querySelector<HTMLElement>(".hp-row-main")?.focus({ preventScroll: true });
+    }
+  }, [editing, loading]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-
     setLoadError("");
     Promise.all([loadDashboardHomepageWorkspace(), listDashboardBrands()])
-      .then(([{ sections: liveSections, role }, liveBrands]) => {
+      .then(([{ sections: liveSections, role, savedAt: lastSave }, liveBrands]) => {
         if (cancelled) return;
         setBrands(liveBrands);
         setSections(liveSections);
         setPersistedIds(new Set(liveSections.map((section) => section.id)));
         setSelectedId(liveSections[0]?.id ?? "");
         setCanDelete(role === "admin");
+        setSavedAt(lastSave);
         setDirty(false);
       })
       .catch((cause) => {
@@ -1395,22 +1184,23 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    // Counts for the rows; the list works without them.
+    loadHomepageFacts()
+      .then((next) => {
+        if (!cancelled) setFacts(next);
+      })
+      .catch(() => undefined);
 
     return () => {
       cancelled = true;
     };
   }, [reload]);
 
-  const selectedProductSource = selected
-    ? String(
-        selected.settings.source ??
-          (selected.sectionId === "featured_products" ? "best_sellers" : "collection"),
-      )
-    : "";
   const needsManualProducts =
-    dealsOpen || (Boolean(selected) &&
-    ["product-carousel", "featured-products"].includes(selected.type) &&
-    selectedProductSource === "manual");
+    dealsOpen ||
+    (Boolean(edited) &&
+      ["product-carousel", "featured-products"].includes(edited!.type) &&
+      productSourceOf(edited!) === "manual");
 
   useEffect(() => {
     if (!needsManualProducts || productsReady) return;
@@ -1458,45 +1248,46 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
     }
   };
 
-  useEffect(() => {
-    const handler = (event: Event) => {
-      if (mutationLock.current) return;
-      const detail = (event as CustomEvent<{ source: string; target: string }>).detail;
-      setSections((current) => {
-        const from = current.findIndex((item) => item.id === detail.source);
-        const to = current.findIndex((item) => item.id === detail.target);
-        if (from < 0 || to < 0 || from === to) return current;
-        const next = [...current];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        setDirty(true);
-        return next.map((item, index) => ({ ...item, order: index + 1 }));
-      });
-    };
+  const rows = useMemo(() => asInStore(sections), [sections]);
 
-    window.addEventListener("homepage-reorder", handler);
-    return () => window.removeEventListener("homepage-reorder", handler);
-  }, []);
-
-  const updateSelected = (patch: Partial<HomepageSection>) => {
-    if (!selected || mutationLock.current) return;
+  const change = (id: string, patch: Partial<HomepageSection>) => {
+    if (mutationLock.current) return;
     setDirty(true);
     setSections((current) =>
-      current.map((section) => (section.id === selected.id ? { ...section, ...patch } : section)),
+      current.map((section) => (section.id === id ? { ...section, ...patch } : section)),
     );
   };
 
-  const move = (id: string, direction: "up" | "down") => {
+  /** Puts a section at a place among the rows as they are on screen. */
+  const place = useCallback((id: string, to: (rows: HomepageSection[]) => number) => {
     if (mutationLock.current) return;
     setSections((current) => {
-      const index = current.findIndex((item) => item.id === id);
-      const target = direction === "up" ? index - 1 : index + 1;
-      if (index < 0 || target < 0 || target >= current.length) return current;
-      const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
+      const list = asInStore(current).filter((item) => item.sectionId !== "trust");
+      const from = list.findIndex((item) => item.id === id);
+      const target = to(list);
+      if (from < 0 || target < 0 || target >= list.length || from === target) return current;
+      const [moved] = list.splice(from, 1);
+      list.splice(target, 0, moved!);
+      const trust = current.find((item) => item.sectionId === "trust");
       setDirty(true);
-      return next.map((item, position) => ({ ...item, order: position + 1 }));
+      return asInStore(trust ? [...list, trust] : list).map((item, position) => ({
+        ...item,
+        order: position + 1,
+      }));
     });
+  }, []);
+  const move = (id: string, direction: "up" | "down") =>
+    place(id, (list) => list.findIndex((item) => item.id === id) + (direction === "up" ? -1 : 1));
+  const dropOn = (source: string, target: HomepageSection) =>
+    place(source, (list) =>
+      list.findIndex((item) =>
+        target.sectionId === "trust" ? item.sectionId === "hero" : item.id === target.id,
+      ),
+    );
+  /** `position` counts every row, the promises under the banners too. */
+  const moveTo = (id: string, position: number) => {
+    const other = rows[position - 1];
+    if (other) dropOn(id, other);
   };
 
   const addSection = (type: SectionType) => {
@@ -1509,11 +1300,11 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       status: "draft",
     };
     setSections((current) => [...current, item]);
-    setSelectedId(item.id);
     setShowAdd(false);
     setDirty(true);
+    open(item.id);
     toast.success(
-      `${sectionTypeLabels[type]} added as an unsaved draft. Save changes to persist it.`,
+      `${sectionTypeLabel(type, ar)} added as an unsaved draft. Save changes to persist it.`,
     );
   };
 
@@ -1535,20 +1326,22 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
     };
     setSections((current) => [...current, copy]);
     setSelectedId(copy.id);
+    if (editing) open(copy.id);
     setDirty(true);
     toast.success("Section duplicated locally. Save changes to persist it.");
   };
 
-  const removeFromState = (id: string) => {
+  const removeFromState = (id: string, unsaved: boolean) => {
     const next = sections
       .filter((item) => item.id !== id)
       .map((item, index) => ({ ...item, order: index + 1 }));
     setSections(next);
     setSelectedId(next[0]?.id ?? "");
-    setDirty(true);
+    if (unsaved) setDirty(true);
+    if (editing === id) closeEditor();
   };
 
-  const deleteSection = async (id: string) => {
+  const deleteSection = (id: string) => {
     if (mutationLock.current) return;
     if (sections.length <= 1) {
       toast.error("Keep at least one homepage section.");
@@ -1564,7 +1357,7 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
     }
 
     if (!persistedIds.has(id)) {
-      removeFromState(id);
+      removeFromState(id, true);
       toast.success("Unsaved section removed.");
       return;
     }
@@ -1573,12 +1366,12 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       toast.error("Only admins can permanently delete published sections.");
       return;
     }
+    setDeleteTarget(section);
+  };
 
-    if (!window.confirm(
-      lang === "ar"
-        ? `حذف القسم «${section.name}» نهائيًا؟`
-        : `Permanently delete “${section.name}”?`,
-    )) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget || mutationLock.current) return;
+    const { id } = deleteTarget;
     mutationLock.current = true;
     setSaving(true);
     try {
@@ -1588,7 +1381,10 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
         next.delete(id);
         return next;
       });
-      removeFromState(id);
+      // Deleted for good already; the places of the others are kept as they were.
+      removeFromState(id, true);
+      setDeleteTarget(null);
+      setSavedCount((count) => count + 1);
       toast.success("Homepage section deleted.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Deleting homepage section failed.");
@@ -1607,9 +1403,14 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       setSections(saved);
       setPersistedIds(new Set(saved.map((section) => section.id)));
       setSelectedId((current) =>
-        saved.some((section) => section.id === current) ? current : (saved[0]?.id ?? ""),
+        current === DEALS || current === AD_CARDS || saved.some((item) => item.id === current)
+          ? current
+          : (saved[0]?.id ?? ""),
       );
       setDirty(false);
+      setSavedAt(new Date().toISOString());
+      setSavedCount((count) => count + 1);
+      setPublishOpen(false);
       toast.success(message);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Saving homepage sections failed.");
@@ -1624,7 +1425,13 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
   const updateDeals = (patch: Record<string, unknown>) => {
     if (!dealsSection || mutationLock.current) return;
     setDirty(true);
-    setSections((current) => current.map((section) => section.id === dealsSection.id ? { ...section, settings: { ...section.settings, ...patch } } : section));
+    setSections((current) =>
+      current.map((section) =>
+        section.id === dealsSection.id
+          ? { ...section, settings: { ...section.settings, ...patch } }
+          : section,
+      ),
+    );
   };
 
   const publishAll = async () => {
@@ -1636,28 +1443,16 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
     await persist(next, "Homepage sections published.");
   };
 
-  const visibleSections = useMemo(
-    () =>
-      sections.filter(
-        (section) =>
-          section.enabled &&
-          section.showOnStorefront &&
-          ((mode === "desktop" && section.showOnDesktop) ||
-            (mode === "tablet" && section.showOnTablet) ||
-            (mode === "mobile" && section.showOnMobile)) &&
-          isSectionWithinSchedule(section),
-      ),
-    [sections, mode],
-  );
-
   if (loadError)
     return (
-      <div className="sc-sf">
-        <div role="alert" className="rounded-xl border border-border bg-card p-6 text-foreground">
-          <p className="break-words text-sm">{loadError}</p>
+      <div className="sc-page hp-page">
+        <div role="alert" className="sc-notice" data-tone="bad">
+          <span className="grow">
+            {ar ? "ما قدرنا نحمّل الصفحة الرئيسية. تأكّد من الإنترنت وجرّب مرة تانية." : loadError}
+          </span>
           <button
             type="button"
-            className="dashboard-button mt-4"
+            className="sc-btn"
             onClick={() => {
               if (confirmDashboardDiscard()) setReload((n) => n + 1);
             }}
@@ -1668,24 +1463,105 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
       </div>
     );
 
-  if (loading) {
+  if (loading)
     return (
-      <div className="sc-sf">
-        <div role="status" aria-busy="true" className="grid min-h-[460px] place-items-center rounded-xl border border-border bg-card">
-          <div className="text-center">
-            <Loader2 className="mx-auto size-5 animate-spin text-primary" />
-            <div className="mt-3 text-[13px] text-muted-foreground">
-              {t("Loading live homepage sections…")}
-            </div>
-          </div>
+      <div className="sc-page hp-page">
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label={t("Loading live homepage sections…")}
+          className="hp-loading"
+        >
+          <i />
+          {Array.from({ length: 6 }, (_, index) => (
+            <i key={index} />
+          ))}
         </div>
       </div>
     );
-  }
 
-  if (dealsOpen && dealsSection) {
+  const name = (section: HomepageSection) => sectionName(section, ar);
+  const drafts = sections.filter((section) => section.status === "draft");
+  const canPublish = drafts.length > 0;
+  const saveState = saving
+    ? t("Saving…")
+    : dirty
+      ? ar
+        ? "في تعديلات ما انحفظت"
+        : "Unsaved changes"
+      : ar
+        ? "كل شي محفوظ"
+        : "All changes saved";
+  const saveTone = dirty || saving ? "warn" : "good";
+
+  const buttons = (
+    <>
+      <button
+        type="button"
+        className="sc-btn hp-publish"
+        onClick={() => setPublishOpen(true)}
+        disabled={!canPublish || saving}
+        title={canPublish ? undefined : ar ? "ما في ولا قسم مسودة." : "There is no draft section."}
+      >
+        {t("Publish all")}
+      </button>
+      <button
+        type="button"
+        className="sc-btn is-primary hp-save"
+        onClick={() => void saveChanges()}
+        disabled={!dirty || saving}
+        aria-busy={saving}
+      >
+        {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+        {saving ? t("Saving…") : t("Save changes")}
+      </button>
+    </>
+  );
+
+  const dialogs = (
+    <>
+      {showAdd ? <AddSectionDialog onAdd={addSection} onClose={() => setShowAdd(false)} /> : null}
+      {previewOpen ? <DraftPreview sections={rows} onClose={() => setPreviewOpen(false)} /> : null}
+      <DashboardConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={
+          deleteTarget
+            ? ar
+              ? `حذف «${name(deleteTarget)}»؟`
+              : `Delete “${name(deleteTarget)}”?`
+            : ""
+        }
+        description={
+          ar
+            ? "بينحذف القسم نهائياً هلق، بلا ما تكبس حفظ. ما فيك ترجّعو."
+            : "The section is deleted for good now, without Save changes. This cannot be undone."
+        }
+        confirmLabel={ar ? "احذف القسم" : "Delete section"}
+        pendingLabel="Deleting..."
+        pending={saving}
+        destructive
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDelete()}
+      />
+      <DashboardConfirmDialog
+        open={publishOpen}
+        title={ar ? "نشر كل المسودات؟" : "Publish every draft?"}
+        description={
+          ar
+            ? `هالأقسام بتصير منشورة: ${drafts.map(name).join("، ")}. وبتنحفظ معهن باقي تعديلاتك، وبيبيّنوا للزباين.`
+            : `These sections become published: ${drafts.map(name).join(", ")}. Your other changes are saved with them, and customers see them.`
+        }
+        confirmLabel="Publish all"
+        pendingLabel="Saving…"
+        pending={saving}
+        onClose={() => setPublishOpen(false)}
+        onConfirm={() => void publishAll()}
+      />
+    </>
+  );
+
+  if (dealsOpen && dealsSection)
     return (
-      <div className="sc-sf">
       <DealsManager
         section={dealsSection}
         products={products}
@@ -1697,287 +1573,490 @@ export default function HomepageBuilderPage({ initialDeals = false }: { initialD
         save={() => void saveChanges()}
         saving={saving}
         dirty={dirty}
-        back={() => { if (initialDeals) navigate("/dashboard/homepage"); else setDealsOpen(false); }}
+        back={() => (initialDeals ? navigate(HOME_PAGE) : closeEditor())}
       />
-      </div>
+    );
+
+  /** Everything rare that can be done with a section, in its row and in its editor. */
+  const sectionMenu = (section: HomepageSection, inEditor = false): (MoreMenuItem | false)[] => {
+    const movable = rows.filter((item) => item.sectionId !== "trust");
+    const index = movable.findIndex((item) => item.id === section.id);
+    const core = CORE_HOMEPAGE_SECTION_KEYS.has(section.sectionId);
+    return [
+      index >= 0 && {
+        key: "up",
+        label: t("Move up"),
+        icon: ArrowUp,
+        disabled: index === 0,
+        onSelect: () => move(section.id, "up"),
+      },
+      index >= 0 && {
+        key: "down",
+        label: t("Move down"),
+        icon: ArrowDown,
+        disabled: index === movable.length - 1,
+        onSelect: () => move(section.id, "down"),
+      },
+      section.sectionId === "hero" &&
+        !inEditor && {
+          key: "settings",
+          label: t("Section settings"),
+          icon: SlidersHorizontal,
+          onSelect: () => open(section.id),
+        },
+      {
+        key: "status",
+        label:
+          section.status === "draft"
+            ? ar
+              ? "حوّلو لمنشور"
+              : "Mark as published"
+            : ar
+              ? "حوّلو لمسودة"
+              : "Set as draft",
+        icon: section.status === "draft" ? Check : EyeOff,
+        onSelect: () =>
+          change(section.id, { status: section.status === "draft" ? "published" : "draft" }),
+      },
+      {
+        key: "duplicate",
+        label: t("Duplicate"),
+        icon: Copy,
+        onSelect: () => duplicate(section),
+      },
+      !core && {
+        key: "delete",
+        label: t("Delete"),
+        icon: Trash2,
+        danger: true,
+        onSelect: () => deleteSection(section.id),
+      },
+    ];
+  };
+
+  const today = new Date().toISOString().slice(0, 10);
+  const schedulePill = (section: HomepageSection) =>
+    section.status === "draft" ? (
+      <Pill tone="neutral">{t("Draft")}</Pill>
+    ) : isSectionOn(section) && !isSectionLive(section) ? (
+      <Pill tone="warn">
+        {section.endDate && today > section.endDate
+          ? ar
+            ? "خلص وقتو"
+            : "Ended"
+          : ar
+            ? "مجدول"
+            : "Scheduled"}
+      </Pill>
+    ) : undefined;
+
+  if (edited) {
+    const Icon = sectionIcon(edited.type);
+    return (
+      <fieldset disabled={saving} aria-busy={saving} className="sc-page hp-page hp-detail">
+        <EditorHead
+          title={name(edited)}
+          icon={<Icon />}
+          onBack={closeEditor}
+          pills={
+            <>
+              {schedulePill(edited) ?? (
+                <Pill tone={isSectionOn(edited) ? "good" : "neutral"}>
+                  {isSectionOn(edited) ? (ar ? "ظاهر" : "Shown") : ar ? "مخفي" : "Hidden"}
+                </Pill>
+              )}
+              <span className="sc-muted">{sectionTypeLabel(edited.type, ar)}</span>
+              <span className="sc-muted" role="status">
+                {saveState}
+              </span>
+            </>
+          }
+        >
+          <button type="button" className="sc-btn is-ghost" onClick={() => setPreviewOpen(true)}>
+            <Eye aria-hidden="true" />
+            {ar ? "معاينة" : "Preview"}
+          </button>
+          <MoreMenu
+            label={ar ? `خيارات ${name(edited)}` : `Options for ${name(edited)}`}
+            items={sectionMenu(edited, true)}
+          />
+          <button
+            type="button"
+            className="sc-btn is-primary hp-save"
+            onClick={() => void saveChanges()}
+            disabled={!dirty || saving}
+            aria-busy={saving}
+          >
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {saving ? t("Saving…") : t("Save changes")}
+          </button>
+        </EditorHead>
+        <Editor
+          key={edited.id}
+          section={edited}
+          position={rows.findIndex((row) => row.id === edited.id) + 1}
+          places={rows.flatMap((row, index) => (row.sectionId === "trust" ? [] : [index + 1]))}
+          update={(patch) => change(edited.id, patch)}
+          moveTo={(position) => moveTo(edited.id, position)}
+          brands={brands}
+          products={products}
+          productsReady={productsReady}
+          productsError={productsError}
+          productsLoading={productsLoading}
+          retryProducts={() => void retryProducts()}
+          openBanners={() => navigate(`${HOME_PAGE}/hero`)}
+        />
+        {dirty || saving ? (
+          <div className="hp-bar" role="region" aria-label={t("Save changes")}>
+            <button type="button" className="sc-btn" onClick={closeEditor}>
+              {ar ? "رجوع" : "Back"}
+            </button>
+            <button
+              type="button"
+              className="sc-btn is-primary"
+              onClick={() => void saveChanges()}
+              disabled={!dirty || saving}
+            >
+              {saving ? t("Saving…") : t("Save changes")}
+            </button>
+          </div>
+        ) : null}
+        {dialogs}
+      </fieldset>
     );
   }
 
-  return (
-    <fieldset disabled={saving} aria-busy={saving} className="sc-sf m-0 min-w-0 border-0 p-0">
-      <PageHeader
-        eyebrow="Store content / Live CMS"
-        title="Homepage section builder"
-        description={lang === "ar" ? "اختر أقسام الصفحة الرئيسية التي تظهر وترتيبها." : "Choose which homepage sections appear and in what order."}
-      >
-        <button
-          type="button"
-          onClick={() => {
-            const featured = sections.find((item) => item.sectionId === "featured_products");
-            if (!featured) {
-              toast.error(lang === "ar" ? "قسم المنتجات المميزة غير موجود." : "Featured products section is missing.");
-              return;
-            }
-            setDealsOpen(true);
-          }}
-          className="dashboard-button"
-        >
-          <Zap className="size-4" /> {lang === "ar" ? "إدارة العروض" : "Deals manager"}
-        </button>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="dashboard-button"
-        >
-          <Plus className="size-4" /> {t("Add section")}
-        </button>
-        <span
-          role="status"
-          className="sc-sf-savestate"
-          data-state={saving ? "saving" : dirty ? "dirty" : "saved"}
-        >
-          <span aria-hidden="true" className="sc-sf-dot" />
-          {saving ? t("Saving…") : dirty ? t("Unsaved changes") : t("All changes saved")}
-        </span>
-        <button
-          onClick={() => void saveChanges()}
-          disabled={!dirty || saving}
-          className="dashboard-button"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
-          {t("Save changes")}
-        </button>
-        <button
-          onClick={() => void publishAll()}
-          disabled={!sections.length || saving}
-          className="dashboard-button dashboard-button-primary"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{" "}
-          {t("Publish all")}
-        </button>
-      </PageHeader>
+  /** What each row says under its name: only what is known. */
+  const detail = (section: HomepageSection) => {
+    const after = section.status === "draft" || !isSectionOn(section);
+    const dates =
+      section.startDate && today < section.startDate
+        ? ar
+          ? ` · من ${section.startDate}`
+          : ` · from ${section.startDate}`
+        : section.endDate
+          ? ar
+            ? ` · لغاية ${section.endDate}`
+            : ` · until ${section.endDate}`
+          : "";
+    const kind = sectionTypeLabel(section.type, ar);
+    const say = () => {
+      switch (section.sectionId) {
+        case "hero":
+          return facts?.banners == null
+            ? kind
+            : facts.banners === 0
+              ? ar
+                ? "ما في بنر منشور"
+                : "No published banner"
+              : `${counted(facts.banners, ar, ["banner", "banners"], ["بنر واحد", "بنرين", "بنرات", "بنر"])}${
+                  facts.banners > 1
+                    ? ar
+                      ? " · بيتبدّلوا كل 5 ثواني"
+                      : " · change every 5 seconds"
+                    : ""
+                }`;
+        case "categories":
+          return facts?.categories?.length
+            ? facts.categories
+                .slice(0, 6)
+                .map((category) => (ar && category.nameAr) || category.name)
+                .join(ar ? "، " : ", ")
+            : kind;
+        case "brands": {
+          const count = brands.filter((brand) => brand.active).length;
+          return counted(
+            count,
+            ar,
+            ["brand", "brands"],
+            ["علامة وحدة", "علامتين", "علامات", "علامة"],
+          );
+        }
+        case "trust":
+          return ar ? "دايماً تحت البنرات" : "Always under the banners";
+        case "featured_products": {
+          const source = productSourceOf(section);
+          const count = Math.min(10, Number(section.settings.count ?? 5) || 5);
+          if (source === "best_sellers")
+            return ar
+              ? "تلقائي، من المنتجات المعلّمة «الأكثر مبيعاً»"
+              : "Automatic, from products marked Best Seller";
+          if (source === "newest")
+            return ar ? `تلقائي، آخر ${productCount(count, true)}` : `Automatic, the last ${count}`;
+          if (source === "manual")
+            return ar
+              ? `${productCount(chosenProductIds(section).length, true)} اخترتهن أنت`
+              : `${productCount(chosenProductIds(section).length, false)} you chose`;
+          const value = sourceValueOf(section);
+          const found = sourceOptions?.find((option) =>
+            option.names.some((entry) => entry.toLowerCase() === value.toLowerCase()),
+          );
+          return found?.label ?? (value || kind);
+        }
+        default:
+          return section.title && section.title !== name(section)
+            ? `${kind} · ${section.title}`
+            : kind === name(section)
+              ? sectionTypeDescription(section.type, ar)
+              : kind;
+      }
+    };
+    return `${say()}${after ? "" : dates}`;
+  };
 
-      <div className="sc-sf-note">
-        <p>
-          {t(
-            "Only published, visible sections appear on the storefront.",
-          )}
-        </p>
-        <button
-          type="button"
-          onClick={() => setPreviewOpen(true)}
-          className="dashboard-button"
-        >
-          <Monitor className="size-3.5" /> {t("Draft preview")}
-        </button>
-      </div>
+  const deals = readDealsConfig(dealsSection?.settings);
+  const dealsParentOff = dealsSection ? !isSectionLive(dealsSection) : true;
+  const dealsRow = dealsSection ? (
+    <SectionRow
+      key={DEALS}
+      id={DEALS}
+      nested
+      name={ar ? "عروض اليوم" : "Today's deals"}
+      icon={DealsIcon}
+      detail={[
+        deals.manual
+          ? productCount(deals.ids.length, ar)
+          : ar
+            ? `تلقائي من المخفّضين، لحد ${deals.count}`
+            : `Automatic from discounted products, up to ${deals.count}`,
+        deals.startDate && today < deals.startDate
+          ? ar
+            ? `بتبلّش ${deals.startDate}`
+            : `starts ${deals.startDate}`
+          : deals.endDate
+            ? today > deals.endDate
+              ? ar
+                ? "خلصت"
+                : "ended"
+              : endsIn(deals.endDate, ar)
+            : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      state={
+        deals.enabled && dealsParentOff ? (
+          <Pill tone="warn">{ar ? "القسم فوقها مخفي" : "Section above is off"}</Pill>
+        ) : deals.enabled && !dealsVisible(deals, today) ? (
+          <Pill tone="warn">
+            {deals.endDate && today > deals.endDate
+              ? ar
+                ? "خلصت"
+                : "Ended"
+              : ar
+                ? "مجدولة"
+                : "Scheduled"}
+          </Pill>
+        ) : undefined
+      }
+      on={deals.enabled}
+      off={!deals.enabled}
+      selected={selectedId === DEALS}
+      onToggle={() => updateDeals({ dealsEnabled: !deals.enabled })}
+      onSelect={() => setSelectedId(DEALS)}
+      onEdit={() => open(DEALS)}
+    />
+  ) : null;
 
-      {needsManualProducts && productsError ? (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          <span className="min-w-0 break-words">
-            {lang === "ar" ? "تعذّر تحميل المنتجات للاختيار اليدوي." : "Products could not be loaded for manual selection."} {productsError}
+  const adCards = facts?.adCards;
+  const adCardsAfter = (adCards?.placement && AD_CARD_AFTER[adCards.placement]) || "";
+  const adCardsRow = (
+    <SectionRow
+      key={AD_CARDS}
+      id={AD_CARDS}
+      name={ar ? "كروت الإعلانات" : "Ad cards"}
+      icon={AdCardsIcon}
+      detail={
+        !adCards
+          ? ar
+            ? "كل كرت إلو مفتاحو"
+            : "Each card has its own switch"
+          : !adCards.total
+            ? ar
+              ? "ما في كروت بعد"
+              : "No cards yet"
+            : counted(adCards.total, ar, ["card", "cards"], ["كرت واحد", "2 كرت", "كروت", "كرت"])
+      }
+      state={
+        adCards?.total ? (
+          <span className="hp-row-word" data-quiet={!adCards.live || undefined}>
+            {adCards.live
+              ? ar
+                ? `${adCards.live} ظاهر`
+                : `${adCards.live} shown`
+              : ar
+                ? "مخفي"
+                : "Hidden"}
           </span>
-          <button type="button" disabled={productsLoading} onClick={() => void retryProducts()} className="min-h-10 rounded-lg border border-current px-3 disabled:opacity-50">
-            {t("Retry")}
+        ) : (
+          <span />
+        )
+      }
+      off={!adCards?.live}
+      selected={selectedId === AD_CARDS}
+      onSelect={() => setSelectedId(AD_CARDS)}
+      onEdit={() => navigate(`${HOME_PAGE}/ad-cards`)}
+    />
+  );
+  const adCardsHasHome = rows.some((section) => section.sectionId === adCardsAfter);
+
+  const list = rows.flatMap((section): ReactNode[] => [
+    <SectionRow
+      key={section.id}
+      id={section.id}
+      name={name(section)}
+      detail={detail(section)}
+      icon={sectionIcon(section.type)}
+      state={schedulePill(section)}
+      on={isSectionOn(section)}
+      off={!isSectionOn(section)}
+      selected={selectedId === section.id}
+      menu={sectionMenu(section)}
+      dragId={section.sectionId === "trust" ? undefined : section.id}
+      onDropOn={(source) => dropOn(source, section)}
+      onToggle={() => change(section.id, switchPatch(!isSectionOn(section)))}
+      onSelect={() => setSelectedId(section.id)}
+      onEdit={() =>
+        section.sectionId === "hero" ? navigate(`${HOME_PAGE}/hero`) : open(section.id)
+      }
+    />,
+    ...(section === dealsSection ? [dealsRow] : []),
+    ...(section.sectionId === adCardsAfter ? [adCardsRow] : []),
+  ]);
+  if (!adCardsHasHome) list.push(adCardsRow);
+
+  const selectedSection = sections.find((section) => section.id === selectedId);
+  const markKey = selectedSection?.sectionId ?? selectedId;
+  const mark =
+    STORE_MARKS[markKey] ??
+    (selectedSection && /^[a-z0-9_-]+$/i.test(markKey) ? `[data-cms-section="${markKey}"]` : "");
+
+  return (
+    <fieldset disabled={saving} aria-busy={saving} className="sc-page hp-page">
+      <header className="dashboard-page-header hp-head">
+        <div className="dashboard-page-heading">
+          <div>
+            <span className="hp-eyebrow">{ar ? "واجهة المتجر" : "Storefront"}</span>
+            <h1 className="dashboard-page-title" tabIndex={-1}>
+              {ar ? "الصفحة الرئيسية" : "Homepage"}
+            </h1>
+          </div>
+          <span role="status">
+            <Pill tone={saveTone}>{saveState}</Pill>
+          </span>
+        </div>
+        <div className="dashboard-page-actions">
+          <button
+            type="button"
+            className="sc-btn is-ghost"
+            onClick={() => setPreviewOpen(true)}
+            disabled={!sections.length}
+          >
+            <Eye aria-hidden="true" />
+            {ar ? "معاينة" : "Preview"}
+          </button>
+          {buttons}
+        </div>
+      </header>
+
+      {sections.length ? (
+        <div className="hp-state" data-tone={saveTone} role="status">
+          <span>{saveState}</span>
+          <button type="button" className="sc-link" onClick={() => setPreviewOpen(true)}>
+            {ar ? "معاينة" : "Preview"}
           </button>
         </div>
       ) : null}
 
+      {initialDeals ? (
+        <p role="alert" className="sc-notice">
+          {ar
+            ? "العروض جزء من قسم «الأكثر مبيعاً»، وهالقسم مش موجود."
+            : "Deals belong to the featured products section, and it is missing."}
+        </p>
+      ) : null}
+
       {!sections.length ? (
-        <div className="sc-sf-panel sc-sf-empty">
-          <div>
-            <div className="sc-sf-empty-title">{t("No homepage sections yet.")}</div>
-            <p className="sc-sf-empty-text">
-              {lang === "ar"
-                ? "ابدأ بقسم الواجهة الرئيسية ثم أضف الفئات والمنتجات المميزة."
-                : "Start with the hero, then add categories and featured products."}
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowAdd(true)}
-              className="dashboard-button dashboard-button-primary"
-            >
-              <Plus className="size-4" /> {t("Add first section")}
-            </button>
-          </div>
+        <div className="sc-box sc-empty">
+          <p className="sc-strong">{t("No homepage sections yet.")}</p>
+          <p>
+            {ar
+              ? "بلّش بالبنرات الرئيسية، وبعدها ضيف التصنيفات والمنتجات."
+              : "Start with the hero, then add categories and featured products."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowAdd(true)}
+            className="sc-btn is-tall is-primary"
+          >
+            <Plus aria-hidden="true" /> {t("Add first section")}
+          </button>
         </div>
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
-          <section className="sc-sf-panel" aria-label={lang === "ar" ? "أقسام الصفحة الرئيسية" : "Homepage sections"}>
-            <div className="sc-sf-panel-head">
-              <div className="sc-sf-panel-title">
-                {lang === "ar" ? "الأقسام" : "Sections"}
-                <span className="sc-list-tab-count">{sections.length}</span>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                {lang === "ar" ? "اسحب لتغيير الترتيب" : "Drag to reorder"}
-              </span>
-            </div>
-            <ol className="sc-sf-sections">
-            {sections.map((section) => (
-              <SectionCard
-                key={section.id}
-                section={section}
-                selected={selected?.id === section.id}
-                onSelect={() => setSelectedId(section.id)}
-                onToggle={() => {
-                  if (mutationLock.current) return;
-                  setDirty(true);
-                  setSections((current) =>
-                    current.map((item) =>
-                      item.id === section.id ? { ...item, enabled: !item.enabled } : item,
-                    ),
-                  );
-                }}
-                onDuplicate={() => duplicate(section)}
-                onDelete={() => void deleteSection(section.id)}
-                onMove={(direction) => move(section.id, direction)}
-              />
-            ))}
-            </ol>
-          </section>
-          <div className="min-w-0">
-            {selected ? (
-              <Editor
-                brands={brands}
-                products={products}
-                productsReady={productsReady}
-                section={selected}
-                update={updateSelected}
-              />
-            ) : (
-              <div className="sc-sf-panel sc-sf-empty">
-                <p className="sc-sf-empty-text">{t("Select a section to edit it.")}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showAdd && (
-        <div
-          className="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/40 p-4 sm:p-8"
-          onClick={() => setShowAdd(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("Add homepage section")}
-            className="mx-auto max-w-4xl rounded-xl border border-border bg-card p-5 shadow-2xl sm:p-6"
-            onClick={(event) => event.stopPropagation()}
+        <div className="hp-body">
+          <section
+            className="hp-list"
+            aria-label={ar ? "أقسام الصفحة الرئيسية" : "Homepage sections"}
           >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="sc-sf-dialog-title">
-                  {t("Add homepage section")}
-                </div>
-                <div className="sc-sf-dialog-text">
-                  {t(
-                    "New sections start as drafts and are saved only after Save changes.",
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAdd(false)}
-                aria-label={t("Close")}
-                className="sc-sf-icon-button"
-              >
-                <X />
+            <div className="hp-list-head">
+              <h2 title={ar ? "اسحب القسم لتغيّر مكانو" : "Drag a section to move it"}>
+                {ar ? "أقسام الصفحة بالترتيب" : "Sections in order"}
+              </h2>
+              <button type="button" className="sc-btn" onClick={() => setShowAdd(true)}>
+                <Plus aria-hidden="true" />
+                {t("Add section")}
               </button>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {(Object.keys(sectionTypeLabels) as SectionType[]).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => addSection(type)}
-                  className="sc-sf-choice"
-                >
-                  <div className="sc-sf-choice-title">
-                    <span className="min-w-0">{sectionTypeLabels[type]}</span>
-                    <Plus aria-hidden="true" />
-                  </div>
-                  <div className="sc-sf-choice-text">{sectionTypeDescriptions[type]}</div>
-                </button>
-              ))}
-            </div>
-          </div>
+            <ol className="hp-rows">{list}</ol>
+            <button type="button" className="sc-btn hp-add-phone" onClick={() => setShowAdd(true)}>
+              <Plus aria-hidden="true" />
+              {t("Add section")}
+            </button>
+            {canPublish && !dirty ? (
+              <button
+                type="button"
+                className="sc-btn is-ghost hp-add-phone"
+                onClick={() => setPublishOpen(true)}
+              >
+                {t("Publish all")} ({drafts.length})
+              </button>
+            ) : null}
+            <p className="hp-foot">
+              <Clock aria-hidden="true" />
+              <span>
+                {savedAt
+                  ? `${ar ? "آخر حفظ" : "Last saved"}: ${formatShortTime(savedAt, lang)} · `
+                  : ""}
+                {ar
+                  ? "الزباين بيشوفوا المنشور والظاهر بس"
+                  : t("Only published, visible sections appear on the storefront.")}
+              </span>
+            </p>
+          </section>
+          <StorePreview
+            dirty={dirty}
+            savedCount={savedCount}
+            mark={mark}
+            markName={
+              selectedSection
+                ? name(selectedSection)
+                : selectedId === DEALS
+                  ? ar
+                    ? "عروض اليوم"
+                    : "Today's deals"
+                  : ar
+                    ? "كروت الإعلانات"
+                    : "Ad cards"
+            }
+          />
         </div>
       )}
 
-      {previewOpen && (
-        <div
-          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/50 p-3 sm:p-8"
-          onClick={() => setPreviewOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("Draft Preview")}
-            className="mx-auto min-h-full max-w-6xl rounded-xl border border-border bg-[#f7f9fc] p-4 shadow-2xl sm:p-6"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="sc-sf-dialog-title">{t("Draft Preview")}</div>
-                <div className="sc-sf-dialog-text">
-                  {t(
-                    "Preview reflects the current unsaved editor state and device visibility rules.",
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="flex rounded-xl border border-slate-200 bg-white p-1">
-                  {[
-                    ["desktop", Monitor],
-                    ["tablet", Tablet],
-                    ["mobile", Smartphone],
-                  ].map(([value, Icon]) => (
-                    <button
-                      key={String(value)}
-                      type="button"
-                      aria-pressed={mode === value}
-                      aria-label={String(value) === "desktop" ? t("Desktop") : String(value) === "tablet" ? (lang === "ar" ? "الجهاز اللوحي" : "Tablet") : t("Mobile")}
-                      onClick={() => setMode(value as DisplayMode)}
-                      className={`grid size-8 place-items-center rounded-lg ${
-                        mode === value ? "bg-indigo-50 text-indigo-600" : "text-slate-400"
-                      }`}
-                    >
-                      <Icon className="size-4" />
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPreviewOpen(false)}
-                  aria-label={t("Close")}
-                  className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-            <div
-              className={`${
-                mode === "mobile"
-                  ? "mx-auto max-w-[390px]"
-                  : mode === "tablet"
-                    ? "mx-auto max-w-[760px]"
-                    : ""
-              } sc-sf-preview space-y-3`}
-            >
-              {visibleSections.map((section) => (
-                <HomepageSectionRenderer key={section.id} section={section} mode={mode} />
-              ))}
-              {!visibleSections.length && (
-                <div className="rounded-2xl bg-white p-16 text-center text-sm text-slate-400">
-                  {t("No visible sections for this mode.")}
-                </div>
-              )}
-            </div>
-          </div>
+      {dirty || saving ? (
+        <div className="hp-bar" role="region" aria-label={t("Save changes")}>
+          {buttons}
         </div>
-      )}
+      ) : null}
+      {dialogs}
     </fieldset>
   );
 }

@@ -134,6 +134,6 @@ test("product and category workspaces are wired with review and no direct persis
   assert.doesNotMatch(productImport, /supabase|\.rpc\(/);
   assert.match(categoryEditor, /mergeSpecificationTemplates/);
   assert.match(categoryEditor, /Add missing fields/);
-  assert.match(categoryEditor, /window\.confirm/);
+  assert.match(categoryEditor, /DashboardConfirmDialog/);
   assert.match(productPage, /key=\{form\.categoryId \|\| "uncategorized"\}/);
 });

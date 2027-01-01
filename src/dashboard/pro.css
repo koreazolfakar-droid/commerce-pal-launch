@@ -1,6 +1,13 @@
 /*
  * Space Call dashboard — design system layer.
  *
+ * Tokens: canvas (--background) around one work panel (--card), ink text
+ * (--foreground), three text roles (foreground, muted-foreground, --ds-faint),
+ * one accent (--primary) for links, focus and selection, and an ink primary
+ * button (--ds-ink). Radii: 8 controls, 12 cards, 14 the work frame. Spacing
+ * stays on a 4px grid. Older token families (--dashboard-*, --sc-command-*,
+ * --sc-redesign-*) are mapped onto these roles below.
+ *
  * Loaded after every other dashboard stylesheet. It gives the whole admin one
  * calm, product-grade look: neutral greys, one blue for actions, flat
  * surfaces with hairline borders, 14px text and restrained weights.
@@ -13,27 +20,82 @@
 
 /* ------------------------------------------------------------------ tokens */
 
-/* Light palette. Dark mode keeps the site-wide "Deep Space Night" tokens. */
+/* Light palette: a cool grey canvas around one white work panel, ink text,
+   one blue for links, focus and selection, and an ink primary button. */
 html:not(.dark) .dashboard-theme-scope {
-  --background: oklch(0.975 0.003 264);
-  --surface: oklch(0.965 0.003 264);
-  --foreground: oklch(0.21 0.01 264);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.01 264);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.01 264);
-  --primary: oklch(0.52 0.165 259);
-  --primary-foreground: oklch(0.99 0.002 259);
-  --secondary: oklch(0.962 0.003 264);
-  --secondary-foreground: oklch(0.27 0.01 264);
-  --muted: oklch(0.962 0.003 264);
-  --muted-foreground: oklch(0.51 0.012 264);
-  --accent: oklch(0.955 0.014 259);
-  --accent-foreground: oklch(0.42 0.13 259);
-  --border: oklch(0.915 0.004 264);
-  --input: oklch(0.865 0.006 264);
-  --ring: oklch(0.52 0.165 259);
+  --background: #f3f4f6;
+  --surface: #f7f8fa;
+  --foreground: #121418;
+  --card: #ffffff;
+  --card-foreground: #121418;
+  --popover: #ffffff;
+  --popover-foreground: #121418;
+  --primary: #2b59e8;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f6f8;
+  --secondary-foreground: #262a31;
+  --muted: #f5f6f8;
+  --muted-foreground: #5d6370;
+  --accent: #edf1fe;
+  --accent-foreground: #2448c4;
+  --border: #e5e7eb;
+  --input: #dcdfe4;
+  --ring: #2b59e8;
 
+  --ds-ink: #121418;
+  --ds-ink-foreground: #ffffff;
+  --ds-ink-hover: #2a2e35;
+  --ds-line-soft: #eff0f3;
+  --ds-hover: #f6f7f9;
+  --ds-faint: #878d98;
+
+  --color-slate-50: #f7f8fa;
+  --color-slate-100: #f1f2f4;
+  --color-slate-200: #e5e7eb;
+  --color-slate-300: #d3d6dc;
+  --color-slate-400: #9aa0aa;
+  --color-slate-500: #707682;
+  --color-slate-600: #555b66;
+  --color-slate-700: #3e434c;
+  --color-slate-800: #2a2e35;
+  --color-slate-900: #1b1e23;
+  --color-slate-950: #121418;
+}
+
+/* Dark palette: neutral near-black, not navy, so product photos keep their
+   own colours. Same roles as light. */
+.dark .dashboard-theme-scope {
+  --background: #0a0b0d;
+  --surface: #0f1013;
+  --foreground: #eceef2;
+  --card: #121317;
+  --card-foreground: #eceef2;
+  --popover: #17181c;
+  --popover-foreground: #eceef2;
+  --primary: #7c9cff;
+  --primary-foreground: #0a0b0d;
+  --secondary: #191b1f;
+  --secondary-foreground: #d6d9df;
+  --muted: #191b1f;
+  --muted-foreground: #a2a8b3;
+  --accent: #1b2236;
+  --accent-foreground: #b9c9ff;
+  --border: #25272d;
+  --input: #30333a;
+  --ring: #7c9cff;
+
+  --ds-ink: #eceef2;
+  --ds-ink-foreground: #0a0b0d;
+  --ds-ink-hover: #ffffff;
+  --ds-line-soft: #1d1f24;
+  --ds-hover: #17191d;
+  --ds-faint: #7b818d;
+}
+
+/* Every older token family on the dashboard reads from the roles above, so
+   one change re-tunes every screen. */
+html:not(.dark) .dashboard-theme-scope,
+.dark .dashboard-theme-scope {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-foreground: var(--foreground);
@@ -53,18 +115,32 @@ html:not(.dark) .dashboard-theme-scope {
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Legacy screens hard-code Tailwind's slate scale; make it a neutral grey. */
-  --color-slate-50: oklch(0.982 0.002 264);
-  --color-slate-100: oklch(0.962 0.003 264);
-  --color-slate-200: oklch(0.915 0.004 264);
-  --color-slate-300: oklch(0.865 0.006 264);
-  --color-slate-400: oklch(0.7 0.01 264);
-  --color-slate-500: oklch(0.56 0.012 264);
-  --color-slate-600: oklch(0.47 0.012 264);
-  --color-slate-700: oklch(0.38 0.012 264);
-  --color-slate-800: oklch(0.29 0.012 264);
-  --color-slate-900: oklch(0.22 0.01 264);
-  --color-slate-950: oklch(0.16 0.01 264);
+  --dashboard-accent: var(--color-primary);
+  --dashboard-canvas: var(--color-card);
+  --dashboard-surface: var(--color-card);
+  --dashboard-stroke: var(--color-border);
+  --dashboard-line: var(--color-border);
+  --dashboard-soft: var(--color-muted);
+  --dashboard-heading: var(--color-foreground);
+  --dashboard-muted: var(--color-muted-foreground);
+  --dashboard-focus-ring: var(--color-ring);
+
+  --sc-redesign-canvas: var(--color-card);
+  --sc-redesign-surface: var(--color-card);
+  --sc-redesign-surface-raised: var(--color-card);
+  --sc-redesign-line: var(--color-border);
+  --sc-redesign-muted: var(--color-muted-foreground);
+  --sc-redesign-accent-soft: var(--color-accent);
+
+  --sc-command-canvas: var(--color-background);
+  --sc-command-ink: var(--color-foreground);
+  --sc-command-secondary: var(--color-muted-foreground);
+  --sc-command-line: var(--color-border);
+  --sc-command-hover: color-mix(in oklab, var(--color-foreground) 6%, var(--color-background));
+  --sc-command-selected: var(--color-card);
+  --sc-command-active: var(--color-foreground);
+  --sc-command-mark: var(--ds-ink);
+  --sc-command-mark-ink: var(--ds-ink-foreground);
 }
 
 /* One accent hue. Indigo, violet and purple accents become the brand blue. */
@@ -114,9 +190,11 @@ html:not(.dark) .dashboard-theme-scope {
 
   /* Geometry and depth */
   --pro-radius-control: 8px;
-  --pro-radius-card: 10px;
-  --pro-shadow-card: 0 1px 2px oklch(0.2 0.01 264 / 0.05);
-  --pro-shadow-raised: 0 1px 2px oklch(0.2 0.01 264 / 0.06), 0 4px 12px -4px oklch(0.2 0.01 264 / 0.08);
+  --pro-radius-card: 12px;
+  --pro-radius-frame: 14px;
+  --pro-shadow-card: none;
+  --pro-shadow-frame: 0 1px 2px rgb(18 20 24 / 0.05);
+  --pro-shadow-raised: 0 1px 2px rgb(18 20 24 / 0.06), 0 8px 24px -8px rgb(18 20 24 / 0.16);
   --dashboard-card-radius: var(--pro-radius-card);
   --dashboard-panel-radius: var(--pro-radius-card);
   --dashboard-radius-panel: var(--pro-radius-card);
@@ -128,24 +206,43 @@ html:not(.dark) .dashboard-theme-scope {
   background: var(--color-background);
 }
 .dark .dashboard-theme-scope {
-  --pro-shadow-card: 0 1px 2px oklch(0.08 0.03 268 / 0.5);
-  --pro-shadow-raised: 0 1px 2px oklch(0.08 0.03 268 / 0.5), 0 8px 20px -8px oklch(0.05 0.03 268 / 0.7);
+  --pro-shadow-frame: none;
+  --pro-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 28px -10px rgb(0 0 0 / 0.7);
 }
 
 /* ------------------------------------------------------------------- shell */
 
-.dashboard-theme-scope .dashboard-desktop-content,
-.dashboard-theme-scope .dashboard-main {
+/* The frame: menu and top bar sit on the grey canvas, and the page sits in
+   one white panel with a hairline and a 14px radius (Linear, Vercel). */
+.dashboard-theme-scope .dashboard-desktop-content {
   background: var(--color-background);
   background-image: none;
+}
+.dashboard-theme-scope .dashboard-main {
+  min-height: calc(100dvh - 64px);
+  margin: 0 8px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--pro-radius-frame);
+  background: var(--color-card);
+  background-image: none;
+  box-shadow: var(--pro-shadow-frame);
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-main {
+    min-height: calc(100dvh - 56px);
+    margin: 0;
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: 18px 18px 0 0;
+  }
 }
 
 .dashboard-theme-scope .dashboard-header {
   min-height: 56px;
   height: auto;
   padding-block: 8px;
-  background: var(--color-card);
-  border-block-end: 1px solid var(--color-border);
+  background: var(--color-background);
+  border-block-end: 0;
   backdrop-filter: none;
   box-shadow: none;
 }
@@ -159,34 +256,152 @@ html:not(.dark) .dashboard-theme-scope {
 .dashboard-theme-scope .dashboard-command-trigger {
   min-height: 36px;
   padding-block: 6px;
-  border-color: transparent;
+  border-color: var(--color-border);
   border-radius: var(--pro-radius-control);
-  background: var(--color-muted);
+  background: var(--color-card);
   box-shadow: none;
   font-size: 13px;
 }
 .dashboard-theme-scope .dashboard-command-trigger:hover {
-  border-color: var(--color-border);
+  border-color: var(--color-input);
   box-shadow: none;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle) {
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger) {
   width: 36px;
   height: 36px;
+  border-color: transparent;
   border-radius: var(--pro-radius-control);
+  background: transparent;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle):hover {
-  background: var(--color-muted);
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger):hover {
+  background: var(--sc-command-hover);
   border-color: transparent;
 }
 .dashboard-theme-scope .dashboard-lang-switch {
   min-height: 32px;
+  border-color: transparent;
   border-radius: 6px;
   background: transparent;
 }
 @media (min-width: 1024px) {
+  /* No top bar on wide screens: the panel starts 8px from the top, like the
+     approved mockup (.app padding 8, .ph/.body padding 20px 28px). */
   .dashboard-theme-scope .dashboard-main {
-    padding: 24px 32px 64px;
+    width: calc(100% - 8px);
+    min-height: calc(100dvh - 16px);
+    margin: 8px 8px 8px 0;
+    padding: 20px 28px 28px;
   }
+  [dir="rtl"] .dashboard-theme-scope .dashboard-main {
+    margin: 8px 0 8px 8px;
+  }
+}
+
+/* Phone top bar: logo (account menu), page title, search, messages. */
+.dashboard-theme-scope .dashboard-phone-top {
+  min-height: 56px;
+  padding-block: 0;
+}
+.dashboard-theme-scope .dashboard-phone-title {
+  color: var(--color-foreground);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.dashboard-theme-scope .dashboard-header-search {
+  max-width: none;
+}
+.dashboard-theme-scope .dashboard-command-trigger[data-variant="icon"] {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-header-messages {
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope :is(.dashboard-command-trigger[data-variant="icon"], .dashboard-header-messages):hover {
+  background: var(--ds-hover);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .dashboard-header-dot {
+  /* On the icon's corner, whatever the size of the button around it. */
+  margin: calc((100% - 36px) / 2);
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-background);
+}
+
+/* The account menu trigger: the brand row in the sidebar, the logo on phones. */
+.dashboard-theme-scope .dashboard-account {
+  position: relative;
+  min-width: 0;
+}
+.dashboard-theme-scope .dashboard-account[data-placement="sidebar"] {
+  flex: 1;
+}
+.dashboard-theme-scope .dashboard-brand-tile {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-brand-tile .dashboard-brand-mark {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--color-foreground);
+  text-align: start;
+}
+.dashboard-theme-scope .dashboard-brand-row:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .dashboard-brand-row .dashboard-brand-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .dashboard-brand-chevron {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-start: auto;
+  color: var(--ds-faint);
+}
+.dashboard-theme-scope .dashboard-phone-logo {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-account-menu[data-placement="sidebar"],
+.dashboard-theme-scope .dashboard-account-menu[data-placement="phone"] {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
 }
 
 /* Bottom bar (below 1024px). On tablets keep it compact and centred. */
@@ -234,10 +449,10 @@ html:not(.dark) .dashboard-theme-scope {
 }
 .dashboard-theme-scope .dashboard-main h1,
 .dashboard-theme-scope .dashboard-page-title {
-  font-size: 1.5rem;
+  font-size: 22px;
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 .dashboard-theme-scope .dashboard-page-description {
   max-width: 62ch;
@@ -344,22 +559,29 @@ html:not(.dark) .dashboard-theme-scope {
 
 /* ------------------------------------------------------------------ tables */
 
+/* Header rows have no fill; a hairline under them and lighter lines between
+   rows keep long lists easy to scan (Stripe, Polaris). */
 .dashboard-theme-scope table thead,
 .dashboard-theme-scope table thead tr {
-  background: var(--color-muted);
+  background: transparent;
 }
 .dashboard-theme-scope table th {
+  /* Muted, not faint: header labels must keep 4.5:1 contrast. */
   color: var(--color-muted-foreground);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+  border-block-end: 1px solid var(--color-border);
+}
+.dashboard-theme-scope table tbody td {
+  border-block-end-color: var(--ds-line-soft);
 }
 .dashboard-theme-scope table tbody tr {
   transition: background-color 100ms ease;
 }
 .dashboard-theme-scope table tbody tr:hover {
-  background: color-mix(in oklab, var(--color-muted) 60%, transparent);
+  background: var(--ds-hover);
 }
 
 /* Small all-caps labels with wide tracking read as a template; use sentence case. */
@@ -376,34 +598,63 @@ html:not(.dark) .dashboard-theme-scope {
 
 /* -------------------------------------------------------- buttons & inputs */
 
+/* Buttons: one height, one radius. Primary is ink (black by day, white by
+   night) like Linear and Vercel; blue stays for links, focus and selection. */
 .dashboard-theme-scope .dashboard-button {
+  min-height: var(--dashboard-control-height);
   border-radius: var(--pro-radius-control);
-  border-color: var(--color-input);
-  box-shadow: 0 1px 0 oklch(0.2 0.01 264 / 0.04);
+  border-color: var(--color-border);
+  background-color: var(--color-card);
+  box-shadow: 0 1px 1px rgb(18 20 24 / 0.04);
   font-weight: 500;
   transform: none;
   filter: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .dashboard-theme-scope .dashboard-button:hover:not(:disabled) {
-  background-color: var(--color-muted);
+  background-color: var(--ds-hover);
+  border-color: var(--color-input);
   transform: none;
 }
+.dashboard-theme-scope .dashboard-button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+.dashboard-theme-scope .dashboard-button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
 .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) {
-  border-color: transparent;
-  background: var(--color-primary);
+  border-color: var(--ds-ink);
+  background: var(--ds-ink);
   background-image: none;
-  color: var(--color-primary-foreground);
-  box-shadow: 0 1px 0 oklch(0.2 0.01 264 / 0.08);
+  color: var(--ds-ink-foreground);
+  box-shadow: none;
   filter: none;
   transform: none;
 }
 .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-primary) 88%, black);
+  border-color: var(--ds-ink-hover);
+  background: var(--ds-ink-hover);
+  color: var(--ds-ink-foreground);
   filter: none;
   transform: none;
 }
+.dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) svg {
+  color: currentColor;
+}
+/* Pages that build their main action with Tailwind's bg-primary get the same
+   ink button, so every screen has one primary style in both themes. Small
+   chips and badges that use bg-primary (counts, dots) keep the accent. */
+.dashboard-theme-scope .dashboard-main :is(button, a)[class~="bg-primary"]:not([class*="rounded-full"]):not([class*="size-"]) {
+  border-color: var(--ds-ink);
+  background-color: var(--ds-ink);
+  color: var(--ds-ink-foreground);
+}
+.dashboard-theme-scope .dashboard-main :is(button, a)[class~="bg-primary"]:not([class*="rounded-full"]):not([class*="size-"]):hover:not(:disabled) {
+  background-color: var(--ds-ink-hover);
+}
 .dashboard-theme-scope :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]), select, textarea) {
-  border-color: var(--color-input);
+  border-color: var(--color-border);
   border-radius: var(--pro-radius-control);
   background-color: var(--color-card);
   box-shadow: none;
@@ -582,12 +833,15 @@ html:not(.dark) .dashboard-theme-scope :is(
 .dark .dashboard-theme-scope {
   --dashboard-accent: var(--color-primary);
 }
+
+/* Dark: the main button is the light ink one, as in the approved pictures. */
 .dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button) {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
+  border-color: var(--ds-ink);
+  background: var(--ds-ink);
+  color: var(--ds-ink-foreground);
 }
 .dark .dashboard-theme-scope :is(.dashboard-button-primary, .dashboard-product-ai-start-button):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-primary) 88%, white);
+  background: var(--ds-ink-hover);
 }
 
 /* ── Product editor, lighter (2026-12-27) ───────────────────────────────
@@ -1043,4 +1297,191 @@ html:not(.dark) .dashboard-theme-scope :where([class~="text-slate-400"]:not(svg)
 }
 html:not(.dark) .dashboard-theme-scope :where([class~="bg-slate-100"][class~="text-slate-500"]) {
   color: #475569;
+}
+
+/* ------------------------------------------------------------------------
+   Approved mockup: phone shell (.pt .pmain .bnav .fab .bd) and the quiet
+   "Related sections" row under a page.
+   ------------------------------------------------------------------------ */
+.dashboard-theme-scope .dashboard-related-links[data-placement="footer"] {
+  margin-block-start: 32px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-main {
+    padding: 16px 14px 110px;
+  }
+  /* The top bar names the page; the heading stays for screen readers. */
+  .dashboard-theme-scope .dashboard-page-heading .dashboard-page-title {
+    position: absolute;
+    min-inline-size: 1px;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .dashboard-page-description {
+    display: none;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav {
+    background: var(--color-card);
+    border-block-start: 1px solid var(--color-border);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-grid {
+    min-height: 64px;
+    padding-block: 4px;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-item {
+    gap: 3px;
+    color: var(--ds-faint);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-item.is-active {
+    color: var(--color-foreground);
+    font-weight: 500;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-icon {
+    position: relative;
+    inline-size: 28px;
+    block-size: 24px;
+    background: transparent;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-item.is-active .dashboard-mobile-nav-icon {
+    background: transparent;
+    color: var(--color-primary);
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-badge {
+    position: absolute;
+    inset-block-start: -5px;
+    inset-inline-start: calc(50% + 4px);
+    display: grid;
+    place-items: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-create-icon {
+    inline-size: 48px;
+    block-size: 48px;
+    border-radius: 14px;
+    margin-block-start: -4px;
+  }
+  .dashboard-theme-scope .dashboard-mobile-nav-create-icon svg {
+    inline-size: 22px;
+    block-size: 22px;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Approved mockup: page header (.ph h1 .count .acts .btn .btn.ghost).
+   One row: 22px title with a grey count, actions at the far end, 32px
+   buttons; secondary actions are quiet ghost buttons.
+   ------------------------------------------------------------------------ */
+.dashboard-theme-scope .dashboard-page-header {
+  align-items: center;
+  margin-block-end: 20px;
+}
+.dashboard-theme-scope .dashboard-page-count {
+  margin-inline-start: 6px;
+  color: var(--ds-faint);
+  font-size: 14px;
+  font-weight: 400;
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .dashboard-page-header .dashboard-page-description {
+    display: none;
+  }
+}
+.dashboard-theme-scope .dashboard-page-actions {
+  gap: 8px;
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .dashboard-theme-scope .dashboard-page-actions :is(.dashboard-button, .dashboard-button-primary) {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 12px;
+    gap: 7px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button:not(.dashboard-button-primary) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-muted-foreground);
+    box-shadow: none;
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button:not(.dashboard-button-primary):hover:not(:disabled) {
+    background: var(--ds-hover);
+    color: var(--color-foreground);
+  }
+  .dashboard-theme-scope .dashboard-page-actions .dashboard-button svg {
+    inline-size: 15px;
+    block-size: 15px;
+  }
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-page-header {
+    margin-block-end: 12px;
+  }
+  /* Nothing to show but the title: out of sight, still the page's heading. */
+  .dashboard-theme-scope .dashboard-page-header:not(:has(.dashboard-page-actions > *)) {
+    position: absolute;
+    min-inline-size: 1px;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Touch screens keep 44px targets everywhere (WCAG 2.5.5). */
+@media (pointer: coarse), (max-width: 1023px) {
+  .dashboard-theme-scope {
+    --dashboard-control-height: 2.75rem;
+  }
+  .dashboard-theme-scope :is(.dashboard-button, .dashboard-button-primary) {
+    min-height: 44px;
+  }
+}
+/* Phone top bar: 36px-looking icons with 44px touch targets. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .dashboard-command-trigger[data-variant="icon"],
+  .dashboard-theme-scope .dashboard-header-messages {
+    inline-size: 44px;
+    block-size: 44px;
+    min-height: 44px;
+  }
+}
+
+/* --------------------------------------------------------- short messages */
+
+/* Messages keep clear of an open window's buttons: on its other side on wide
+   screens (in Arabic they already are), above the buttons on phones. */
+@media (min-width: 1024px) {
+  html:not([dir="rtl"])
+    body:has([role="dialog"][aria-modal="true"])
+    [data-sonner-toaster][data-y-position="bottom"] {
+    right: auto !important;
+    left: 24px !important;
+  }
+}
+@media (max-width: 1023px) {
+  body:has([role="dialog"][aria-modal="true"]:not(#dashboard-sidebar-navigation))
+    [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
 }

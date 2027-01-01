@@ -4,6 +4,9 @@ const shellFiles = [
   "../../src/dashboard/App.tsx",
   "../../src/dashboard/components/layout/DashboardSidebar.tsx",
   "../../src/dashboard/components/layout/DashboardHeader.tsx",
+  // The account menu (theme, language, activity logs, security, settings,
+  // sign out) moved here from the old top bar.
+  "../../src/dashboard/components/layout/DashboardAccountMenu.tsx",
   "../../src/dashboard/components/layout/DashboardMobileNav.tsx",
   "../../src/dashboard/components/layout/DashboardRouteFallback.tsx",
 ];

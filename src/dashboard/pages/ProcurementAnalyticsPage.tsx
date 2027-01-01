@@ -1,10 +1,9 @@
 import { loadStockLevels, type StockLevel } from "@/dashboard/data/receivingTerms";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
-import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
-import { RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   buildProcurementAnalytics,
   buildReorderSuggestions,
@@ -12,13 +11,9 @@ import {
   type ReceivingWorkspace,
 } from "@/dashboard/data/receiving";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
-import {
-  AnalyticsEmpty,
-  AnalyticsPanel,
-  AnalyticsSkeleton,
-  SmartKpi,
-} from "@/dashboard/components/analytics/AnalyticsPrimitives";
-import "@/dashboard/components/analytics/analytics.css";
+import { localizeMessage } from "@/dashboard/lib/toast";
+import "@/dashboard/styles/order-detail.css";
+import "@/dashboard/styles/purchase-orders.css";
 
 export default function ProcurementAnalyticsPage() {
   const { t, lang } = useLanguage();
@@ -79,207 +74,337 @@ export default function ProcurementAnalyticsPage() {
     [workspace],
   );
   const suggestions = useMemo(
-    () => (workspace && validTarget ? buildReorderSuggestions(workspace, parsedTarget, levels) : []),
+    () =>
+      workspace && validTarget ? buildReorderSuggestions(workspace, parsedTarget, levels) : [],
     [levels, parsedTarget, validTarget, workspace],
   );
 
   const tr = (en: string, arabic: string) => (lang === "ar" ? arabic : en);
   const integer = (value: number) => value.toLocaleString(locale);
 
-  if (loading && !workspace) {
-    return (
-      <div role="status" aria-busy="true" className="analytics-page analytics-procurement">
-        <span className="sr-only">
-          {lang === "ar" ? "جارٍ تحميل بيانات المشتريات…" : "Loading procurement data…"}
-        </span>
-        <div className="analytics-panel analytics-loading">
-          <AnalyticsSkeleton cards={4} />
-        </div>
-        <div className="analytics-chart-grid">
-          <div className="analytics-panel">
-            <AnalyticsSkeleton />
-          </div>
-          <div className="analytics-panel">
-            <AnalyticsSkeleton />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const header = (
+    <PageHeader
+      eyebrow="Commerce / Procurement"
+      title="Procurement Analytics"
+      description="Spend in USD at each PO’s saved exchange rate, delivery risk, supplier activity and reorder suggestions."
+    >
+      <button
+        type="button"
+        className="sc-btn is-primary"
+        onClick={() => navigate("/dashboard/purchase-orders/new")}
+      >
+        <Plus aria-hidden="true" />
+        {t("Create Purchase Order")}
+      </button>
+    </PageHeader>
+  );
 
   if (!workspace || !analytics) {
     return (
-      <div className="analytics-page analytics-procurement">
-        <div role="alert" className="analytics-error">
-          <h1 className="text-sm font-semibold">{t("Procurement Analytics")}</h1>
-          <p className="break-words">{t(error || "Unable to load procurement analytics.")}</p>
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={loading}
-            className="dashboard-button"
-          >
-            <RefreshCw aria-hidden="true" className="size-4" />
-            {t("Retry")}
-          </button>
-        </div>
+      <div className="sc-page sc-buying" aria-busy={loading}>
+        {header}
+        {loading ? (
+          <div role="status" className="sc-box">
+            <span className="sr-only">
+              {tr("Loading procurement data…", "جارٍ تحميل بيانات المشتريات…")}
+            </span>
+            <div className="sc-pu-skeleton animate-pulse" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index}>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="sc-notice" data-tone="bad" role="alert">
+            <span className="grow break-words">
+              {localizeMessage(error || "Unable to load procurement analytics.", lang)}
+            </span>
+            <button type="button" className="sc-link" onClick={() => void load()}>
+              {t("Retry")}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
 
-  const topSpend = Math.max(1, ...analytics.supplierSpend.slice(0, 12).map((s) => s.spend));
+  const spenders = analytics.supplierSpend.slice(0, 12);
+  const topSpend = Math.max(1, ...spenders.map((supplier) => supplier.spend));
   const receivedTotal = analytics.receivedUnits + analytics.damagedUnits;
   const usableShare = receivedTotal ? (analytics.receivedUnits / receivedTotal) * 100 : 0;
+  const figures = [
+    {
+      label: t("Purchase spend"),
+      value: money(analytics.totalSpend),
+      hint: tr("All POs except cancelled and rejected", "كل أوامر الشراء عدا الملغاة والمرفوضة"),
+    },
+    {
+      label: t("Open POs"),
+      value: integer(analytics.openPoCount),
+      hint: tr(
+        "Awaiting approval, ordered or partly received",
+        "بانتظار الموافقة أو مطلوبة أو مستلمة جزئيًا",
+      ),
+      href: "/dashboard/purchase-orders",
+    },
+    {
+      label: t("Overdue POs"),
+      value: integer(analytics.overduePoCount),
+      tone: analytics.overduePoCount ? "sc-bad" : undefined,
+      hint: tr("Open and past the expected date", "مفتوحة وتجاوزت التاريخ المتوقع"),
+      href: "/dashboard/purchase-orders?delivery=overdue",
+    },
+    {
+      label: t("Damage rate"),
+      // No approved receipts means no rate yet; "0.0%" would claim a perfect record.
+      value: receivedTotal ? `${(analytics.damageRate * 100).toFixed(1)}%` : "—",
+      tone: analytics.damageRate >= 0.05 ? "sc-warn" : undefined,
+      hint: tr("Damaged share of approved receiving", "نسبة التالف من الاستلام المعتمد"),
+      href: "/dashboard/receiving",
+    },
+  ];
 
   return (
-    <div aria-busy={loading} className="analytics-page analytics-procurement sc-list-page">
-      <PageHeader
-        eyebrow="Commerce / Procurement"
-        title="Procurement Analytics"
-        description="Spend in USD at each PO’s saved exchange rate, delivery risk, supplier activity and reorder suggestions."
-      >
-        <button type="button" onClick={() => void load()} disabled={loading} className="dashboard-button">
-          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
-          {t("Refresh")}
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate("/dashboard/purchase-orders/new")}
-          className="dashboard-button dashboard-button-primary"
-        >
-          {t("Create Purchase Order")}
-        </button>
-      </PageHeader>
+    <div aria-busy={loading} className="sc-page sc-buying">
+      {header}
 
-      {error && (
-        <div role="alert" className="analytics-error">
-          <strong>{lang === "ar" ? "تعذّر التحديث. البيانات المعروضة من آخر تحميل ناجح." : "Refresh failed. Showing the last successfully loaded data."}</strong>
-          <p className="break-words">{t(error)}</p>
+      {error ? (
+        <div role="alert" className="sc-notice">
+          <span className="grow break-words">
+            {tr(
+              "Refresh failed. Showing the last successfully loaded data.",
+              "تعذّر التحديث. البيانات المعروضة من آخر تحميل ناجح.",
+            )}{" "}
+            {localizeMessage(error, lang)}
+          </span>
+          <button type="button" className="sc-link" disabled={loading} onClick={() => void load()}>
+            {t("Retry")}
+          </button>
         </div>
-      )}
+      ) : null}
 
-      <p role="status" className="analytics-caption">
-        {loading
-          ? (lang === "ar" ? "جارٍ تحديث البيانات…" : "Updating data…")
-          : updatedAt
-            ? `${t("Updated")} ${updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`
-            : ""}
-      </p>
-      <section className="analytics-panel analytics-overview" aria-label={tr("Purchasing summary", "ملخّص المشتريات")}>
-        <div className="analytics-kpi-grid analytics-kpi-strip analytics-procurement-strip">
-          <SmartKpi
-            title="Purchase spend"
-            value={money(analytics.totalSpend)}
-            current={analytics.totalSpend}
-            helper={tr("All POs except cancelled and rejected", "كل أوامر الشراء عدا الملغاة والمرفوضة")}
-          />
-          <SmartKpi
-            title="Open POs"
-            value={integer(analytics.openPoCount)}
-            current={analytics.openPoCount}
-            helper={tr("Awaiting approval, ordered or partly received", "بانتظار الموافقة أو مطلوبة أو مستلمة جزئيًا")}
-            href="/dashboard/purchase-orders"
-          />
-          <SmartKpi
-            title="Overdue POs"
-            value={integer(analytics.overduePoCount)}
-            current={analytics.overduePoCount}
-            status={analytics.overduePoCount ? "critical" : "normal"}
-            helper={tr("Open and past the expected date", "مفتوحة وتجاوزت التاريخ المتوقع")}
-            href="/dashboard/purchase-orders"
-          />
-          <SmartKpi
-            title="Damage rate"
-            // No approved receipts means no rate yet; "0.0%" would claim a perfect record.
-            value={receivedTotal ? `${(analytics.damageRate * 100).toFixed(1)}%` : "—"}
-            current={analytics.damageRate}
-            status={analytics.damageRate >= 0.05 ? "warning" : "normal"}
-            helper={tr("Damaged share of approved receiving", "نسبة التالف من الاستلام المعتمد")}
-            href="/dashboard/receiving"
-          />
+      <dl className="sc-figures" aria-label={tr("Purchasing summary", "ملخّص المشتريات")}>
+        {figures.map((figure) => (
+          <div key={figure.label} className="sc-figure">
+            <dt>{figure.label}</dt>
+            <dd className={figure.tone}>
+              {figure.href ? (
+                <Link href={figure.href} aria-label={`${figure.label}: ${figure.value}`}>
+                  <bdi dir="ltr">{figure.value}</bdi>
+                </Link>
+              ) : (
+                <bdi dir="ltr">{figure.value}</bdi>
+              )}
+            </dd>
+            <dd className="sc-sub-line">{figure.hint}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <section className="sc-box sc-od-card" aria-labelledby="sc-reorder">
+        <div className="sc-od-card-head">
+          <h2 id="sc-reorder">{t("Suggested reorder")}</h2>
+          <label className="sc-od-field sc-buying-target">
+            <span>{t("Target stock")}</span>
+            <input
+              type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
+              value={targetStock}
+              onChange={(event) => setTargetStock(event.target.value)}
+              aria-invalid={!validTarget}
+              aria-describedby={!validTarget ? "procurement-target-error" : undefined}
+            />
+          </label>
         </div>
+        <p className="sc-buying-note">
+          {t("Uses current stock plus quantities already on open purchase orders.")}{" "}
+          {tr(
+            "An item's own minimum and maximum come before the general target.",
+            "حدود الصنف الأدنى والأعلى تتقدّم على الهدف العام.",
+          )}
+        </p>
+        {!validTarget ? (
+          <p id="procurement-target-error" role="alert" className="sc-buying-note sc-bad">
+            {tr(
+              "Enter a whole target stock quantity greater than zero.",
+              "أدخل عدداً صحيحاً أكبر من صفر للمخزون المستهدف.",
+            )}
+          </p>
+        ) : !suggestions.length ? (
+          <p role="status" className="sc-pu-none">
+            {t("No products are below the selected projected stock target.")}{" "}
+            {tr(
+              "Raise the target stock to see more suggestions.",
+              "ارفع المخزون المستهدف لعرض اقتراحات أكثر.",
+            )}
+          </p>
+        ) : (
+          <table className="sc-table sc-buying-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">{t("Product / Variant")}</th>
+                <th role="columnheader">{t("Stock")}</th>
+                <th role="columnheader">{t("On order")}</th>
+                <th role="columnheader">{t("Projected")}</th>
+                <th role="columnheader">{t("Suggested supplier")}</th>
+                <th role="columnheader">{t("Suggested qty")}</th>
+                <th role="columnheader">
+                  <span className="sr-only">{t("Actions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {suggestions.map((item) => (
+                <tr key={item.key} role="row">
+                  <td role="cell" className="is-name">
+                    <bdi className="sc-strong sc-one-line">{item.title}</bdi>
+                    {item.sku ? (
+                      <span className="sc-sub-line">
+                        <bdi dir="ltr">{item.sku}</bdi>
+                      </span>
+                    ) : null}
+                  </td>
+                  <td
+                    role="cell"
+                    data-label={t("Stock")}
+                    className={item.currentStock <= 0 ? "sc-bad" : undefined}
+                  >
+                    {item.currentStock}
+                  </td>
+                  <td role="cell" data-label={t("On order")}>
+                    {item.onOrder}
+                  </td>
+                  <td role="cell" data-label={t("Projected")} className="sc-ink2">
+                    {item.currentStock + item.onOrder}
+                  </td>
+                  <td role="cell" className="is-supplier">
+                    {item.recommendedSupplierName ? (
+                      <bdi>{item.recommendedSupplierName}</bdi>
+                    ) : (
+                      <span className="sc-muted">{t("No supplier history")}</span>
+                    )}
+                  </td>
+                  <td role="cell" className="is-qty">
+                    <span className="sc-strong">{item.suggestedQuantity}</span>
+                    {item.min !== null || item.max !== null ? (
+                      <span className="sc-sub-line">
+                        {tr("Min", "أدنى")} {item.min ?? "—"} · {tr("Max", "أعلى")}{" "}
+                        {item.max ?? "—"}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td role="cell" className="is-order">
+                    {item.variantId ? (
+                      <Link
+                        className="sc-btn is-small"
+                        href={orderPath(
+                          item.variantId,
+                          item.recommendedSupplierId,
+                          item.suggestedQuantity,
+                        )}
+                        aria-label={`${tr("Order", "اطلب")} ${item.title}`}
+                      >
+                        {tr("Order", "اطلب")}
+                      </Link>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
-      <div className="analytics-chart-grid analytics-procurement-grid">
-        <AnalyticsPanel title="Supplier spend" description="PO value in USD using the saved exchange rates.">
-          {analytics.supplierSpend.length ? (
-            <ol className="analytics-supplier-list">
-              {analytics.supplierSpend.slice(0, 12).map((supplier) => (
+      <div className="sc-split has-side">
+        <section className="sc-box sc-od-card" aria-labelledby="sc-spend">
+          <div className="sc-od-card-head">
+            <h2 id="sc-spend">{t("Supplier spend")}</h2>
+            <span className="sc-muted">
+              {tr("USD, saved exchange rates", "بالدولار، بسعر الصرف المحفوظ")}
+            </span>
+          </div>
+          {spenders.length ? (
+            <ol className="sc-buying-spend">
+              {spenders.map((supplier) => (
                 <li key={supplier.supplierId}>
-                  <div className="analytics-supplier-head">
-                    <strong>
-                      <bdi>{supplier.supplierName}</bdi>
-                    </strong>
-                    <b dir="ltr">{money(supplier.spend)}</b>
-                  </div>
-                  <div className="analytics-supplier-bar" aria-hidden="true">
-                    <span style={{ inlineSize: `${Math.max(1, (supplier.spend / topSpend) * 100)}%` }} />
-                  </div>
-                  <div className="analytics-supplier-meta">
-                    <span>
-                      {supplier.poCount} {t("POs ·")} {supplier.completedPoCount} {t("completed ·")}{" "}
-                      {supplier.damagedUnits} {t("damaged units")}
-                    </span>
+                  <bdi className="sc-strong sc-one-line">{supplier.supplierName}</bdi>
+                  <bdi dir="ltr" className="sc-strong">
+                    {money(supplier.spend)}
+                  </bdi>
+                  <span className="sc-buying-bar" aria-hidden="true">
                     <span
+                      style={{ inlineSize: `${Math.max(1, (supplier.spend / topSpend) * 100)}%` }}
+                    />
+                  </span>
+                  <span className="sc-sub-line">
+                    {supplier.poCount} {t("POs ·")} {supplier.completedPoCount} {t("completed ·")}{" "}
+                    {supplier.damagedUnits} {t("damaged units")}
+                  </span>
+                  <span className="sc-sub-line">
+                    {t("On-time")}{" "}
+                    <b
+                      dir="ltr"
                       className={
                         supplier.completedPoCount > 0 && supplier.onTimeRate < 0.8
-                          ? "analytics-supplier-ontime late"
-                          : "analytics-supplier-ontime"
+                          ? "sc-warn"
+                          : undefined
                       }
                     >
-                      {t("On-time")}{" "}
-                      <b dir="ltr">
-                        {supplier.completedPoCount > 0
-                          ? `${(supplier.onTimeRate * 100).toFixed(0)}%`
-                          : "—"}
-                      </b>
-                    </span>
-                  </div>
+                      {supplier.completedPoCount > 0
+                        ? `${(supplier.onTimeRate * 100).toFixed(0)}%`
+                        : "—"}
+                    </b>
+                  </span>
                 </li>
               ))}
             </ol>
           ) : (
-            <AnalyticsEmpty
-              title="No purchasing data yet."
-              description={tr(
+            <p className="sc-pu-none">
+              {t("No purchasing data yet.")}{" "}
+              {tr(
                 "Create a purchase order to start tracking supplier spend.",
                 "أنشئ أمر شراء لبدء تتبّع إنفاق الموردين.",
               )}
-            />
+            </p>
           )}
-        </AnalyticsPanel>
+        </section>
 
-        <AnalyticsPanel title="Receiving quality" description="Approved receiving units and damaged units.">
-          <div className="analytics-quality">
+        <section className="sc-box sc-od-card" aria-labelledby="sc-quality">
+          <div className="sc-od-card-head">
+            <h2 id="sc-quality">{t("Receiving quality")}</h2>
+          </div>
+          <div className="sc-buying-quality">
             <dl>
               <div>
-                <dt>
-                  <i className="usable" aria-hidden="true" />
-                  {t("Usable received")}
-                </dt>
+                <dt>{t("Usable received")}</dt>
                 <dd>{integer(analytics.receivedUnits)}</dd>
               </div>
               <div>
-                <dt>
-                  <i className="damaged" aria-hidden="true" />
-                  {t("Damaged")}
-                </dt>
-                <dd>{integer(analytics.damagedUnits)}</dd>
+                <dt>{t("Damaged")}</dt>
+                <dd className={analytics.damagedUnits ? "sc-bad" : undefined}>
+                  {integer(analytics.damagedUnits)}
+                </dd>
               </div>
             </dl>
             <div
-              className="analytics-quality-bar"
+              className="sc-buying-bar"
               role="img"
               aria-label={`${t("Usable received")}: ${integer(analytics.receivedUnits)} · ${t("Damaged")}: ${integer(analytics.damagedUnits)}`}
             >
               {receivedTotal ? (
                 <>
-                  <span className="usable" style={{ inlineSize: `${usableShare}%` }} />
-                  <span className="damaged" style={{ inlineSize: `${100 - usableShare}%` }} />
+                  <span className="is-usable" style={{ inlineSize: `${usableShare}%` }} />
+                  <span className="is-damaged" style={{ inlineSize: `${100 - usableShare}%` }} />
                 </>
               ) : null}
             </div>
-            <p className="analytics-caption">
+            <p className="sc-sub-line">
               {receivedTotal
                 ? tr(
                     `${integer(receivedTotal)} units counted on approved receipts.`,
@@ -288,91 +413,35 @@ export default function ProcurementAnalyticsPage() {
                 : tr("No approved receipts yet.", "لا توجد استلامات معتمدة بعد.")}
             </p>
           </div>
-        </AnalyticsPanel>
+        </section>
       </div>
 
-      <section className="analytics-panel analytics-reorder">
-        <div className="analytics-panel-header">
-          <div className="min-w-0">
-            <h2>{t("Suggested reorder")}</h2>
-            <p>
-              {t("Uses current stock plus quantities already on open purchase orders.")}{" "}
-              {tr(
-                "An item's own minimum and maximum come before the general target.",
-                "حدود الصنف الأدنى والأعلى تتقدّم على الهدف العام.",
-              )}
-            </p>
-          </div>
-          <label className="analytics-target">
-            {t("Target stock")}
-            <input
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={targetStock}
-              onChange={(e) => setTargetStock(e.target.value)}
-              aria-invalid={!validTarget}
-              aria-describedby={!validTarget ? "procurement-target-error" : undefined}
-            />
-          </label>
-        </div>
-        {!validTarget && (
-          <p id="procurement-target-error" role="alert" className="analytics-field-error">
-            {lang === "ar" ? "أدخل عدداً صحيحاً أكبر من صفر للمخزون المستهدف." : "Enter a whole target stock quantity greater than zero."}
-          </p>
-        )}
-        <DashboardResponsiveTable>
-          <table className="analytics-table">
-            <thead>
-              <tr className="sc-list-thead-row">
-                <th scope="col">{t("Product / Variant")}</th>
-                <th scope="col">{t("SKU")}</th>
-                <th scope="col" className="num">{t("Stock")}</th>
-                <th scope="col" className="num">{t("On order")}</th>
-                <th scope="col" className="num">{t("Projected")}</th>
-                <th scope="col">{t("Suggested supplier")}</th>
-                <th scope="col" className="num">{t("Suggested qty")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {suggestions.map((item) => (
-                <tr key={item.key}>
-                  <td className="name">
-                    <bdi>{item.title}</bdi>
-                  </td>
-                  <td className="sku">
-                    <bdi dir="ltr">{item.sku || "—"}</bdi>
-                  </td>
-                  <td className={item.currentStock <= 0 ? "num out" : "num"}>{item.currentStock}</td>
-                  <td className="num">{item.onOrder}</td>
-                  <td className="num muted">{item.currentStock + item.onOrder}</td>
-                  <td className={item.recommendedSupplierName ? "" : "muted"}>
-                    {item.recommendedSupplierName ?? t("No supplier history")}
-                  </td>
-                  <td className="num strong">
-                    {item.suggestedQuantity}
-                    {item.min !== null || item.max !== null ? (
-                      <span className="block text-[11px] font-medium text-muted-foreground">
-                        {tr("Min", "أدنى")} {item.min ?? "—"} · {tr("Max", "أعلى")} {item.max ?? "—"}
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </DashboardResponsiveTable>
-        {validTarget && !suggestions.length ? (
-          <AnalyticsEmpty
-            title="No products are below the selected projected stock target."
-            description={tr(
-              "Raise the target stock to see more suggestions.",
-              "ارفع المخزون المستهدف لعرض اقتراحات أكثر.",
-            )}
-          />
-        ) : null}
-      </section>
+      <div className="sc-foot">
+        <span role="status">
+          {loading
+            ? tr("Updating data…", "جارٍ تحديث البيانات…")
+            : updatedAt
+              ? `${t("Updated")} ${updatedAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`
+              : ""}
+        </span>
+        <button
+          type="button"
+          className="sc-btn is-ghost"
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+          {t(loading ? "Refreshing…" : "Refresh")}
+        </button>
+      </div>
     </div>
   );
+}
+
+/** Opens a new order with the item as its first line, as many as suggested, and its last supplier. */
+function orderPath(variantId: string, supplierId: string | null, quantity: number) {
+  const params = new URLSearchParams({ variant: variantId });
+  if (supplierId) params.set("supplier", supplierId);
+  params.set("quantity", String(quantity));
+  return `/dashboard/purchase-orders/new?${params}`;
 }

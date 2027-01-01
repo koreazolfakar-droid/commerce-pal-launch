@@ -124,66 +124,58 @@ export function CareSecretDialog({
       title={t("Tracking code")}
       onClose={onClose}
       footer={
-        <button
-          type="button"
-          className="dashboard-button dashboard-button-primary"
-          onClick={onClose}
-        >
+        <button type="button" className="sc-btn is-tall is-primary" onClick={onClose}>
           {t("Done")}
         </button>
       }
     >
-      <p className="text-[13px] text-muted-foreground">
+      <p className="sc-muted">
         {t("Give the customer the reference and this code. They need both to follow the repair.")}
       </p>
-      <dl className="grid gap-3 rounded-2xl border border-border bg-muted/40 p-4">
+      <dl className="cr-secret">
         <div>
-          <dt className="text-[11px] text-muted-foreground">{t("Reference")}</dt>
-          <dd className="font-mono text-base font-bold" dir="ltr">
-            {reference}
-          </dd>
+          <dt>{t("Reference")}</dt>
+          <dd dir="ltr">{reference}</dd>
         </div>
         <div>
-          <dt className="text-[11px] text-muted-foreground">{t("Tracking code")}</dt>
-          <dd
-            data-secret
-            className="select-all break-all font-mono text-lg font-bold tracking-wider"
-            dir="ltr"
-          >
+          <dt>{t("Tracking code")}</dt>
+          <dd data-secret className="is-code" dir="ltr">
             {secret}
           </dd>
         </div>
       </dl>
-      <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        {t(
-          "This code is shown only once. It cannot be displayed again; issue a new one if it is lost.",
-        )}
+      <p className="sc-notice">
+        <ShieldAlert aria-hidden="true" />
+        <span className="grow">
+          {t(
+            "This code is shown only once. It cannot be displayed again; issue a new one if it is lost.",
+          )}
+        </span>
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="dashboard-button" onClick={() => void copy()}>
-          <Copy className="size-4" aria-hidden="true" />
+        <button type="button" className="sc-btn" onClick={() => void copy()}>
+          <Copy aria-hidden="true" />
           {t("Copy")}
         </button>
-        <button type="button" className="dashboard-button" onClick={print}>
-          <Printer className="size-4" aria-hidden="true" />
+        <button type="button" className="sc-btn" onClick={print}>
+          <Printer aria-hidden="true" />
           {t("Print")}
         </button>
         {link ? (
           <>
             <button
               type="button"
-              className="dashboard-button"
+              className="sc-btn"
               onClick={() => void copyText(link, t("Link copied."))}
             >
-              <Link2 className="size-4" aria-hidden="true" />
+              <Link2 aria-hidden="true" />
               {t("Copy link")}
             </button>
-            <button type="button" className="dashboard-button" onClick={() => void whatsapp()}>
-              <MessageCircle className="size-4" aria-hidden="true" />
+            <button type="button" className="sc-btn" onClick={() => void whatsapp()}>
+              <MessageCircle aria-hidden="true" />
               {t("WhatsApp")}
               {recipient ? (
-                <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+                <span dir="ltr" className="cr-quiet">
                   +{recipient}
                 </span>
               ) : null}
@@ -194,29 +186,27 @@ export function CareSecretDialog({
       {link ? (
         <>
           {shareNote ? (
-            <p role="status" className="text-[12px] font-semibold text-foreground">
+            <p role="status" className="sc-strong">
               {shareNote}
             </p>
           ) : null}
-          <div className="grid gap-2 rounded-xl border border-border p-3">
-            <p className="text-[11px] font-semibold text-muted-foreground">
-              {t("Suggested message")}
-            </p>
-            <p className="break-words text-[12px]" dir="auto" data-testid="care-suggested-message">
+          <div className="cr-message">
+            <p className="sc-muted">{t("Suggested message")}</p>
+            <p className="break-words" dir="auto" data-testid="care-suggested-message">
               {message}
             </p>
             <button
               type="button"
-              className="dashboard-button justify-self-start"
+              className="sc-btn justify-self-start"
               onClick={() => void copyText(message, t("Copied."))}
             >
-              <Copy className="size-4" aria-hidden="true" />
+              <Copy aria-hidden="true" />
               {t("Copy message")}
             </button>
           </div>
         </>
       ) : CARE_PORTAL_BUILD_ENABLED ? (
-        <p className="text-[12px] text-muted-foreground">{t("Online tracking is off.")}</p>
+        <p className="sc-muted">{t("Online tracking is off.")}</p>
       ) : null}
     </CareDialog>
   );

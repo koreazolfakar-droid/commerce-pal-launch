@@ -1,0 +1,115 @@
+name: Dashboard screenshots
+
+# Before and after pictures of every dashboard page for a pull request:
+# phone and desktop, English and Arabic, light and dark, with made-up sample
+# data (e2e/helpers/dashboard-sample-data.mjs). Nothing reaches the real store.
+# The "after" run also fails the job if a page crashes or scrolls sideways.
+on:
+  pull_request:
+    branches:
+      - main
+      - "claude/**"
+    paths:
+      - "src/dashboard/**"
+      - "src/components/ui/**"
+      - "src/*.css"
+      - "e2e/dashboard-all-pages-browser.mjs"
+      - "e2e/helpers/dashboard-browser.mjs"
+      - "e2e/helpers/dashboard-sample-data.mjs"
+      - ".github/workflows/pr-dashboard-screenshots.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          path: head
+          persist-credentials: false
+
+      - name: Checkout base branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: |
+          (cd head && bun install --frozen-lockfile)
+          (cd base && bun install --frozen-lockfile)
+
+      - name: Remove unavailable Microsoft apt source on hosted runner
+        run: |
+          sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec grep -lZ 'packages.microsoft.com' {} + | xargs -0 -r sudo rm -f
+
+      - name: Install Chromium
+        run: ./head/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Build both versions
+        run: |
+          (cd head && bun run build)
+          (cd base && bun run build)
+
+      # The base branch may not have the page script yet, so the pull request's
+      # copy drives both builds.
+      - name: Take pictures
+        run: |
+          (cd base && SPACE_CALL_PREVIEW_PORT=4174 node e2e/helpers/production-preview.mjs > /tmp/base-preview.log 2>&1) &
+          (cd head && SPACE_CALL_PREVIEW_PORT=4173 node e2e/helpers/production-preview.mjs > /tmp/head-preview.log 2>&1) &
+          for port in 4173 4174; do
+            for _ in {1..60}; do
+              curl --fail --silent "http://127.0.0.1:$port/" > /dev/null && break
+              sleep 1
+            done
+          done
+          cd head
+          node e2e/dashboard-all-pages-browser.mjs http://127.0.0.1:4174 /tmp/dashboard-shots/before || echo "The base branch has page problems (not this pull request's)."
+          node e2e/dashboard-all-pages-browser.mjs http://127.0.0.1:4173 /tmp/dashboard-shots/after
+
+      # Changed pictures as text, for readers that can fetch job logs but not artifacts.
+      - name: Print changed pictures
+        if: always()
+        run: |
+          printed=0
+          for after in /tmp/dashboard-shots/after/*.jpg; do
+            [ -f "$after" ] || continue
+            name=$(basename "$after")
+            before="/tmp/dashboard-shots/before/$name"
+            if [ -f "$before" ] && cmp -s "$before" "$after"; then continue; fi
+            [ "$printed" -ge 60 ] && { echo "More changed pictures are in the artifact."; break; }
+            for file in "$before" "$after"; do
+              [ -f "$file" ] || continue
+              echo "::group::$file"
+              echo "SHOT-BEGIN ${file#/tmp/dashboard-shots/}"
+              base64 -w0 "$file"
+              echo
+              echo "SHOT-END"
+              echo "::endgroup::"
+            done
+            printed=$((printed + 1))
+          done
+          echo "Changed pages printed: $printed"
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dashboard-screenshots
+          path: /tmp/dashboard-shots
+          retention-days: 7
+          if-no-files-found: warn

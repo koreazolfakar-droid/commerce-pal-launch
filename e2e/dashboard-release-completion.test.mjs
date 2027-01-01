@@ -15,6 +15,8 @@ const [
   orderDrawer,
   securityPage,
   migration,
+  pageDialog,
+  modalHook,
 ] = await Promise.all([
   readFile(new URL("../src/lib/productSpecifications.ts", import.meta.url), "utf8"),
   readFile(
@@ -48,6 +50,8 @@ const [
     ),
     "utf8",
   ),
+  readFile(new URL("../src/dashboard/components/page/Dialog.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/dashboard/hooks/useDashboardModal.ts", import.meta.url), "utf8"),
 ]);
 
 test("bilingual specification labels survive normalization and storefront mapping", () => {
@@ -107,5 +111,8 @@ test("critical custom dashboard dialogs trap and restore keyboard focus", () => 
   assert.match(confirmDialog, /useDashboardModal/);
   assert.match(focusHook, /isTop/);
   assert.match(orderDrawer, /useDashboardDialogFocus\(Boolean\(orderId\), drawerRef, onClose\)/);
-  assert.match(securityPage, /useDashboardDialogFocus\([\s\S]*passkeyDialogRef/);
+  // The code dialog is the shared one, whose modal hook traps and returns the focus.
+  assert.match(securityPage, /<Dialog[\s\S]*busy=\{passkeyStepUpBusy\}[\s\S]*onClose=\{closePasskeyStepUp\}/);
+  assert.match(pageDialog, /useDashboardModal\(close\)/);
+  assert.match(modalHook, /useDashboardDialogFocus\(active, ref, onClose\)/);
 });

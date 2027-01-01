@@ -65,11 +65,11 @@ test("fields the store cannot save are not shown", () => {
   assert.doesNotMatch(form, /Schedule publish|scheduledAt|Publish date|unitOfMeasure/i);
 });
 
-test("two columns start at 900px; below that the columns dissolve into one ordered list", () => {
+test("two columns start at 1200px; below that the columns dissolve into one ordered list", () => {
   assert.match(css, /\.pf-column \{\s+display: contents;/);
-  assert.match(css, /@media \(min-width: 900px\) \{\s+\.dashboard-theme-scope \.pf-editor \.pf-essentials \{\s+display: grid;/);
-  assert.match(css, /\.pf-column > \.pf-group-details \{\s+order: 2;/);
-  assert.match(css, /\.pf-column > \.pf-group-listing \{\s+order: 3;/);
+  assert.match(css, /@media \(min-width: 1200px\) \{\s+\.dashboard-theme-scope \.pf-editor \.pf-essentials \{\s+display: grid;/);
+  assert.match(css, /\.pf-column > \.pf-group-details \{\s+order: 1;/);
+  assert.match(css, /\.pf-column-side > :is\(\.pf-tools, \.pf-payment\) \{\s+order: 2;/);
 });
 
 test("fields share a row only above 600px", () => {

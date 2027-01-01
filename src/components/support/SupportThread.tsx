@@ -28,7 +28,7 @@ import { copyVisibleSupportMessageText } from "./supportMessageActions.js";
 import { firstArchiveStart, searchSupportArchive, type ArchiveStart, type ArchiveResult } from "./supportArchiveSearch";
 import { SupportOutboxMessages } from "./SupportOutboxMessages";
 
-export function SupportThread({ customerId, viewerId, sender, ar, product, order, customerName, onClearProduct, onClearOrder, onNavigate, headerActionsHost, intro, canDelete = false, onUnblocked }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; order?: SupportOrderContext | null; customerName?: string; onClearProduct?: () => void; onClearOrder?: () => void; onNavigate?: () => void; headerActionsHost?: HTMLElement | null; intro?: ReactNode; canDelete?: boolean; onUnblocked?: () => void }) {
+export function SupportThread({ customerId, viewerId, sender, ar, product, order, customerName, onClearProduct, onClearOrder, onNavigate, headerActionsHost, intro, suggestedReplies, extraOptions, canDelete = false, onUnblocked }: { customerId: string; viewerId: string; sender: SupportMessage["sender"]; ar: boolean; product?: SupportProductContext | null; order?: SupportOrderContext | null; customerName?: string; onClearProduct?: () => void; onClearOrder?: () => void; onNavigate?: () => void; headerActionsHost?: HTMLElement | null; intro?: ReactNode; /** Ready answers under the customer's last message; a press writes one into the reply box. */ suggestedReplies?: { label: string; text: string }[]; /** More entries for the staff menu. */ extraOptions?: ReactNode; canDelete?: boolean; onUnblocked?: () => void }) {
   const [draft, setDraft] = useState(() => readSupportDraft(viewerId, customerId));
   useEffect(() => {
     writeSupportDraft(viewerId, customerId, draft);
@@ -119,6 +119,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
+  const keepMenuFocus = useRef(false);
   const queryClient = useQueryClient();
   const lifecycleKey = ["support-lifecycle", viewerId, sender, customerId] as const;
   const { data: lifecycle, isError: lifecycleFailed, refetch: refreshLifecycle } = useQuery({queryKey: lifecycleKey, queryFn: () => supportLifecycle(customerId), refetchInterval: 3000, refetchOnWindowFocus: "always", gcTime: 0, retry: false});
@@ -305,7 +306,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
     enabled: sender === "support" && relatedOpen && Boolean(inquiryProduct?.handle),
     gcTime: 0, retry: false,
   });
-  const locale = ar ? "ar-LB" : "en-GB";
+  const locale = ar ? (sender === "support" ? "ar-LB-u-nu-latn" : "ar-LB") : "en-GB";
   useEffect(() => {
     if (page === 0 && stickToEnd.current && scroller.current && scroller.current.clientHeight > 0) {
       scroller.current.scrollTop = scroller.current.scrollHeight;
@@ -329,7 +330,8 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
     const input = composer.current;
     if (!input) return;
     input.style.height = "0px";
-    input.style.height = Math.max(44, Math.min(input.scrollHeight, sender === "support" ? 104 : 120)) + "px";
+    // The staff field's smallest height comes from the dashboard's own sizes (36px, 44px on phones).
+    input.style.height = (sender === "support" ? Math.min(input.scrollHeight + input.offsetHeight - input.clientHeight, 104) : Math.max(44, Math.min(input.scrollHeight, 120))) + "px";
   }, [draft, sender]);
   function closeHistorySearch() {
     setHistorySearchOpen(false);
@@ -484,9 +486,9 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
   const healthy = !(isError || offline);
   const syncState = offline ? "offline" : isError ? "error" : isPending ? "connecting" : signals.connected ? "live" : "synced";
   const threadActions = <>
-      {(sender === "support" || pendingAdditions.length > 0) && <button type="button" data-testid="support-additions-toggle" aria-expanded={additionDrawerOpen} title={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} aria-label={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} onClick={() => setAdditionDrawerOpen(value => !value)} className="support-thread-action relative focus-visible:ring-2 focus-visible:ring-ring">
+      {pendingAdditions.length > 0 && <button type="button" data-testid="support-additions-toggle" aria-expanded={additionDrawerOpen} title={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} aria-label={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} onClick={() => setAdditionDrawerOpen(value => !value)} className="support-thread-action relative focus-visible:ring-2 focus-visible:ring-ring">
         <ShoppingBag className="size-4" aria-hidden="true"/>
-        <span className={pendingAdditions.length ? "absolute end-0 top-0 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] tabular-nums text-primary-foreground" : "sr-only"}>{pendingAdditions.length}</span>
+        <span className="absolute end-0 top-0 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] tabular-nums text-primary-foreground">{pendingAdditions.length}</span>
       </button>}
       <button ref={searchTrigger} type="button" aria-expanded={historySearchOpen} aria-label={ar ? "البحث في الرسائل" : "Search messages"} onClick={() => { setHistorySearchOpen(value => !value); setHistoryTerm(""); setArchiveSearchTerm(""); stickToEnd.current = false; }} className="support-thread-action focus-visible:ring-2 focus-visible:ring-ring"><Search className="size-4" aria-hidden="true"/></button>
       <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
@@ -498,21 +500,40 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
             <Bell className="size-4" aria-hidden="true"/><span className="flex-1">{ar ? "الإشعارات" : "Notifications"}</span><ThreadMenu.ItemIndicator><Check className="size-4 text-primary" aria-hidden="true"/></ThreadMenu.ItemIndicator>
           </ThreadMenu.CheckboxItem>
           {lifecycle && !lifecycleFailed && !closed && !blocked && hasCustomerMessage && <ThreadMenu.Item data-testid="support-end-chat" disabled={sending || lifecycleBusy} onSelect={() => setConfirmAction("close")} className="flex min-h-11 items-center gap-2 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted"><LogOut className="size-4" aria-hidden="true"/>{ar ? "إنهاء المحادثة" : "End conversation"}</ThreadMenu.Item>}
-          {sender === "support" && lifecycle && !lifecycleFailed && (blocked || hasCustomerMessage) && <ThreadMenu.Item data-testid="support-block-toggle" disabled={sending || lifecycleBusy} onSelect={() => setConfirmAction(blocked ? "unblock" : "block")} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-destructive outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted"><Ban className="size-4" aria-hidden="true"/>{blocked ? (ar ? "إلغاء حظر الدردشة" : "Unblock chat") : (ar ? "حظر بدون مسح المحادثة" : "Block, keep chat")}</ThreadMenu.Item>}
-          {sender === "support" && canDelete && lifecycle && !lifecycleFailed && hasCustomerMessage && <ThreadMenu.Item data-testid="support-block-delete" disabled={sending || lifecycleBusy} onSelect={() => setConfirmAction("block_delete")} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-destructive outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted"><Trash2 className="size-4" aria-hidden="true"/>{blocked ? (ar ? "مسح المحادثة نهائياً" : "Delete chat permanently") : (ar ? "حظر مع مسح المحادثة" : "Block and delete chat")}</ThreadMenu.Item>}
         </ThreadMenu.Content>
       </ThreadMenu.Root>
   </>;
+  const menuItem = "sc-more-item outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted";
+  const toggleSearch = () => { setHistorySearchOpen(value => !value); setHistoryTerm(""); setArchiveSearchTerm(""); stickToEnd.current = false; };
+  const canEnd = Boolean(lifecycle && !lifecycleFailed && !closed && !blocked && hasCustomerMessage);
+  // Staff: one state dot, what waits for them, the end of the conversation, and a menu for the rest.
   const staffToolbar = <>
-      <span className="flex min-w-0 flex-1 items-center gap-1.5" title={ar ? "تشفير عند التخزين" : "Encrypted at rest"}>
-        <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true"/>
-        <span className="sr-only sm:not-sr-only sm:truncate">{ar ? "تشفير عند التخزين" : "Encrypted at rest"}</span>
+      <span data-testid="support-thread-sync" data-state={syncState} role="status" title={status} className="support-sync-pill">
+        <span aria-hidden="true" className="support-sync-dot" /><span>{status}</span>
       </span>
-      <span data-testid="support-thread-sync" data-state={syncState} role="status" title={status} className="support-sync-pill flex shrink-0 items-center gap-1.5 rounded-full bg-muted/60 px-2 py-1">
-        <span aria-hidden="true" className={"size-1.5 rounded-full " + (isError || isPending || offline ? "bg-amber-500" : "bg-emerald-500")} /><span>{status}</span>
-      </span>
-      {isError && <button type="button" onClick={() => void refetch()} className="min-h-10 shrink-0 px-1 underline">{ar ? "إعادة المحاولة" : "Retry"}</button>}
-      {threadActions}
+      {isError && <button type="button" onClick={() => void refetch()} className="sc-link">{ar ? "إعادة المحاولة" : "Retry"}</button>}
+      {(pendingAdditions.length > 0 || additionDrawerOpen) && <button type="button" data-testid="support-additions-toggle" aria-expanded={additionDrawerOpen} title={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} aria-label={ar ? "طلبات الإضافة المعلقة" : "Pending additions"} onClick={() => setAdditionDrawerOpen(value => !value)} className="sc-btn is-icon support-additions-btn">
+        <ShoppingBag aria-hidden="true"/>
+        {pendingAdditions.length > 0 && <span className="sc-count">{pendingAdditions.length}</span>}
+      </button>}
+      {canEnd && <button type="button" data-testid="support-end-chat" disabled={sending || lifecycleBusy} onClick={() => setConfirmAction("close")} className="sc-btn support-end-btn"><Check className="support-end-icon" aria-hidden="true"/><span>{ar ? "علّم كمحلول" : "Mark as solved"}</span></button>}
+      <ThreadMenu.Root dir={ar ? "rtl" : "ltr"} modal={false}>
+        <ThreadMenu.Trigger ref={searchTrigger} data-testid="support-conversation-options" className="sc-btn is-icon" aria-label={ar ? "خيارات المحادثة" : "Conversation options"}>
+          <MoreHorizontal aria-hidden="true"/>
+        </ThreadMenu.Trigger>
+        <ThreadMenu.Content align="end" sideOffset={5} collisionPadding={8} className="support-staff-menu" onCloseAutoFocus={event => { if (keepMenuFocus.current) { event.preventDefault(); keepMenuFocus.current = false; } }}>
+          <ThreadMenu.Item data-testid="support-search-messages" onSelect={() => { keepMenuFocus.current = !historySearchOpen; toggleSearch(); }} className={menuItem}><Search aria-hidden="true"/>{ar ? "البحث في الرسائل" : "Search messages"}</ThreadMenu.Item>
+          {pendingAdditions.length === 0 && !additionDrawerOpen && <ThreadMenu.Item data-testid="support-additions-toggle" onSelect={() => setAdditionDrawerOpen(true)} className={menuItem}><ShoppingBag aria-hidden="true"/>{ar ? "طلبات الإضافة المعلقة" : "Pending additions"}</ThreadMenu.Item>}
+          <ThreadMenu.CheckboxItem checked={notifications} aria-label={ar ? "إشعارات المحادثة" : "Conversation notifications"} onCheckedChange={() => { if (notifications) { setNotifications(false); setNotificationStatus(ar ? "الإشعارات متوقفة." : "Notifications off."); } else void enableNotifications(); }} className={menuItem}>
+            <Bell aria-hidden="true"/><span className="flex-1">{ar ? "الإشعارات" : "Notifications"}</span><ThreadMenu.ItemIndicator><Check aria-hidden="true"/></ThreadMenu.ItemIndicator>
+          </ThreadMenu.CheckboxItem>
+          {extraOptions}
+          {canEnd && <ThreadMenu.Separator className="support-menu-line"/>}
+          {sender === "support" && lifecycle && !lifecycleFailed && (blocked || hasCustomerMessage) && <ThreadMenu.Item data-testid="support-block-toggle" disabled={sending || lifecycleBusy} onSelect={() => setConfirmAction(blocked ? "unblock" : "block")} className={menuItem + (blocked ? "" : " is-danger")}><Ban aria-hidden="true"/>{blocked ? (ar ? "إلغاء حظر الدردشة" : "Unblock chat") : (ar ? "حظر بدون مسح المحادثة" : "Block, keep chat")}</ThreadMenu.Item>}
+          {sender === "support" && canDelete && lifecycle && !lifecycleFailed && hasCustomerMessage && <ThreadMenu.Item data-testid="support-block-delete" disabled={sending || lifecycleBusy} onSelect={() => setConfirmAction("block_delete")} className={menuItem + " is-danger"}><Trash2 aria-hidden="true"/>{blocked ? (ar ? "مسح المحادثة نهائياً" : "Delete chat permanently") : (ar ? "حظر مع مسح المحادثة" : "Block and delete chat")}</ThreadMenu.Item>}
+          <ThreadMenu.Label className="support-menu-note"><LockKeyhole aria-hidden="true"/>{ar ? "تشفير عند التخزين" : "Encrypted at rest"}</ThreadMenu.Label>
+        </ThreadMenu.Content>
+      </ThreadMenu.Root>
   </>;
   if (sender === "customer" && blocked) return <div data-testid="support-blocked-page" dir={ar ? "rtl" : "ltr"} className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 bg-card p-6 text-center">
     <Ban className="size-8 text-muted-foreground" aria-hidden="true"/>
@@ -526,7 +547,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
         {!healthy && <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />}{status}
         {isError && <button type="button" onClick={() => void refetch()} className="min-h-8 px-1 underline">{ar ? "إعادة المحاولة" : "Retry"}</button>}
       </span>
-    </> : sender === "support" && headerActionsHost ? createPortal(staffToolbar, headerActionsHost) : <div className="support-thread-toolbar text-xs">{staffToolbar}</div>}
+    </> : sender === "support" && headerActionsHost ? createPortal(staffToolbar, headerActionsHost) : <div className="support-thread-toolbar text-xs">{sender === "support" ? staffToolbar : threadActions}</div>}
     {additionDrawerOpen && <section aria-label={ar?"طلبات الإضافة المعلقة":"Pending additions"} className="max-h-[35%] shrink-0 overflow-y-auto border-b border-border bg-card p-2">{additions.isError ? <button type="button" onClick={()=>void additions.refetch()} className="min-h-10 text-xs text-destructive underline">{ar?"تعذر التحميل. إعادة المحاولة":"Could not load. Retry"}</button> : additions.isPending ? <p role="status" className="text-xs">{ar?"جارٍ التحميل…":"Loading…"}</p> : !pendingAdditions.length ? <p className="text-xs">{ar?"لا توجد طلبات إضافة معلقة. يجب أن يختار الزبون إضافة إلى طلبية في بطاقة المنتج ويؤكد الطلب، ثم تظهر الموافقة هنا.":"No pending requests. The customer must choose Add item to order on a product card and submit a request before approval is available."}</p> : <SupportOrderAdditionCards customerId={customerId} viewerId={viewerId} staff={sender==="support"} ar={ar} canSend={canSend} rows={pendingAdditions}/>}</section>}
     {confirmAction && <div role="group" aria-label={ar ? "تأكيد الإجراء" : "Confirm action"} className="shrink-0 space-y-2 border-b border-border bg-card p-3 text-xs"><p>{confirmAction === "close" ? (ar ? "إنهاء المحادثة الحالية؟ يمكنك فتحها مجدداً لاحقاً." : "End this conversation? You can reopen it later.") : confirmAction === "block" ? (ar ? "حظر الزبون مع الاحتفاظ بالمحادثة؟ لن يرى المحادثة ولن يستطيع المراسلة، وتبقى الرسائل عندك. حسابه وطلباته لا تتأثر." : "Block this customer and keep the chat? They can no longer see it or write, and you keep the messages. Their account and orders are not affected.") : confirmAction === "block_delete" ? (ar ? "حظر الزبون وحذف المحادثة نهائياً؟ ستُحذف كل الرسائل والمرفقات من عندك ومن عند الزبون، ولا يمكن استرجاعها. حسابه وطلباته لا تتأثر." : "Block this customer and permanently delete the chat? All messages and attachments are deleted for you and for the customer, and cannot be recovered. Their account and orders are not affected.") : (chatDeleted ? (ar ? "السماح بالمراسلة مجدداً؟ الرسائل المحذوفة لن تعود." : "Allow support messaging again? Deleted messages will not come back.") : (ar ? "السماح بالمراسلة مجدداً؟ سيرى الزبون المحادثة من جديد." : "Allow support messaging again? The customer will see the chat again."))}</p><div className="flex gap-2"><button type="button" data-testid="support-confirm-action" onClick={() => void changeLifecycle(confirmAction)} className={"min-h-9 rounded-lg px-3 " + (confirmAction === "block" || confirmAction === "block_delete" ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground")}>{confirmAction === "block_delete" ? (ar ? "حظر وحذف نهائي" : "Block and delete") : confirmAction === "block" ? (ar ? "حظر" : "Block") : (ar ? "تأكيد" : "Confirm")}</button><button type="button" onClick={() => setConfirmAction(null)} className="min-h-9 rounded-lg border border-border px-3">{ar ? "إلغاء" : "Cancel"}</button></div></div>}
     {lifecycleError && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{lifecycleError}</p>}
@@ -607,7 +628,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
           // Staff get the tools beside the bubble, so a short message is not stretched by an empty row.
           const besideBubble = sender === "support" ? <div className="support-message-tools">{replyButton}{messageTools}</div> : replyButton;
           return <div key={message.id} data-support-message-id={message.id} data-support-highlight={highlighted === message.id ? "true" : undefined} tabIndex={-1} className={grouped ? "space-y-0.5 rounded-lg" : "space-y-1 rounded-lg pt-2"}>
-            {newDay && <div data-testid="support-date-divider" className="flex justify-center py-2"><span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(message.created_at, ar)}</span></div>}
+            {newDay && <div data-testid="support-date-divider" className={sender === "support" && !previous && !thread?.has_older && dayKey(message.created_at) === dayKey(new Date().toISOString()) ? "sr-only" : "flex justify-center py-2"}><span className="rounded-full border border-border/50 bg-card/90 px-3 py-1 text-[11px] font-medium text-muted-foreground">{dayLabel(message.created_at, ar)}</span></div>}
             {unreadDivider === message.id && <div className="py-1 text-center text-xs font-medium text-primary">{ar ? "رسائل جديدة" : "New messages"}</div>}
             <div className={"group flex min-w-0 touch-pan-y items-center gap-1 motion-safe:translate-x-[var(--support-swipe-x,0px)] motion-safe:transition-transform " + (mine ? "justify-end" : "justify-start")}
               onContextMenu={event => {
@@ -679,6 +700,7 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
           </div>;
         })}
         {page === 0 && !historySearchOpen && <SupportOutboxMessages entries={outbox.entries} ar={ar} offline={offline} canSend={canSend} onRetry={outbox.retry} onDiscard={outbox.discard}/>}
+        {page === 0 && !historySearchOpen && canSend && !!suggestedReplies?.length && messages[messages.length - 1]?.sender === "customer" && !outbox.entries.length && <div role="group" data-testid="support-suggested-replies" aria-label={ar ? "ردود مقترحة" : "Suggested replies"} className="support-suggestions">{suggestedReplies.map(reply => <button key={reply.label} type="button" disabled={sending} title={reply.text} onClick={() => insertText(reply.text)} className="sc-btn">{reply.label}</button>)}</div>}
       </div>
       {(page > 0 || !nearBottom || newIncoming > 0) && <button type="button" data-testid="support-jump-latest" onClick={latest} className="absolute bottom-3 end-3 flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-md"><ArrowDown className="size-4"/>{newIncoming > 0 ? (ar ? "رسائل جديدة: " : "New messages: ") + newIncoming : (ar ? "أحدث الرسائل" : "Latest messages")}</button>}
     </div>
@@ -740,10 +762,11 @@ export function SupportThread({ customerId, viewerId, sender, ar, product, order
       {draft.length > messageLimit && <p role="alert" className="text-xs text-destructive">{ar ? "اختصر الرسالة لإرفاق الاقتباس أو بيانات الطلب." : "Shorten the message to include the quote or order reference."}</p>}
       <div className="support-composer-row">
         <button type="button" data-testid="support-tools-toggle" aria-expanded={toolsOpen} aria-label={ar ? "أدوات المحادثة والمرفقات" : "Chat tools and attachments"} onClick={() => { if (toolsOpen) { setPicker(false); setPurchasedOpen(false); setOrderChooserOpen(false); setQuickRepliesOpen(false); setRelatedOpen(false); setOrderOpen(false); } setToolsOpen(value => !value); }} className={"grid size-11 shrink-0 place-items-center rounded-xl transition-colors focus-visible:ring-2 focus-visible:ring-ring " + (toolsOpen ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-background")}><Plus className={"size-5 transition-transform motion-reduce:transition-none " + (toolsOpen ? "rotate-45" : "")} aria-hidden="true"/></button>
-        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} dir="auto" placeholder={ar ? "اكتب رسالة…" : "Message…"} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-lg px-1.5 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground" />
-        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!thread || !canSend || sending || outbox.full || !draft.trim() || draft.length > messageLimit} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
+        <textarea ref={composer} data-testid="support-message-input" aria-label={ar ? "اكتب رسالتك" : "Write your message"} rows={1} maxLength={messageLimit} value={draft} disabled={sending} onChange={(e) => { setDraft(e.target.value); notifyTyping(e.target.value); }} onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} dir={sender === "support" && !draft ? (ar ? "rtl" : "ltr") : "auto"} placeholder={sender === "support" ? (ar ? "اكتب رد…" : "Write a reply…") : (ar ? "اكتب رسالة…" : "Message…")} className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none rounded-lg px-1.5 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground" />
+        {sender === "support" && <button type="button" data-testid="support-product-toggle" aria-expanded={toolsOpen && picker} title={ar ? "أرفق منتج" : "Attach a product"} aria-label={ar ? "أرفق منتج" : "Attach a product"} onClick={() => { const open = !(toolsOpen && picker); setQuickRepliesOpen(false); setOrderOpen(false); setRelatedOpen(false); setPicker(open); setToolsOpen(open); }} className="sc-btn is-icon is-tall"><Package aria-hidden="true"/></button>}
+        <button data-testid="support-message-send" type="submit" aria-label={ar ? "إرسال" : "Send"} disabled={!thread || !canSend || sending || outbox.full || !draft.trim() || draft.length > messageLimit} className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">{sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true"/> : sender === "support" ? (ar ? "إرسال" : "Send") : <Send className="size-4 rtl:rotate-180" aria-hidden="true"/>}</button>
       </div>
-      <p className={"shrink-0 text-center text-[10px] leading-tight text-muted-foreground " + (sender === "support" && !toolsOpen ? "sr-only sm:not-sr-only" : "")}>{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
+      <p className={"shrink-0 text-center text-[10px] leading-tight text-muted-foreground " + (sender === "support" && !toolsOpen ? "sr-only" : "")}>{ar ? "لا ترسل كلمات المرور أو بيانات البطاقات." : "Never send passwords or card details."}</p>
     </form>
   </div>;
 }

@@ -1,4 +1,3 @@
-import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 import {
   useCallback,
   useEffect,
@@ -8,84 +7,83 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
   ArrowLeftRight,
-  Barcode,
-  ChevronDown,
+  ClipboardList,
   Expand,
-  FileText,
+  House,
+  Info,
+  Keyboard,
   Loader2,
   LockKeyhole,
-  Minus,
-  Package,
-  Plus,
-  Printer,
-  Receipt,
+  ReceiptText,
   RotateCcw,
   ScanLine,
   Search,
   Settings2,
-  ShoppingCart,
-  Tag,
-  Trash2,
-  Wallet,
-  X,
 } from "lucide-react";
 import { toast } from "@/dashboard/lib/toast";
-import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import DashboardModal from "@/dashboard/components/DashboardModal";
-import { BillingPrintRoot, InvoiceDocument } from "@/dashboard/components/billing/InvoiceDocument";
-import {
-  printBillingDocument,
-  type PrintFormat,
-} from "@/dashboard/components/billing/billingPrint";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
+import { printBillingDocument } from "@/dashboard/components/billing/billingPrint";
 import {
   CashMovementDialog,
   CloseShiftDialog,
   OpenShiftPanel,
+  ShiftDetailsDialog,
 } from "@/dashboard/components/billing/ShiftDialogs";
 import { ReturnDialog } from "@/dashboard/components/billing/ReturnDialog";
-import { TenderEditor } from "@/dashboard/components/billing/TenderEditor";
+import {
+  CustomerDialog,
+  ReturnLookupDialog,
+  ScanDialog,
+  VariantDialog,
+} from "@/dashboard/components/pos/PickDialogs";
+import ProductGrid from "@/dashboard/components/pos/ProductGrid";
+import {
+  CheckoutDialog,
+  DiscountDialog,
+  ReceiptDialog,
+} from "@/dashboard/components/pos/SaleDialogs";
+import { Ticket, type PosPayMethod } from "@/dashboard/components/pos/Ticket";
 import "@/dashboard/components/billing/billing.css";
 import "@/dashboard/styles/pos.css";
 import {
   billingErrorMessage,
-  createPosSale,
   getBillingSettings,
   getCurrentShift,
-  getInvoice,
   getShiftSummary,
-  listInvoices,
-  newIdempotencyKey,
   searchPosCatalog,
   type BillingSettings,
   type Invoice,
   type PosCatalogItem,
   type PosShift,
 } from "@/dashboard/data/billing";
-import { useLanguage } from "@/dashboard/i18n";
 import {
-  currencyLabel,
-  formatMoney,
-  formatNumber,
-  parseAmount,
-} from "@/dashboard/lib/billingFormat";
+  loadPosBrowse,
+  posItemIsOut,
+  type PosBrowse,
+  type PosBrowseProduct,
+} from "@/dashboard/data/posCatalog";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
+import { useLanguage } from "@/dashboard/i18n";
+import { formatMoney } from "@/dashboard/lib/billingFormat";
 import {
   addToCart,
   cartIssues,
   computeTotals,
-  discountAmount,
-  fromUsd,
   lineGross,
-  lineNet,
+  roundMoney,
   salePayload,
-  setLineQuantity,
-  summarizeTenders,
   type PosCartLine,
-  type PosTender,
 } from "@/dashboard/lib/posCart";
+import { blockingText, piecesLabel, stockLabel } from "@/dashboard/lib/posText";
 import { readPreference, writePreference } from "@/dashboard/lib/preferenceStorage";
+import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
 
 const REGISTER_KEY = "space-call:pos-register";
 const CART_KEY = "space-call:pos-cart";
@@ -145,10 +143,56 @@ function isExactCode(item: PosCatalogItem, query: string) {
   );
 }
 
+/** "9:02 ص", with the day when the shift was not opened today. */
+function openedLabel(value: string, lang: "en" | "ar") {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const today = date.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-LB-u-nu-latn" : "en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    ...(today ? {} : { day: "numeric", month: "short" }),
+  }).format(date);
+}
+
+/** Cart lines with the prices and stock the store has now; quantities stay. */
+function refreshedLines(lines: PosCartLine[], browse: PosBrowse) {
+  const now = new Map(
+    browse.products.flatMap((product) =>
+      product.items.map((item) => [item.variantId, item] as const),
+    ),
+  );
+  return lines.map((line) => {
+    const item = now.get(line.variantId);
+    if (!item) return line;
+    return {
+      ...line,
+      unitPrice: item.price,
+      stock: item.stock,
+      trackInventory: item.trackInventory,
+      allowBackorder: item.allowBackorder,
+      discount: Math.min(line.discount, roundMoney(item.price * line.quantity)),
+    };
+  });
+}
+
+type PosDialog =
+  | { kind: "checkout"; method: PosPayMethod }
+  | { kind: "receipt"; invoice: Invoice }
+  | { kind: "discount"; variantId: string | null }
+  | { kind: "variant"; product: PosBrowseProduct }
+  | { kind: "return"; invoice: Invoice }
+  | {
+      kind: "cash" | "close" | "customer" | "return-lookup" | "scan" | "shift" | "shortcuts";
+    };
+
 export default function PosPage() {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const L = (en: string, arabic: string) => (ar ? arabic : en);
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  // From here the cart sits beside the products; below it opens from the bar.
+  const beside = useMediaQuery("(min-width: 768px)");
 
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [shift, setShift] = useState<PosShift | null>(null);
@@ -162,37 +206,59 @@ export default function PosPage() {
   const [customerName, setCustomerName] = useState(initialCart.customerName);
   const [customerTaxNumber, setCustomerTaxNumber] = useState(initialCart.customerTaxNumber);
   const [notes, setNotes] = useState(initialCart.notes);
+  // The cart as it is this moment: two quick scans must both see the first one.
+  const linesRef = useRef(lines);
+  const changeLines = useCallback((change: (current: PosCartLine[]) => PosCartLine[]) => {
+    linesRef.current = change(linesRef.current);
+    setLines(linesRef.current);
+  }, []);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PosCatalogItem[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [codesInFlight, setCodesInFlight] = useState(0);
   const [activeResult, setActiveResult] = useState(0);
   const scanRef = useRef<HTMLInputElement>(null);
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const searchSeq = useRef(0);
+  const scanQueue = useRef<Promise<void>>(Promise.resolve());
 
-  const [dialog, setDialog] = useState<
-    | null
-    | { kind: "checkout" }
-    | { kind: "receipt"; invoice: Invoice }
-    | { kind: "discount"; variantId: string | null }
-    | { kind: "cash" }
-    | { kind: "close" }
-    | { kind: "return-lookup" }
-    | { kind: "return"; invoice: Invoice }
-  >(null);
+  const [dialog, setDialog] = useState<PosDialog | null>(null);
+  const [cartSheet, setCartSheet] = useState(false);
+  const cartOpen = cartSheet && !beside;
+  const [added, setAdded] = useState<{ variantId: string } | null>(null);
+  const [lastScan, setLastScan] = useState("");
   const [autoPrint, setAutoPrint] = useState(() => readPreference(AUTO_PRINT_KEY) === "1");
 
-  const focusScan = useCallback(
-    () => window.requestAnimationFrame(() => scanRef.current?.focus()),
-    [],
-  );
+  const browse = useQuery({
+    queryKey: ["pos-browse"],
+    queryFn: loadPosBrowse,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    retry: 1,
+  });
+  const { refetch: refetchBrowse } = browse;
+
+  // The next scan always lands in the scan field, except behind an open dialog
+  // and on touch screens, where it would bring up the on-screen keyboard: there
+  // a scanner's first key finds the field by itself (see the key handler).
+  const covered = useRef(false);
+  covered.current = dialog !== null || cartOpen;
+  const focusScan = useCallback((force = false) => {
+    window.requestAnimationFrame(() => {
+      if (covered.current) return;
+      if (!force && window.matchMedia("(pointer: coarse)").matches) return;
+      scanRef.current?.focus({ preventScroll: true });
+    });
+  }, []);
 
   // When a dialog closes it hands focus back to whatever opened it; this runs
-  // after that hand-back, so the next scan always lands in the scan field.
-  const dialogOpen = dialog !== null;
+  // after that hand-back.
+  const isCovered = covered.current;
   useEffect(() => {
-    if (!dialogOpen) scanRef.current?.focus();
-  }, [dialogOpen]);
+    if (!isCovered) focusScan();
+  }, [isCovered, focusScan]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -254,31 +320,37 @@ export default function PosPage() {
 
   const addItem = useCallback(
     (item: PosCatalogItem, serial?: string | null) => {
-      setLines((current) => {
-        const result = addToCart(current, toCartItem(item, lang), serial);
-        if (result.error === "duplicate_serial") {
-          toast.error(L("This device is already in the cart.", "هذا الجهاز موجود في السلة."));
-        }
-        return result.lines;
-      });
-      setQuery("");
-      setResults([]);
+      const entry = toCartItem(item, lang);
+      const result = addToCart(linesRef.current, entry, serial);
+      if (result.error === "duplicate_serial") {
+        toast.error(
+          lang === "ar" ? "هذا الجهاز موجود في السلة." : "This device is already in the cart.",
+        );
+      } else {
+        changeLines(() => result.lines);
+        setAdded({ variantId: item.variantId });
+        setLastScan([entry.title, entry.variantTitle, serial].filter(Boolean).join(" · "));
+      }
       focusScan();
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lang, focusScan],
+    [lang, changeLines, focusScan],
   );
+  const clearSearch = () => {
+    setQuery("");
+    setResults([]);
+  };
 
   // Typing shows suggestions; a scanner (or Enter) adds the exact match.
   useEffect(() => {
     const value = query.trim();
+    const seq = ++searchSeq.current;
     if (value.length < 2) {
       setResults([]);
+      setSuggesting(false);
       return;
     }
-    const seq = ++searchSeq.current;
     const timer = window.setTimeout(async () => {
-      setSearching(true);
+      setSuggesting(true);
       try {
         const found = await searchPosCatalog(value, 12);
         if (seq === searchSeq.current) {
@@ -288,48 +360,62 @@ export default function PosPage() {
       } catch {
         // Suggestions are best effort; Enter reports errors.
       } finally {
-        if (seq === searchSeq.current) setSearching(false);
+        if (seq === searchSeq.current) setSuggesting(false);
       }
     }, 220);
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const submitScan = async (event: FormEvent) => {
-    event.preventDefault();
-    const value = query.trim();
-    if (!value) return;
-    if (
-      results.length &&
-      results[activeResult] &&
-      !isExactCode(results[0], value) &&
-      activeResult > 0
-    ) {
-      addItem(results[activeResult], results[activeResult].matchedSerial);
-      return;
-    }
-    const seq = ++searchSeq.current;
-    setSearching(true);
+  const lookUpCode = async (value: string) => {
+    // What was typed comes back when it needs another look, unless the next
+    // code is already being typed.
+    const giveBack = (found: PosCatalogItem[]) => {
+      if (queryRef.current || covered.current) return;
+      setQuery(value);
+      setResults(found);
+      setActiveResult(0);
+      window.requestAnimationFrame(() => {
+        if (document.activeElement === scanRef.current && !found.length) scanRef.current?.select();
+      });
+    };
     try {
       const found = await searchPosCatalog(value, 12);
-      if (seq !== searchSeq.current) return;
-      const exact = found.find((item) => isExactCode(item, value));
-      if (exact) {
-        addItem(exact, exact.matchedSerial);
-      } else if (found.length === 1) {
-        addItem(found[0], found[0].matchedSerial);
-      } else if (found.length === 0) {
-        toast.error(L(`Nothing matches “${value}”.`, `لا يوجد ما يطابق «${value}».`));
-        setResults([]);
-        scanRef.current?.select();
+      const match =
+        found.find((item) => isExactCode(item, value)) ?? (found.length === 1 ? found[0] : null);
+      if (match) {
+        addItem(match, match.matchedSerial);
       } else {
-        setResults(found);
-        setActiveResult(0);
+        if (found.length === 0) {
+          const message = L(`Nothing matches “${value}”.`, `لا يوجد ما يطابق «${value}».`);
+          toast.error(message);
+          setLastScan(message);
+        }
+        giveBack(found);
       }
     } catch (error) {
       toast.error(billingErrorMessage(error, lang));
-    } finally {
-      if (seq === searchSeq.current) setSearching(false);
+      giveBack([]);
     }
+  };
+  /** Codes go in one after the other, so a fast scanner loses none. */
+  const scanCode = (value: string) => {
+    setCodesInFlight((count) => count + 1);
+    scanQueue.current = scanQueue.current
+      .then(() => lookUpCode(value))
+      .finally(() => setCodesInFlight((count) => count - 1));
+  };
+
+  const submitScan = (event: FormEvent) => {
+    event.preventDefault();
+    const value = query.trim();
+    if (!value) return;
+    const picked = results[activeResult];
+    clearSearch();
+    if (picked && activeResult > 0 && !isExactCode(results[0], value) && !posItemIsOut(picked)) {
+      addItem(picked, picked.matchedSerial);
+      return;
+    }
+    scanCode(value);
   };
 
   const onScanKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -345,43 +431,75 @@ export default function PosPage() {
     }
   };
 
+  const pickProduct = useCallback(
+    (product: PosBrowseProduct) => {
+      if (product.items.every(posItemIsOut)) {
+        toast.error(lang === "ar" ? "نفد هالصنف من المخزون." : "This product is out of stock.");
+        focusScan();
+        return;
+      }
+      if (product.items.length > 1) setDialog({ kind: "variant", product });
+      else addItem(product.items[0]);
+    },
+    [addItem, focusScan, lang],
+  );
+
   // Keyboard: F2 scan, F4 discount, F9 pay. Scanners type into the page even
   // when nothing is focused, so stray printable keys go to the scan field.
   useEffect(() => {
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (dialog) return;
+      if (dialog || cartOpen || needsShift) return;
       const target = event.target as HTMLElement | null;
       const typing = target?.closest("input, textarea, select, [contenteditable='true']");
+      // Space presses the focused button or tile; it is not the start of a code.
+      const pressing = event.key === " " && target?.closest("button, a, summary");
       if (event.key === "F2") {
         event.preventDefault();
-        focusScan();
+        focusScan(true);
       } else if (event.key === "F9") {
         event.preventDefault();
-        if (canCharge) setDialog({ kind: "checkout" });
+        if (canCharge && !event.repeat) setDialog({ kind: "checkout", method: "cash-usd" });
       } else if (event.key === "F4") {
         event.preventDefault();
         if (lines.length) setDialog({ kind: "discount", variantId: null });
       } else if (
         !typing &&
+        !pressing &&
         event.key.length === 1 &&
         !event.ctrlKey &&
         !event.metaKey &&
         !event.altKey
       ) {
-        scanRef.current?.focus();
+        scanRef.current?.focus({ preventScroll: true });
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [dialog, canCharge, lines.length, focusScan]);
+  }, [dialog, cartOpen, needsShift, canCharge, lines.length, focusScan]);
 
-  const clearCart = () => {
-    setLines([]);
-    setCartDiscount(0);
-    setCustomerName("");
-    setCustomerTaxNumber("");
-    setNotes("");
+  const fillCart = (cart: SavedCart) => {
+    changeLines(() => cart.lines);
+    setCartDiscount(cart.cartDiscount);
+    setCustomerName(cart.customerName);
+    setCustomerTaxNumber(cart.customerTaxNumber);
+    setNotes(cart.notes);
     focusScan();
+  };
+  const clearCart = () =>
+    fillCart({ lines: [], cartDiscount: 0, customerName: "", customerTaxNumber: "", notes: "" });
+  const emptyCart = () => {
+    const before = { lines, cartDiscount, customerName, customerTaxNumber, notes };
+    clearCart();
+    setCartSheet(false);
+    toast.success(L("Cart cleared.", "تفضّت السلة."), {
+      action: {
+        label: L("Undo", "تراجع"),
+        // Only into a cart that is still empty: a new sale is never overwritten.
+        onClick: () => {
+          if (!linesRef.current.length) fillCart(before);
+        },
+      },
+    });
   };
 
   const refreshShift = useCallback(async () => {
@@ -396,27 +514,32 @@ export default function PosPage() {
 
   const onSaleComplete = (invoice: Invoice) => {
     clearCart();
+    setCartSheet(false);
     setDialog({ kind: "receipt", invoice });
     void refreshShift();
+    void refetchBrowse();
     if (autoPrint) printBillingDocument("receipt");
+  };
+  /** The sale was refused because a price or the tax changed: show the cart as it costs now. */
+  const onPricingChanged = () => {
+    void load();
+    void refetchBrowse().then(({ data }) => {
+      if (data) changeLines((current) => refreshedLines(current, data));
+    });
   };
 
   if (loading && !settings) {
     return (
-      <div className="sc-pos" data-testid="pos-loading">
-        <div role="status" className="sc-pos-skeleton" aria-live="polite">
+      <div className="sc-page sc-pos" data-testid="pos-loading">
+        <div role="status" className="grid gap-3.5" aria-live="polite">
           <span className="sr-only">{L("Loading register…", "جارٍ تحميل نقطة البيع…")}</span>
-          <div
-            className="sc-pos-skeleton-block"
-            style={{ blockSize: "3.25rem", maxInlineSize: "18rem" }}
-          />
-          <div className="sc-pos-skeleton-block" style={{ blockSize: "3rem" }} />
-          <div className="pos-shell">
-            <div className="grid gap-3">
-              <div className="sc-pos-skeleton-block" style={{ blockSize: "3.25rem" }} />
-              <div className="sc-pos-skeleton-block" style={{ blockSize: "16rem" }} />
+          <span className="sc-pos-ghost" style={{ height: 32, maxWidth: "18rem" }} />
+          <div className="sc-pos-shell">
+            <div className="grid content-start gap-3">
+              <span className="sc-pos-ghost" style={{ height: 46 }} />
+              <span className="sc-pos-ghost" style={{ height: "20rem" }} />
             </div>
-            <div className="sc-pos-skeleton-block" style={{ blockSize: "22rem" }} />
+            <span className="sc-pos-ghost sc-pos-ticket" style={{ height: "26rem" }} />
           </div>
         </div>
       </div>
@@ -425,130 +548,208 @@ export default function PosPage() {
 
   if (!settings) {
     return (
-      <div className="sc-pos">
-        <div role="alert" className="sc-pos-error">
-          <p className="sc-pos-error-title">
-            {L("The register could not load.", "تعذّر تحميل نقطة البيع.")}
-          </p>
-          {loadError ? <p className="sc-pos-error-text">{loadError}</p> : null}
-          <button type="button" onClick={() => void load()} className="dashboard-button">
-            <RotateCcw className="size-4" aria-hidden="true" /> {L("Retry", "إعادة المحاولة")}
+      <div className="sc-page sc-pos">
+        <div role="alert" className="sc-box sc-empty">
+          <p className="sc-strong">{L("The register could not load.", "تعذّر تحميل نقطة البيع.")}</p>
+          {loadError ? <p>{loadError}</p> : null}
+          <button type="button" onClick={() => void load()} className="sc-btn">
+            <RotateCcw aria-hidden="true" /> {L("Retry", "إعادة المحاولة")}
           </button>
         </div>
       </div>
     );
   }
 
-  const secondary = settings.secondaryCurrency;
-  const lineIssue = (variantId: string) =>
-    issues.filter((issue) => "variantId" in issue && issue.variantId === variantId);
-  const itemCountLabel = `${formatNumber(totals.itemCount)} ${
-    totals.itemCount === 1 ? L("item", "قطعة") : L("items", "قطعة")
-  }`;
+  const pieces = piecesLabel(totals.itemCount, lang);
+  const closeDialog = () => setDialog(null);
+  const openCamera = () => {
+    setLastScan("");
+    setDialog({ kind: "scan" });
+  };
+  const closeShift = () => void refreshShift().then(() => setDialog({ kind: "close" }));
+  const clearButton = (
+    <button
+      type="button"
+      disabled={!lines.length}
+      onClick={emptyCart}
+      className="sc-link"
+      aria-label={L("Clear cart", "تفريغ السلة")}
+    >
+      {L("Clear", "تفريغ")}
+    </button>
+  );
+  const ticket = (
+    <Ticket
+      lines={lines}
+      issues={issues}
+      blocking={blocking}
+      totals={totals}
+      settings={settings}
+      lang={lang}
+      customer={customerName.trim()}
+      hasInvoiceDetails={Boolean(customerTaxNumber.trim() || notes.trim())}
+      added={added}
+      canCharge={canCharge}
+      autoPrint={autoPrint}
+      clear={beside ? undefined : clearButton}
+      onAutoPrint={(value) => {
+        setAutoPrint(value);
+        writePreference(AUTO_PRINT_KEY, value ? "1" : "0");
+      }}
+      onLines={changeLines}
+      onCustomer={() => setDialog({ kind: "customer" })}
+      onDiscount={(variantId) => setDialog({ kind: "discount", variantId })}
+      onPay={(method) => setDialog({ kind: "checkout", method })}
+    />
+  );
+  const discounted =
+    dialog?.kind === "discount" && dialog.variantId
+      ? lines.find((line) => line.variantId === dialog.variantId)
+      : undefined;
 
   return (
-    <div className="pos-page sc-pos" data-testid="pos-page">
-      <PageHeader
-        eyebrow={L("Sales / Register", "المبيعات / الصندوق")}
-        title={L("Point of sale", "نقطة البيع")}
-        description={
-          shift ? undefined : L("Scan, charge and print in seconds.", "امسح واقبض واطبع خلال ثوانٍ.")
-        }
-      >
-        <button
-          type="button"
-          className="dashboard-button"
-          onClick={() => setDialog({ kind: "return-lookup" })}
-        >
-          <RotateCcw className="size-3.5" aria-hidden="true" /> {L("Return", "إرجاع")}
-        </button>
-        <Link href="/dashboard/invoices" className="dashboard-button">
-          <FileText className="size-3.5" aria-hidden="true" /> {L("Invoices", "الفواتير")}
-        </Link>
-        {settings.canEdit ? (
-          <Link
-            href="/dashboard/billing-settings"
-            className="dashboard-button"
-            aria-label={L("Billing settings", "إعدادات الفوترة")}
-            title={L("Billing settings", "إعدادات الفوترة")}
-          >
-            <Settings2 className="size-3.5" aria-hidden="true" />
-          </Link>
-        ) : null}
-        {/* .dashboard-button sets display itself, so the wrapper carries the breakpoint. */}
-        <span className="hidden lg:inline-flex">
+    <div className="sc-page sc-pos" data-testid="pos-page">
+      <header className="sc-pos-top">
+        <h1 className="dashboard-page-title">{L("Point of sale", "الكاشير")}</h1>
+        {shift ? (
           <button
             type="button"
-            className="dashboard-button"
-            aria-label={L("Full screen", "ملء الشاشة")}
-            title={L("Full screen", "ملء الشاشة")}
+            className="sc-pos-state"
+            aria-label={`${L("Shift details", "تفاصيل الوردية")} #${shift.number}`}
+            title={L("Shift details", "تفاصيل الوردية")}
             onClick={() => {
-              if (document.fullscreenElement) void document.exitFullscreen();
-              else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+              setDialog({ kind: "shift" });
+              void refreshShift();
             }}
           >
-            <Expand className="size-3.5" aria-hidden="true" />
+            <Pill tone="good">
+              {desktop ? L("Shift open", "الوردية مفتوحة") : L("Open", "مفتوحة")}
+            </Pill>
+            <span className="sc-pos-state-text">
+              {L("since", "من")} {openedLabel(shift.openedAt, lang)} · {L("Drawer", "الصندوق")}{" "}
+              {formatMoney(shift.expectedUsd)}
+            </span>
           </button>
-        </span>
-      </PageHeader>
-
-      <section
-        className={shift ? "sc-pos-shiftbar" : "sc-pos-shiftbar sc-pos-shiftbar--compact"}
-        aria-label={L("Register", "الصندوق")}
-      >
-        <dl className="sc-pos-facts">
-          {shift ? (
+        ) : needsShift ? (
+          <Pill tone="neutral">{L("Shift closed", "الوردية مغلقة")}</Pill>
+        ) : null}
+        <div className="sc-pos-actions">
+          {desktop ? null : (
+            <Link
+              href="/dashboard/invoices"
+              className="sc-btn is-icon is-ghost"
+              aria-label={L("Invoices", "الفواتير")}
+            >
+              <ReceiptText aria-hidden="true" />
+            </Link>
+          )}
+          <MoreMenu
+            label={L("More register actions", "إجراءات الكاشير")}
+            triggerClassName="sc-btn is-icon is-ghost"
+            items={[
+              !desktop && {
+                key: "return",
+                label: L("Return", "إرجاع"),
+                icon: RotateCcw,
+                onSelect: () => setDialog({ kind: "return-lookup" }),
+              },
+              !desktop &&
+                shift && {
+                  key: "cash",
+                  label: L("Cash in/out", "إدخال/إخراج نقدي"),
+                  icon: ArrowLeftRight,
+                  onSelect: () => setDialog({ kind: "cash" }),
+                },
+              shift && {
+                key: "shift",
+                label: L("Shift details", "تفاصيل الوردية"),
+                icon: Info,
+                onSelect: () => {
+                  setDialog({ kind: "shift" });
+                  void refreshShift();
+                },
+              },
+              !desktop &&
+                shift && {
+                  key: "close",
+                  label: L("Close shift", "إغلاق الوردية"),
+                  icon: LockKeyhole,
+                  onSelect: closeShift,
+                },
+              beside &&
+                !needsShift && {
+                  key: "camera",
+                  label: L("Scan with the camera", "مسح بالكاميرا"),
+                  icon: ScanLine,
+                  onSelect: openCamera,
+                },
+              settings.canEdit && {
+                key: "settings",
+                label: L("Billing settings", "إعدادات الفوترة"),
+                icon: Settings2,
+                href: "/dashboard/billing-settings",
+              },
+              desktop && {
+                key: "full",
+                label: L("Full screen", "ملء الشاشة"),
+                icon: Expand,
+                onSelect: () => {
+                  if (document.fullscreenElement) void document.exitFullscreen();
+                  else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+                },
+              },
+              desktop && {
+                key: "keys",
+                label: L("Keyboard shortcuts", "اختصارات لوحة المفاتيح"),
+                icon: Keyboard,
+                onSelect: () => setDialog({ kind: "shortcuts" }),
+              },
+              // The phone's bottom menu steps aside here, so the way out is in this one.
+              !desktop && {
+                key: "home",
+                label: L("Dashboard home", "الرئيسية"),
+                icon: House,
+                href: "/dashboard",
+              },
+              !desktop && {
+                key: "orders",
+                label: L("Orders", "الطلبات"),
+                icon: ClipboardList,
+                href: "/dashboard/orders",
+              },
+            ]}
+          />
+          {desktop ? (
             <>
-              <div className="sc-pos-fact sc-pos-fact--open">
-                <dt>{L("Register", "الصندوق")}</dt>
-                <dd>{shift.registerLabel}</dd>
-              </div>
-              <div className="sc-pos-fact">
-                <dt>{L("Shift", "الوردية")}</dt>
-                <dd>
-                  <bdi dir="ltr">#{shift.number}</bdi>
-                </dd>
-              </div>
-              <div className="sc-pos-fact">
-                <dt>{L("Sales", "المبيعات")}</dt>
-                <dd>{formatNumber(shift.salesCount)}</dd>
-              </div>
-              <div className="sc-pos-fact">
-                <dt>{L("Taken", "المقبوض")}</dt>
-                <dd>
-                  <bdi dir="ltr">{formatMoney(shift.salesTotal)}</bdi>
-                </dd>
-              </div>
+              <Link href="/dashboard/invoices" className="sc-btn is-ghost">
+                <ReceiptText aria-hidden="true" />
+                {L("Invoices", "الفواتير")}
+              </Link>
+              <button
+                type="button"
+                className="sc-btn is-ghost"
+                onClick={() => setDialog({ kind: "return-lookup" })}
+              >
+                {L("Return", "إرجاع")}
+              </button>
+              {shift ? (
+                <>
+                  <button
+                    type="button"
+                    className="sc-btn is-ghost"
+                    onClick={() => setDialog({ kind: "cash" })}
+                  >
+                    {L("Cash in/out", "إدخال/إخراج نقدي")}
+                  </button>
+                  <button type="button" className="sc-btn" onClick={closeShift}>
+                    {L("Close shift", "إغلاق الوردية")}
+                  </button>
+                </>
+              ) : null}
             </>
           ) : null}
-          <div className="sc-pos-fact">
-            <dt>{L("Rate", "سعر الصرف")}</dt>
-            <dd>
-              <bdi dir="ltr">
-                1 USD = {formatNumber(settings.exchangeRate)} {currencyLabel(secondary)}
-              </bdi>
-            </dd>
-          </div>
-        </dl>
-        {shift ? (
-          <div className="sc-pos-shiftbar-actions">
-            <button
-              type="button"
-              className="dashboard-button"
-              onClick={() => setDialog({ kind: "cash" })}
-            >
-              <ArrowLeftRight aria-hidden="true" /> {L("Cash in/out", "إدخال/إخراج")}
-            </button>
-            <button
-              type="button"
-              className="dashboard-button"
-              onClick={() => void refreshShift().then(() => setDialog({ kind: "close" }))}
-            >
-              <LockKeyhole aria-hidden="true" /> {L("Close shift", "إغلاق الوردية")}
-            </button>
-          </div>
-        ) : null}
-      </section>
+        </div>
+      </header>
 
       {needsShift ? (
         <OpenShiftPanel
@@ -565,19 +766,16 @@ export default function PosPage() {
           }}
         />
       ) : (
-        <div className="pos-shell">
-          <section className="sc-pos-sale" aria-label={L("Cart", "السلة")}>
-            <form onSubmit={submitScan} role="search" className="pos-scan relative">
-              <ScanLine
-                aria-hidden="true"
-                className="pointer-events-none absolute start-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-              />
+        <div className="sc-pos-shell">
+          <section className="sc-pos-sale" aria-label={L("Products", "المنتجات")}>
+            <form onSubmit={submitScan} role="search" className="sc-pos-scan">
+              <Search aria-hidden="true" />
               <input
                 ref={scanRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={onScanKey}
-                autoFocus
+                autoFocus={desktop}
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
@@ -586,29 +784,40 @@ export default function PosPage() {
                   "Scan barcode, IMEI or search products",
                   "امسح الباركود أو IMEI أو ابحث عن منتج",
                 )}
-                placeholder={L(
-                  "Scan barcode, IMEI or type a product name",
-                  "امسح الباركود أو IMEI أو اكتب اسم المنتج",
-                )}
-                className="sc-pos-scan-input"
+                placeholder={
+                  beside
+                    ? L(
+                        "Scan barcode, IMEI or type a product name",
+                        "امسح الباركود أو IMEI، أو اكتب اسم المنتج",
+                      )
+                    : L("Scan or type a product name", "امسح أو اكتب اسم المنتج")
+                }
                 data-testid="pos-scan"
                 role="combobox"
                 aria-expanded={results.length > 0}
                 aria-controls="pos-results"
                 aria-activedescendant={results.length ? `pos-result-${activeResult}` : undefined}
               />
-              <span className="absolute end-3 top-1/2 flex -translate-y-1/2 items-center gap-2 text-muted-foreground">
-                {searching ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Search className="size-4" aria-hidden="true" />
-                )}
-                <span className="pos-key hidden lg:inline-grid">F2</span>
-              </span>
+              {suggesting || codesInFlight ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : null}
+              {beside ? (
+                <kbd>F2</kbd>
+              ) : (
+                <button
+                  type="button"
+                  className="sc-btn is-primary"
+                  aria-label={L("Scan with the camera", "مسح بالكاميرا")}
+                  onClick={openCamera}
+                >
+                  {L("Scan", "مسح")}
+                </button>
+              )}
               {results.length ? (
                 <ul id="pos-results" role="listbox" className="sc-pos-results">
                   {results.map((item, index) => {
-                    const out = item.trackInventory && !item.allowBackorder && item.stock <= 0;
+                    const out = posItemIsOut(item);
+                    const variant = shownVariantTitle(item.variantTitle);
                     const codes = [
                       item.sku,
                       item.barcode,
@@ -623,42 +832,34 @@ export default function PosPage() {
                       >
                         <button
                           type="button"
+                          tabIndex={-1}
                           disabled={out}
                           onMouseEnter={() => setActiveResult(index)}
-                          onClick={() => addItem(item, item.matchedSerial)}
-                          className="sc-pos-result"
-                          data-active={index === activeResult}
+                          onClick={() => {
+                            clearSearch();
+                            addItem(item, item.matchedSerial);
+                          }}
+                          className="sc-pos-option"
+                          data-active={index === activeResult || undefined}
                         >
-                          <span className="sc-pos-thumb">
-                            {item.imageUrl ? (
-                              <img src={item.imageUrl} alt="" loading="lazy" />
-                            ) : (
-                              <Barcode className="size-4" aria-hidden="true" />
-                            )}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="sc-pos-result-title">
+                          <Thumb src={item.imageUrl} size={40} />
+                          <span className="grow">
+                            <span className="sc-strong block w-fit max-w-full" dir="auto">
                               {ar && item.titleAr ? item.titleAr : item.title}
-                              {shownVariantTitle(item.variantTitle) ? (
-                                <span className="sc-pos-line-variant"> {item.variantTitle}</span>
-                              ) : null}
+                              {variant ? <span className="sc-ink2"> · {variant}</span> : null}
                             </span>
                             {codes.length ? (
-                              <span className="sc-pos-result-meta">
-                                <bdi dir="ltr">{codes.join("  ·  ")}</bdi>
-                              </span>
+                              <bdi className="sc-muted" dir="ltr">
+                                {codes.join(" · ")}
+                              </bdi>
                             ) : null}
                           </span>
-                          <span className="shrink-0 text-end">
-                            <span className="sc-pos-result-price">
-                              <bdi dir="ltr">{formatMoney(item.price)}</bdi>
-                            </span>
-                            <span className="sc-pos-result-stock" data-out={out}>
-                              {out
-                                ? L("Out of stock", "نفد المخزون")
-                                : item.trackInventory
-                                  ? `${L("Stock", "المخزون")} ${formatNumber(item.stock)}`
-                                  : L("Not tracked", "غير متتبع")}
+                          <span className="sc-pos-option-end">
+                            <bdi className="sc-strong" dir="ltr">
+                              {formatMoney(item.price)}
+                            </bdi>
+                            <span className={out ? "sc-bad text-xs" : "sc-muted"}>
+                              {stockLabel(item, lang)}
                             </span>
                           </span>
                         </button>
@@ -668,418 +869,154 @@ export default function PosPage() {
                 </ul>
               ) : null}
             </form>
-
-            <div className="sc-pos-panel sc-pos-cart">
-              <div className="sc-pos-panel-head">
-                <h2 className="sc-pos-panel-title">
-                  {L("Cart", "السلة")}
-                  {lines.length ? (
-                    <span className="sc-pos-panel-count">{itemCountLabel}</span>
-                  ) : null}
-                </h2>
-                <button
-                  type="button"
-                  disabled={!lines.length}
-                  onClick={clearCart}
-                  className="sc-pos-text-button sc-pos-text-button--danger"
-                >
-                  <Trash2 className="size-4" aria-hidden="true" /> {L("Clear cart", "تفريغ السلة")}
-                </button>
-              </div>
-              {lines.length === 0 ? (
-                <div className="sc-pos-empty">
-                  <div>
-                    <ShoppingCart
-                      className="mx-auto size-7 text-muted-foreground/60"
-                      aria-hidden="true"
-                    />
-                    <p className="sc-pos-empty-title">{L("The cart is empty", "السلة فارغة")}</p>
-                    <p className="sc-pos-empty-hint">
-                      {L(
-                        "Scan a barcode or IMEI, or search by name.",
-                        "امسح باركود أو IMEI، أو ابحث بالاسم.",
-                      )}
-                    </p>
-                    <ul
-                      className="sc-pos-shortcuts"
-                      aria-label={L("Keyboard shortcuts", "اختصارات لوحة المفاتيح")}
-                    >
-                      <li>
-                        <kbd className="pos-key">F2</kbd> {L("Scan", "مسح")}
-                      </li>
-                      <li>
-                        <kbd className="pos-key">F4</kbd> {L("Discount", "خصم")}
-                      </li>
-                      <li>
-                        <kbd className="pos-key">F9</kbd> {L("Charge", "قبض")}
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              ) : (
-                <ul className="sc-pos-lines" data-testid="pos-cart">
-                  {lines.map((line) => {
-                    const problems = lineIssue(line.variantId);
-                    return (
-                      <li key={line.variantId} className="sc-pos-line">
-                        <div className="sc-pos-line-row">
-                          <span className="sc-pos-thumb">
-                            {line.imageUrl ? (
-                              <img src={line.imageUrl} alt="" />
-                            ) : (
-                              <Package className="size-4" aria-hidden="true" />
-                            )}
-                          </span>
-                          <div className="sc-pos-line-text">
-                            <p className="sc-pos-line-title">
-                              {line.title}
-                              {line.variantTitle ? (
-                                <span className="sc-pos-line-variant"> {line.variantTitle}</span>
-                              ) : null}
-                            </p>
-                            <p className="sc-pos-line-meta">
-                              <span>
-                                <bdi dir="ltr">{formatMoney(line.unitPrice)}</bdi>{" "}
-                                {L("each", "للقطعة")}
-                              </span>
-                              {line.sku ? <bdi dir="ltr">{line.sku}</bdi> : null}
-                              {line.discount > 0 ? (
-                                <span>
-                                  {L("Discount", "خصم")}{" "}
-                                  <bdi dir="ltr">−{formatMoney(line.discount)}</bdi>
-                                </span>
-                              ) : null}
-                            </p>
-                          </div>
-                          <div className="sc-pos-line-controls">
-                            <div className="sc-pos-stepper">
-                              <button
-                                type="button"
-                                aria-label={L("Decrease quantity", "إنقاص الكمية")}
-                                onClick={() =>
-                                  setLines((current) =>
-                                    setLineQuantity(current, line.variantId, line.quantity - 1),
-                                  )
-                                }
-                              >
-                                <Minus className="size-4" />
-                              </button>
-                              <input
-                                aria-label={L("Quantity", "الكمية")}
-                                inputMode="numeric"
-                                value={line.quantity}
-                                onChange={(event) => {
-                                  const next = Number.parseInt(
-                                    event.target.value.replace(/\D/g, "") || "0",
-                                    10,
-                                  );
-                                  setLines((current) =>
-                                    setLineQuantity(current, line.variantId, next || 1),
-                                  );
-                                }}
-                                dir="ltr"
-                              />
-                              <button
-                                type="button"
-                                aria-label={L("Increase quantity", "زيادة الكمية")}
-                                onClick={() =>
-                                  setLines((current) =>
-                                    setLineQuantity(current, line.variantId, line.quantity + 1),
-                                  )
-                                }
-                              >
-                                <Plus className="size-4" />
-                              </button>
-                            </div>
-                            <div className="sc-pos-line-actions">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDialog({ kind: "discount", variantId: line.variantId })
-                                }
-                                className="sc-pos-text-button"
-                              >
-                                <Tag className="size-4" aria-hidden="true" /> {L("Discount", "خصم")}
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={L("Remove item", "حذف الصنف")}
-                                title={L("Remove item", "حذف الصنف")}
-                                onClick={() =>
-                                  setLines((current) =>
-                                    current.filter((entry) => entry.variantId !== line.variantId),
-                                  )
-                                }
-                                className="sc-pos-icon-button"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
-                            </div>
-                          </div>
-                          <div className="sc-pos-line-total">
-                            <div className="sc-pos-line-net">
-                              <bdi dir="ltr">{formatMoney(lineNet(line))}</bdi>
-                            </div>
-                            {line.discount > 0 ? (
-                              <div className="sc-pos-line-gross">
-                                <bdi dir="ltr">{formatMoney(lineGross(line))}</bdi>
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                        {line.serialTracking ? (
-                          <SerialCapture
-                            line={line}
-                            lang={lang}
-                            onAdd={(serial) =>
-                              setLines((current) =>
-                                current.map((entry) =>
-                                  entry.variantId === line.variantId
-                                    ? { ...entry, serials: [...entry.serials, serial] }
-                                    : entry,
-                                ),
-                              )
-                            }
-                            onRemove={(serial) =>
-                              setLines((current) =>
-                                current.map((entry) =>
-                                  entry.variantId === line.variantId
-                                    ? {
-                                        ...entry,
-                                        serials: entry.serials.filter((value) => value !== serial),
-                                      }
-                                    : entry,
-                                ),
-                              )
-                            }
-                          />
-                        ) : null}
-                        {problems.map((problem) =>
-                          problem.kind === "stock" ? (
-                            <p key="stock" className="sc-pos-line-issue">
-                              {L(
-                                `Only ${problem.available} in stock.`,
-                                `المتوفر ${problem.available} فقط.`,
-                              )}
-                            </p>
-                          ) : null,
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+            <ProductGrid
+              browse={browse.data}
+              loading={browse.isPending}
+              failed={browse.isError}
+              phone={!beside}
+              lang={lang}
+              onPick={pickProduct}
+              onRetry={() => void refetchBrowse()}
+            />
           </section>
 
-          <aside className="pos-side sc-pos-panel" aria-label={L("Totals", "المجاميع")}>
-            <div className="sc-pos-ticket-section">
-              <label className="sc-pos-field">
-                <span>
-                  {L("Customer", "الزبون")}{" "}
-                  <span className="sc-pos-field-hint">{L("(optional)", "(اختياري)")}</span>
-                </span>
-                <input
-                  value={customerName}
-                  onChange={(event) => setCustomerName(event.target.value)}
-                  maxLength={120}
-                  placeholder={L("Walk-in customer", "زبون مباشر")}
-                  className="sc-pos-input"
-                />
-              </label>
-              <details className="sc-pos-details">
-                <summary>
-                  <ChevronDown className="size-4" aria-hidden="true" />
-                  {L("Invoice details", "تفاصيل الفاتورة")}
-                </summary>
-                <div className="sc-pos-details-body">
-                  <input
-                    value={customerTaxNumber}
-                    onChange={(event) => setCustomerTaxNumber(event.target.value)}
-                    maxLength={60}
-                    placeholder={L("Customer tax number", "الرقم الضريبي للزبون")}
-                    aria-label={L("Customer tax number", "الرقم الضريبي للزبون")}
-                    className="sc-pos-input"
-                    dir="ltr"
-                  />
-                  <textarea
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    maxLength={1000}
-                    rows={2}
-                    placeholder={L("Note on the invoice", "ملاحظة على الفاتورة")}
-                    aria-label={L("Note on the invoice", "ملاحظة على الفاتورة")}
-                    className="sc-pos-input"
-                  />
-                </div>
-              </details>
-            </div>
-
-            <div className="sc-pos-ticket-section">
-              <dl className="sc-pos-totals">
-                <div>
-                  <dt>{L("Subtotal", "المجموع الفرعي")}</dt>
-                  <dd>
-                    <bdi dir="ltr">{formatMoney(totals.subtotal)}</bdi>
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    <button
-                      type="button"
-                      disabled={!lines.length}
-                      onClick={() => setDialog({ kind: "discount", variantId: null })}
-                      className="sc-pos-text-button"
-                    >
-                      <Tag className="size-4" aria-hidden="true" /> {L("Discount", "الخصم")}{" "}
-                      <span className="pos-key hidden lg:inline-grid">F4</span>
-                    </button>
-                  </dt>
-                  <dd>
-                    <bdi dir="ltr">
-                      {totals.discountTotal > 0
-                        ? `−${formatMoney(totals.discountTotal)}`
-                        : formatMoney(0)}
-                    </bdi>
-                  </dd>
-                </div>
-                {settings.taxEnabled && settings.taxRate > 0 ? (
-                  <div>
-                    <dt>
-                      {settings.taxLabel}{" "}
-                      {formatNumber(settings.taxRate, settings.taxRate % 1 ? 2 : 0)}%
-                      {settings.taxInclusive ? ` (${L("included", "ضمن السعر")})` : ""}
-                    </dt>
-                    <dd>
-                      <bdi dir="ltr">{formatMoney(totals.tax)}</bdi>
-                    </dd>
-                  </div>
-                ) : null}
-                <div className="sc-pos-grand">
-                  <dt>{L("Total", "الإجمالي")}</dt>
-                  <dd className="text-end">
-                    <div className="sc-pos-grand-value" data-testid="pos-total">
-                      {formatMoney(totals.total)}
-                    </div>
-                    <div className="sc-pos-grand-alt">
-                      <bdi dir="ltr">
-                        {formatMoney(
-                          fromUsd(totals.total, settings.exchangeRate, settings.secondaryRounding),
-                          secondary,
-                        )}
-                      </bdi>
-                    </div>
-                  </dd>
-                </div>
-              </dl>
-
-              {blocking.length ? (
-                <ul className="sc-pos-issues" id="pos-blocking">
-                  {blocking.map((issue, index) => (
-                    <li key={index}>
-                      {issue.kind === "serials"
-                        ? L(
-                            `Scan ${issue.missing} more serial/IMEI.`,
-                            `امسح ${issue.missing} رقم تسلسلي/IMEI إضافي.`,
-                          )
-                        : issue.kind === "stock"
-                          ? L(
-                              "Some items are out of stock.",
-                              "بعض الأصناف غير متوفرة بالكمية المطلوبة.",
-                            )
-                          : issue.kind === "discount_limit"
-                            ? L(
-                                `Discounts above ${issue.limit}% need an admin.`,
-                                `الخصم فوق ${issue.limit}% يحتاج موافقة المدير.`,
-                              )
-                            : L("A discount is not valid.", "أحد الخصومات غير صالح.")}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-
-              <button
-                type="button"
-                disabled={!canCharge}
-                onClick={() => setDialog({ kind: "checkout" })}
-                className="dashboard-button dashboard-button-primary sc-pos-charge"
-                aria-describedby={blocking.length ? "pos-blocking" : undefined}
-                data-testid="pos-charge"
-              >
-                <Wallet className="size-5" aria-hidden="true" />
-                {L("Charge", "قبض")} <bdi dir="ltr">{formatMoney(totals.total)}</bdi>
-                <span className="pos-key hidden lg:inline-grid">F9</span>
-              </button>
-              <label className="sc-pos-check">
-                <input
-                  type="checkbox"
-                  checked={autoPrint}
-                  onChange={(event) => {
-                    setAutoPrint(event.target.checked);
-                    writePreference(AUTO_PRINT_KEY, event.target.checked ? "1" : "0");
-                  }}
-                />
-                {L("Print receipt automatically", "اطبع الإيصال تلقائيًا")}
-              </label>
-            </div>
-          </aside>
-
-          {lines.length ? (
-            <div className="pos-charge-bar">
-              <button
-                type="button"
-                disabled={!canCharge}
-                onClick={() => setDialog({ kind: "checkout" })}
-                className="dashboard-button dashboard-button-primary sc-pos-charge"
-                aria-describedby={blocking.length ? "pos-blocking" : undefined}
-              >
-                <span>
-                  {L("Charge", "قبض")}{" "}
-                  <span className="font-normal opacity-80">{itemCountLabel}</span>
-                </span>
-                <bdi dir="ltr">{formatMoney(totals.total)}</bdi>
-              </button>
-            </div>
+          {beside ? (
+            <aside className="sc-box sc-pos-ticket" aria-label={L("Cart", "السلة")}>
+              <div className="sc-pos-ticket-head">
+                <h2>{L("Cart", "السلة")}</h2>
+                {lines.length ? <span className="sc-muted">{pieces}</span> : null}
+                {clearButton}
+              </div>
+              {ticket}
+            </aside>
           ) : null}
         </div>
       )}
+
+      {!beside && !needsShift ? (
+        <div className="sc-pos-bar">
+          <div className="sc-pos-bar-row">
+            <span role="status" className={blocking.length ? "sc-pos-line-warn" : "sc-ink2"}>
+              {blocking.length
+                ? blockingText(blocking[0], lang)
+                : lines.length
+                  ? `${L("Cart:", "السلة:")} ${pieces}`
+                  : L("The cart is empty", "السلة فارغة")}
+            </span>
+            <button type="button" className="sc-link" onClick={() => setCartSheet(true)}>
+              {L("View cart", "عرض السلة")}
+            </button>
+          </div>
+          <div className="pos-charge-bar">
+            <button
+              type="button"
+              disabled={!canCharge}
+              onClick={() => setDialog({ kind: "checkout", method: "cash-usd" })}
+              className="sc-btn is-primary"
+            >
+              {L("Charge", "قبض")} <bdi dir="ltr">{formatMoney(totals.total)}</bdi>
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {cartOpen ? (
+        <Dialog
+          title={L("Cart", "السلة")}
+          subtitle={lines.length ? `${pieces} · ${formatMoney(totals.total)}` : undefined}
+          onClose={() => setCartSheet(false)}
+        >
+          <div className="sc-pos-sheet">{ticket}</div>
+        </Dialog>
+      ) : null}
+
       {dialog?.kind === "discount" ? (
         <DiscountDialog
           lang={lang}
+          title={discounted?.title}
           base={
             dialog.variantId
-              ? lineGross(
-                  lines.find((line) => line.variantId === dialog.variantId) ?? {
-                    unitPrice: 0,
-                    quantity: 0,
-                  },
-                )
+              ? lineGross(discounted ?? { unitPrice: 0, quantity: 0 })
               : Math.max(0, totals.subtotal - totals.lineDiscounts)
           }
-          current={
-            dialog.variantId
-              ? (lines.find((line) => line.variantId === dialog.variantId)?.discount ?? 0)
-              : cartDiscount
-          }
+          current={dialog.variantId ? (discounted?.discount ?? 0) : cartDiscount}
           limit={settings.canEdit ? null : settings.maxCashierDiscountPercent}
-          onClose={() => {
-            setDialog(null);
-            focusScan();
-          }}
+          onClose={closeDialog}
           onApply={(amount) => {
-            if (dialog.variantId) {
-              setLines((current) =>
+            const { variantId } = dialog;
+            if (variantId)
+              changeLines((current) =>
                 current.map((line) =>
-                  line.variantId === dialog.variantId ? { ...line, discount: amount } : line,
+                  line.variantId === variantId ? { ...line, discount: amount } : line,
                 ),
               );
-            } else {
-              setCartDiscount(amount);
-            }
-            setDialog(null);
-            focusScan();
+            else setCartDiscount(amount);
+            closeDialog();
           }}
         />
+      ) : null}
+
+      {dialog?.kind === "variant" ? (
+        <VariantDialog
+          product={dialog.product}
+          lang={lang}
+          onClose={closeDialog}
+          onPick={(item) => {
+            addItem(item);
+            closeDialog();
+          }}
+        />
+      ) : null}
+
+      {dialog?.kind === "customer" ? (
+        <CustomerDialog
+          lang={lang}
+          name={customerName}
+          taxNumber={customerTaxNumber}
+          notes={notes}
+          onClose={closeDialog}
+          onSave={(value) => {
+            setCustomerName(value.name);
+            setCustomerTaxNumber(value.taxNumber);
+            setNotes(value.notes);
+            closeDialog();
+          }}
+        />
+      ) : null}
+
+      {dialog?.kind === "scan" ? (
+        <ScanDialog
+          lang={lang}
+          pieces={totals.itemCount}
+          last={lastScan}
+          busy={codesInFlight > 0}
+          onCode={scanCode}
+          onClose={closeDialog}
+        />
+      ) : null}
+
+      {dialog?.kind === "shortcuts" ? (
+        <Dialog title={L("Keyboard shortcuts", "اختصارات لوحة المفاتيح")} onClose={closeDialog}>
+          <dl className="sc-pos-facts sc-pos-shortcuts">
+            {[
+              ["F2", L("Go to the scan box", "رجوع لخانة المسح")],
+              ["F4", L("Discount on the whole cart", "خصم على كل السلة")],
+              ["F9", L("Charge, then complete the sale", "قبض، وبعدها إتمام البيع")],
+              ["↑ ↓ Enter", L("Choose from the search results", "اختيار من نتائج البحث")],
+              ["Esc", L("Close the results or a window", "إغلاق النتائج أو النافذة")],
+            ].map(([keys, text]) => (
+              <div key={keys}>
+                <dt>{text}</dt>
+                <dd>
+                  <kbd dir="ltr">{keys}</kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Dialog>
+      ) : null}
+
+      {dialog?.kind === "shift" && shift ? (
+        <ShiftDetailsDialog shift={shift} settings={settings} lang={lang} onClose={closeDialog} />
       ) : null}
 
       {dialog?.kind === "checkout" ? (
@@ -1087,10 +1024,8 @@ export default function PosPage() {
           lang={lang}
           settings={settings}
           total={totals.total}
-          onClose={() => {
-            setDialog(null);
-            focusScan();
-          }}
+          method={dialog.method}
+          onClose={closeDialog}
           buildPayload={(tenders, changeCurrency, idempotencyKey) =>
             salePayload({
               idempotencyKey,
@@ -1106,7 +1041,7 @@ export default function PosPage() {
             })
           }
           onDone={onSaleComplete}
-          onPricingChanged={() => void load()}
+          onPricingChanged={onPricingChanged}
         />
       ) : null}
 
@@ -1115,10 +1050,7 @@ export default function PosPage() {
           invoice={dialog.invoice}
           settings={settings}
           lang={lang}
-          onClose={() => {
-            setDialog(null);
-            focusScan();
-          }}
+          onClose={closeDialog}
         />
       ) : null}
 
@@ -1127,10 +1059,10 @@ export default function PosPage() {
           shift={shift}
           settings={settings}
           lang={lang}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSaved={(next) => {
             setShift(next);
-            setDialog(null);
+            closeDialog();
           }}
         />
       ) : null}
@@ -1140,10 +1072,10 @@ export default function PosPage() {
           shift={shift}
           settings={settings}
           lang={lang}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onClosed={() => {
             setShift(null);
-            setDialog(null);
+            closeDialog();
           }}
         />
       ) : null}
@@ -1151,7 +1083,7 @@ export default function PosPage() {
       {dialog?.kind === "return-lookup" ? (
         <ReturnLookupDialog
           lang={lang}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onFound={(invoice) => setDialog({ kind: "return", invoice })}
         />
       ) : null}
@@ -1162,566 +1094,14 @@ export default function PosPage() {
           settings={settings}
           shiftId={shift?.id ?? null}
           lang={lang}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDone={(note) => {
             setDialog({ kind: "receipt", invoice: note });
             void refreshShift();
+            void refetchBrowse();
           }}
         />
       ) : null}
     </div>
-  );
-}
-
-function SerialCapture({
-  line,
-  lang,
-  onAdd,
-  onRemove,
-}: {
-  line: PosCartLine;
-  lang: "en" | "ar";
-  onAdd: (serial: string) => void;
-  onRemove: (serial: string) => void;
-}) {
-  const ar = lang === "ar";
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const missing = line.quantity - line.serials.length;
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const code = value.trim();
-    if (!code) return;
-    if (line.serials.some((serial) => serial.toLowerCase() === code.toLowerCase())) {
-      toast.error(ar ? "هذا الجهاز موجود في السلة." : "This device is already in the cart.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const found = await searchPosCatalog(code, 5);
-      const match = found.find((item) => item.variantId === line.variantId && item.matchedSerial);
-      if (!match?.matchedSerial) {
-        toast.error(
-          ar
-            ? "هذا الرقم غير متوفر في المخزون لهذا المنتج."
-            : "That serial/IMEI is not in stock for this product.",
-        );
-        return;
-      }
-      onAdd(match.matchedSerial);
-      setValue("");
-    } catch (error) {
-      toast.error(billingErrorMessage(error, lang));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="sc-pos-serials">
-      <p className="sc-pos-serials-label" data-missing={missing > 0}>
-        {missing > 0
-          ? ar
-            ? `أرقام تسلسلية / IMEI: ${line.serials.length} من ${line.quantity}`
-            : `Serial / IMEI: ${line.serials.length} of ${line.quantity} scanned`
-          : ar
-            ? "تم مسح كل الأرقام التسلسلية"
-            : "All serials scanned"}
-      </p>
-      {line.serials.length ? (
-        <div className="flex flex-wrap gap-1.5">
-          {line.serials.map((serial) => (
-            <span key={serial} className="sc-pos-serial-chip" dir="ltr">
-              {serial}
-              <button
-                type="button"
-                aria-label={ar ? `إزالة ${serial}` : `Remove ${serial}`}
-                onClick={() => onRemove(serial)}
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      {missing > 0 ? (
-        <form onSubmit={submit}>
-          <input
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={ar ? `امسح ${missing} رقم تسلسلي / IMEI` : `Scan ${missing} serial / IMEI`}
-            aria-label={ar ? "رقم تسلسلي أو IMEI" : "Serial or IMEI"}
-            dir="ltr"
-          />
-          <button type="submit" disabled={busy || !value.trim()} className="dashboard-button">
-            {busy ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : ar ? (
-              "تحقق"
-            ) : (
-              "Check"
-            )}
-          </button>
-        </form>
-      ) : null}
-    </div>
-  );
-}
-
-function DiscountDialog({
-  lang,
-  base,
-  current,
-  limit,
-  onClose,
-  onApply,
-}: {
-  lang: "en" | "ar";
-  base: number;
-  current: number;
-  limit: number | null;
-  onClose: () => void;
-  onApply: (amount: number) => void;
-}) {
-  const ar = lang === "ar";
-  const [mode, setMode] = useState<"percent" | "amount">("percent");
-  const [value, setValue] = useState(current > 0 ? String(current) : "");
-  useEffect(() => {
-    if (current > 0) setMode("amount");
-  }, [current]);
-  const amount = discountAmount(base, parseAmount(value || "0"), mode);
-  const percent = base > 0 ? (amount / base) * 100 : 0;
-
-  return (
-    <DashboardModal
-      title={ar ? "خصم" : "Discount"}
-      subtitle={
-        limit === null
-          ? ar
-            ? `على ${formatMoney(base)}`
-            : `On ${formatMoney(base)}`
-          : ar
-            ? `على ${formatMoney(base)} · الحد للكاشير ${limit}%`
-            : `On ${formatMoney(base)} · cashier limit ${limit}%`
-      }
-      onClose={onClose}
-    >
-      <form
-        className="grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onApply(amount);
-        }}
-      >
-        <div role="radiogroup" className="grid grid-cols-2 gap-2">
-          {(["percent", "amount"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={mode === option}
-              onClick={() => setMode(option)}
-              className={`h-11 rounded-xl border text-sm font-semibold ${mode === option ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground"}`}
-            >
-              {option === "percent" ? "%" : "USD"}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {[5, 10, 15, 20].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => {
-                setMode("percent");
-                setValue(String(preset));
-              }}
-              className="h-10 rounded-lg border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted"
-            >
-              {preset}%
-            </button>
-          ))}
-        </div>
-        <input
-          inputMode="decimal"
-          autoFocus
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          className="h-12 rounded-xl border border-border bg-card px-3 text-lg font-semibold tabular-nums text-foreground outline-none focus:border-primary"
-          dir="ltr"
-          aria-label={ar ? "قيمة الخصم" : "Discount value"}
-        />
-        <p
-          className={`text-sm ${limit !== null && percent > limit + 0.001 ? "text-rose-600" : "text-muted-foreground"}`}
-        >
-          {ar ? "الخصم" : "Discount"}:{" "}
-          <strong className="tabular-nums">{formatMoney(amount)}</strong>{" "}
-          <bdi dir="ltr">({formatNumber(percent, 1)}%)</bdi>
-        </p>
-        <div className="flex justify-between gap-2">
-          <button type="button" onClick={() => onApply(0)} className="dashboard-button h-11">
-            {ar ? "إزالة الخصم" : "Remove discount"}
-          </button>
-          <button type="submit" className="dashboard-button dashboard-button-primary h-11">
-            {ar ? "تطبيق" : "Apply"}
-          </button>
-        </div>
-      </form>
-    </DashboardModal>
-  );
-}
-
-function CheckoutDialog({
-  lang,
-  settings,
-  total,
-  onClose,
-  buildPayload,
-  onDone,
-  onPricingChanged,
-}: {
-  lang: "en" | "ar";
-  settings: BillingSettings;
-  total: number;
-  onClose: () => void;
-  buildPayload: (
-    tenders: PosTender[],
-    changeCurrency: string,
-    key: string,
-  ) => Record<string, unknown>;
-  onDone: (invoice: Invoice) => void;
-  onPricingChanged: () => void;
-}) {
-  const ar = lang === "ar";
-  const [tenders, setTenders] = useState<PosTender[]>([]);
-  const [changeCurrency, setChangeCurrency] = useState("USD");
-  const [busy, setBusy] = useState(false);
-  // One key per checkout: retrying after a lost response never charges twice.
-  const keyRef = useRef(newIdempotencyKey("pos"));
-  const summary = summarizeTenders(tenders, total, settings);
-  const ready = summary.complete && (total === 0 || tenders.length > 0);
-
-  const complete = async () => {
-    if (!ready || busy) return;
-    setBusy(true);
-    try {
-      const invoice = await createPosSale(buildPayload(tenders, changeCurrency, keyRef.current));
-      onDone(invoice);
-    } catch (error) {
-      const message = billingErrorMessage(error, lang);
-      toast.error(message);
-      if (/pricing_changed/.test(String((error as Error)?.message))) {
-        onPricingChanged();
-        onClose();
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <DashboardModal
-      title={ar ? "الدفع" : "Payment"}
-      subtitle=""
-      onClose={busy ? () => undefined : onClose}
-      size="lg"
-    >
-      <div
-        className="grid gap-4"
-        onKeyDown={(event) => {
-          if (event.key === "F9" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
-            event.preventDefault();
-            void complete();
-          }
-        }}
-      >
-        <TenderEditor
-          amountDue={total}
-          settings={settings}
-          tenders={tenders}
-          onChange={setTenders}
-          mode="sale"
-          lang={lang}
-        />
-        {summary.change > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
-            <span className="text-sm font-medium text-foreground">
-              {ar ? "أعطِ الباقي بـ" : "Give change in"}
-            </span>
-            <div role="radiogroup" className="flex gap-2">
-              {["USD", settings.secondaryCurrency].map((currency) => (
-                <button
-                  key={currency}
-                  type="button"
-                  role="radio"
-                  aria-checked={changeCurrency === currency}
-                  onClick={() => setChangeCurrency(currency)}
-                  className={`h-10 rounded-lg border px-3 text-sm font-semibold tabular-nums ${changeCurrency === currency ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground"}`}
-                >
-                  {currency === "USD"
-                    ? formatMoney(summary.change)
-                    : formatMoney(
-                        fromUsd(summary.change, settings.exchangeRate, settings.secondaryRounding),
-                        currency,
-                      )}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        <button
-          type="button"
-          disabled={!ready || busy}
-          onClick={() => void complete()}
-          className="dashboard-button dashboard-button-primary h-14 justify-center text-base"
-          data-testid="pos-complete"
-        >
-          {busy ? (
-            <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-          ) : (
-            <Receipt className="size-5" aria-hidden="true" />
-          )}
-          {ar ? "إتمام البيع" : "Complete sale"}
-          <span className="pos-key hidden lg:inline-grid">F9</span>
-        </button>
-      </div>
-    </DashboardModal>
-  );
-}
-
-export function ReceiptDialog({
-  invoice,
-  settings,
-  lang,
-  onClose,
-}: {
-  invoice: Invoice;
-  settings: BillingSettings;
-  lang: "en" | "ar";
-  onClose: () => void;
-}) {
-  const ar = lang === "ar";
-  const [docLang, setDocLang] = useState<"en" | "ar">(lang);
-  const [format, setFormat] = useState<PrintFormat>("receipt");
-  const change = invoice.payments.find((payment) => payment.kind === "change");
-  const doneRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    doneRef.current?.focus();
-  }, []);
-
-  return (
-    <DashboardModal
-      title={
-        invoice.kind === "credit_note"
-          ? ar
-            ? "صدر إشعار دائن"
-            : "Credit note issued"
-          : ar
-            ? "تمت عملية البيع"
-            : "Sale complete"
-      }
-      subtitle={invoice.number}
-      onClose={onClose}
-      size="lg"
-    >
-      {change ? (
-        <div
-          className="mb-4 rounded-xl bg-emerald-50 p-4 text-center dark:bg-emerald-950/40"
-          role="status"
-        >
-          <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            {ar ? "الباقي للزبون" : "Change due"}
-          </div>
-          <div
-            className="text-3xl font-bold tabular-nums text-emerald-900 dark:text-emerald-200"
-            data-testid="receipt-change"
-          >
-            {formatMoney(change.amount, change.currency)}
-          </div>
-        </div>
-      ) : null}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div
-          role="radiogroup"
-          aria-label={ar ? "الشكل" : "Format"}
-          className="flex gap-1 rounded-lg border border-border p-1"
-        >
-          {(["receipt", "a4"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={format === value}
-              onClick={() => setFormat(value)}
-              className={`h-9 rounded-md px-3 text-xs font-semibold ${format === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              {value === "receipt" ? (ar ? "إيصال 80mm" : "Receipt 80mm") : "A4"}
-            </button>
-          ))}
-        </div>
-        <div
-          role="radiogroup"
-          aria-label={ar ? "لغة المستند" : "Document language"}
-          className="flex gap-1 rounded-lg border border-border p-1"
-        >
-          {(["ar", "en"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={docLang === value}
-              onClick={() => setDocLang(value)}
-              className={`h-9 rounded-md px-3 text-xs font-semibold ${docLang === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              {value === "ar" ? "عربي" : "English"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="billing-preview">
-        <InvoiceDocument invoice={invoice} settings={settings} format={format} lang={docLang} />
-      </div>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Link href={`/dashboard/invoices/${invoice.id}`} className="dashboard-button h-11">
-          <FileText className="size-4" aria-hidden="true" /> {ar ? "فتح الفاتورة" : "Open invoice"}
-        </Link>
-        <button
-          type="button"
-          className="dashboard-button h-11"
-          onClick={() => printBillingDocument(format)}
-        >
-          <Printer className="size-4" aria-hidden="true" /> {ar ? "طباعة" : "Print"}
-        </button>
-        <button
-          ref={doneRef}
-          type="button"
-          className="dashboard-button dashboard-button-primary h-11"
-          onClick={onClose}
-        >
-          {ar ? "بيع جديد" : "New sale"}
-        </button>
-      </div>
-      <BillingPrintRoot>
-        <InvoiceDocument invoice={invoice} settings={settings} format={format} lang={docLang} />
-      </BillingPrintRoot>
-    </DashboardModal>
-  );
-}
-
-function ReturnLookupDialog({
-  lang,
-  onClose,
-  onFound,
-}: {
-  lang: "en" | "ar";
-  onClose: () => void;
-  onFound: (invoice: Invoice) => void;
-}) {
-  const ar = lang === "ar";
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [matches, setMatches] = useState<
-    { id: string; number: string; customerName: string; total: number; issuedAt: string }[]
-  >([]);
-
-  const open = async (id: string) => {
-    setBusy(true);
-    try {
-      const invoice = await getInvoice(id);
-      if (!invoice) throw new Error(ar ? "الفاتورة غير موجودة." : "Invoice not found.");
-      if (invoice.kind !== "invoice" || !["paid", "partial"].includes(invoice.status)) {
-        toast.error(ar ? "لا يمكن إرجاع هذه الفاتورة." : "This invoice cannot be returned.");
-        return;
-      }
-      onFound(invoice);
-    } catch (error) {
-      toast.error(billingErrorMessage(error, lang));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!value.trim()) return;
-    setBusy(true);
-    try {
-      const list = await listInvoices({ search: value, kind: "invoice", limit: 10 });
-      const exact = list.rows.find(
-        (row) => row.number.toLowerCase() === value.trim().toLowerCase(),
-      );
-      if (exact) {
-        await open(exact.id);
-        return;
-      }
-      setMatches(list.rows);
-      if (!list.rows.length) toast.error(ar ? "لا توجد فاتورة مطابقة." : "No matching invoice.");
-    } catch (error) {
-      toast.error(billingErrorMessage(error, lang));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <DashboardModal
-      title={ar ? "إرجاع" : "Return"}
-      subtitle={
-        ar
-          ? "امسح رقم الفاتورة من الإيصال أو ابحث باسم الزبون."
-          : "Scan the invoice number on the receipt or search by customer."
-      }
-      onClose={onClose}
-    >
-      <form onSubmit={submit} className="flex gap-2">
-        <input
-          autoFocus
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="INV-000123"
-          className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-          dir="ltr"
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="dashboard-button dashboard-button-primary h-11"
-        >
-          {busy ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : ar ? (
-            "بحث"
-          ) : (
-            "Find"
-          )}
-        </button>
-      </form>
-      {matches.length ? (
-        <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
-          {matches.map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                onClick={() => void open(row.id)}
-                className="flex w-full items-center justify-between gap-3 px-3 py-3 text-start text-sm hover:bg-muted"
-              >
-                <span>
-                  <span className="font-semibold text-foreground" dir="ltr">
-                    {row.number}
-                  </span>
-                  <span className="text-muted-foreground"> · {row.customerName}</span>
-                </span>
-                <span className="font-semibold tabular-nums text-foreground">
-                  {formatMoney(row.total)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </DashboardModal>
   );
 }

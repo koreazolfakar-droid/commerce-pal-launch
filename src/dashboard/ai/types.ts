@@ -9,6 +9,8 @@ export type DashboardAiEntityMatchStatus = "exact" | "partial" | "uncertain";
 export type DashboardAiFieldDefinition = {
   key: string;
   label: string;
+  /** The label the Arabic dashboard shows; the service never needs it. */
+  labelAr?: string;
   /** The category section this field belongs to, for precise mapping. */
   section?: string;
   sectionAr?: string;

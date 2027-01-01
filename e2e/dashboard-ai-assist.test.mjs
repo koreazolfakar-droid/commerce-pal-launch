@@ -106,7 +106,7 @@ test("dashboard AI grounds research and validates structured output", () => {
   assert.match(panel, /Apply selected/);
   assert.match(panel, /Web research grounded/);
   assert.match(panel, /Identity not web-verified/);
-  assert.match(panel, /<details className="spacecall-ai-warnings rounded-xl border border-amber-100/);
+  assert.match(panel, /<details\s+className="spacecall-ai-warnings /);
   assert.match(panel, /overscroll-contain/);
   assert.match(panel, /Product research pages \(optional\)/);
   assert.match(panel, /orderedSuggestions/);
@@ -131,7 +131,7 @@ test("dashboard AI grounds research and validates structured output", () => {
   assert.match(panel, /disabled=\{blocked\}/);
   assert.match(panel, /onApply\(patch\)/);
   assert.doesNotMatch(panel, /if \(action === "research_fill"/);
-  assert.match(panel, /const openPanel = \(\) =>/);
+  assert.match(panel, /const openPanel = \(typed = ""\) =>/);
   assert.match(panel, /createPortal/);
   assert.match(panel, /document\.body/);
   assert.match(panel, /typeof document !== "undefined"/);
@@ -185,7 +185,7 @@ test("phase two adds deterministic verification metadata", () => {
   assert.match(edge, /sourceQuality >= 0\.95/);
   assert.match(panel, /Exact entity verified/);
   assert.match(panel, /Safe to apply/);
-  assert.match(panel, /suggestion\.risk === "high"/);
+  assert.match(panel, /data-risk=\{suggestion\.risk\}/);
   assert.match(panel, /source\.official/);
   assert.match(client, /item\.decision === "allow"/);
   assert.match(client, /item\.risk === "low"/);

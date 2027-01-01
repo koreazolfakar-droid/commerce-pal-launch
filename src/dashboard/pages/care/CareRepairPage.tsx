@@ -1,5 +1,9 @@
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { dashboardLocale } from "@/dashboard/lib/format";
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { ExternalLink, KeyRound, Loader2, RefreshCw, SearchX } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { CareNotice } from "@/dashboard/components/care/CareNotice";
 import {
   useCallback,
   useEffect,
@@ -15,7 +19,7 @@ import { Link } from "wouter";
 
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { CarePriorityBadge, CareStatusBadge } from "@/dashboard/components/care/CareBadges";
-import { CareGate } from "@/dashboard/components/care/CareGate";
+import { CareGate, CareLoading } from "@/dashboard/components/care/CareGate";
 import {
   CareReasonDialog,
   type CareReasonValues,
@@ -81,27 +85,19 @@ export default function CareRepairPage({ id }: { id: string }) {
 function Card({
   title,
   children,
-  actions,
   region = false,
 }: {
   title: string;
   children: ReactNode;
-  actions?: ReactNode;
   region?: boolean;
 }) {
   const headingId = useId();
   return (
-    <section
-      aria-labelledby={region ? headingId : undefined}
-      className="dashboard-catalog-panel min-w-0 rounded-2xl border border-border bg-card"
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-        <h2 id={headingId} className="text-[13px] font-bold text-foreground">
-          {title}
-        </h2>
-        {actions}
-      </div>
-      <div className="px-5 py-4">{children}</div>
+    <section aria-labelledby={region ? headingId : undefined} className="sc-box cr-card">
+      <h2 id={headingId} className="sc-side-title">
+        {title}
+      </h2>
+      {children}
     </section>
   );
 }
@@ -110,11 +106,11 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
   const shown = items.filter(([, value]) => value !== null && value !== undefined && value !== "");
   if (!shown.length) return null;
   return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    <dl className="cr-facts">
       {shown.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-[11px] text-muted-foreground">{label}</dt>
-          <dd className="mt-0.5 break-words text-[13px] font-semibold text-foreground">{value}</dd>
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{typeof value === "string" ? <bdi>{value}</bdi> : value}</dd>
         </div>
       ))}
     </dl>
@@ -124,24 +120,22 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
 function NotFound() {
   const { t } = useCareText();
   return (
-    <section className="dashboard-catalog-panel grid min-h-[320px] place-items-center rounded-2xl border border-border bg-card px-6 py-14 text-center">
-      <div className="max-w-md">
-        <SearchX className="mx-auto size-8 text-slate-300" aria-hidden="true" />
-        <h1 className="mt-3 text-base font-bold text-foreground">{t("Repair not found")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("It may not exist, or it is not assigned to you.")}
-        </p>
-        <Link href={CARE_HREFS.queue} className="dashboard-button mt-5 inline-flex">
-          {t("Back to repairs")}
-        </Link>
+    <section className="sc-box sc-empty">
+      <SearchX className="size-8" aria-hidden="true" />
+      <div>
+        <h1 className="sc-side-title">{t("Repair not found")}</h1>
+        <p>{t("It may not exist, or it is not assigned to you.")}</p>
       </div>
+      <Link href={CARE_HREFS.queue} className="sc-btn">
+        {t("Back to repairs")}
+      </Link>
     </section>
   );
 }
 
 function CareRepair({ id }: { id: string }) {
   const { t, lang } = useCareText();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const { capabilities, userId } = useCareAccess();
   const [detail, setDetail] = useState<CareRepairDetail | null>(null);
   useDashboardRecordLabel(detail?.repair.reference);
@@ -247,27 +241,22 @@ function CareRepair({ id }: { id: string }) {
   if (notFound) return <NotFound />;
   if (!detail) {
     return loadError ? (
-      <div
-        role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+      <CareNotice
+        tone="bad"
+        action={
+          <button type="button" className="sc-link" onClick={() => void load()}>
+            {t("Retry")}
+          </button>
+        }
       >
-        <span>{loadError}</span>
-        <button type="button" className="dashboard-button" onClick={() => void load()}>
-          {t("Retry")}
-        </button>
-      </div>
+        {loadError}
+      </CareNotice>
     ) : (
-      <div
-        role="status"
-        className="grid min-h-[320px] place-items-center rounded-2xl border border-border bg-card"
-      >
-        <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
-        <span className="sr-only">{t("Loading…")}</span>
-      </div>
+      <CareLoading />
     );
   }
 
-  const { repair, device, history, assignments, internal_notes: notes, tracking } = detail;
+  const { repair, device, history, internal_notes: notes, tracking } = detail;
   const formatDate = (value: string | null) =>
     value
       ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
@@ -310,14 +299,17 @@ function CareRepair({ id }: { id: string }) {
     return String(value);
   };
 
+  // One main action: the first step forward that needs no explanation.
+  const mainStep = options.find((option) => option.to !== "cancelled" && !option.requiresReason);
+
   return (
-    <div>
+    <div className="sc-page">
       <PageHeader
         eyebrow="Care / Repair"
         title={repair.reference}
         description={label}
         badge={
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="cr-badges">
             <CareStatusBadge status={repair.status} />
             <CarePriorityBadge priority={repair.priority} />
           </span>
@@ -327,80 +319,59 @@ function CareRepair({ id }: { id: string }) {
           type="button"
           onClick={() => void load()}
           disabled={refreshing}
-          className="dashboard-button"
+          className="sc-btn is-ghost"
         >
-          <RefreshCw
-            className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
+          <RefreshCw className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
           {t("Refresh")}
         </button>
       </PageHeader>
 
-      {notice ? (
-        <div
-          role="status"
-          className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
-        >
-          {notice}
-        </div>
-      ) : null}
+      {notice ? <CareNotice>{notice}</CareNotice> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-        <div className="grid min-w-0 content-start gap-4">
+      <div className="cr-repair">
+        <div className="cr-stack">
           <Card title={t("Next steps")} region>
             {options.length ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="cr-actions">
                 {options.map((option) => (
                   <button
                     key={option.to}
                     type="button"
                     onClick={() => setDialog({ kind: "transition", option })}
-                    className={`dashboard-button ${option.to === "cancelled" ? "text-rose-700 dark:text-rose-300" : option.requiresReason ? "" : "dashboard-button-primary"}`}
+                    className={`sc-btn is-tall ${option.to === "cancelled" ? "is-danger" : option === mainStep ? "is-primary" : ""}`}
                   >
                     {t(careActionLabel(repair.status, option.to))}
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-[13px] text-muted-foreground">
-                {t("No status change is available to you at this stage.")}
-              </p>
+              <p className="sc-muted">{t("No status change is available to you at this stage.")}</p>
             )}
             {repair.status === "on_hold" && repair.hold_from_status ? (
-              <p className="mt-3 text-[12px] text-muted-foreground">
+              <p className="sc-muted">
                 {t("Paused during:")} {t(CARE_STATUS_LABELS[repair.hold_from_status])}
               </p>
             ) : null}
           </Card>
 
           <Card title={t("Problem and intake")}>
-            <p className="whitespace-pre-wrap break-words text-[13px] text-foreground">
-              {repair.problem_description}
-            </p>
-            <div className="mt-4">
-              <Facts
-                items={[
-                  [t("Problem category"), repair.problem_category],
-                  [t("Symptoms"), repair.symptoms],
-                  [t("Started on"), formatDay(repair.issue_started_on)],
-                  [t("Condition at intake"), conditionNotes],
-                  [t("Customer note"), repair.customer_note],
-                  [t("Source"), t(CARE_SOURCE_LABELS[repair.source] ?? repair.source)],
-                ]}
-              />
-            </div>
+            <p className="cr-text">{repair.problem_description}</p>
+            <Facts
+              items={[
+                [t("Problem category"), repair.problem_category],
+                [t("Symptoms"), repair.symptoms],
+                [t("Started on"), formatDay(repair.issue_started_on)],
+                [t("Condition at intake"), conditionNotes],
+                [t("Customer note"), repair.customer_note],
+                [t("Source"), t(CARE_SOURCE_LABELS[repair.source] ?? repair.source)],
+              ]}
+            />
             {repair.accessories?.length ? (
-              <div className="mt-4">
-                <div className="text-[11px] text-muted-foreground">{t("Accessories received")}</div>
-                <ul className="mt-1 flex flex-wrap gap-1.5">
+              <div>
+                <div className="sc-sub-line">{t("Accessories received")}</div>
+                <ul className="cr-tags">
                   {repair.accessories.map((item) => (
-                    <li
-                      key={item}
-                      className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold"
-                    >
-                      {item}
-                    </li>
+                    <li key={item}>{item}</li>
                   ))}
                 </ul>
               </div>
@@ -431,38 +402,36 @@ function CareRepair({ id }: { id: string }) {
           </Card>
 
           <Card title={t("Timeline")}>
-            <ol
-              aria-label={t("Timeline")}
-              className="relative space-y-4 border-s border-border ps-5"
-            >
+            <ol aria-label={t("Timeline")} className="cr-timeline">
               {history.map((entry) => (
-                <li key={entry.id} className="relative">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -start-[25px] top-1.5 size-2.5 rounded-full bg-primary"
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
+                <li key={entry.id}>
+                  <div className="cr-badges">
                     <CareStatusBadge status={entry.to_status} />
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="sc-sub-line">
                       {formatDate(entry.created_at)} ·{" "}
                       {t(CARE_ACTOR_LABELS[entry.actor_kind] ?? entry.actor_kind)}
-                      {entry.actor_kind === "staff" ? ` · ${staffName(entry.actor_user_id)}` : ""}
+                      {entry.actor_kind === "staff" ? (
+                        <>
+                          {" · "}
+                          <bdi>{staffName(entry.actor_user_id)}</bdi>
+                        </>
+                      ) : null}
                     </span>
                     {!entry.customer_visible ? (
-                      <span className="text-[10px] font-semibold text-muted-foreground">
+                      <span className="sc-pill" data-pill="neutral">
                         {t("Not shown to the customer")}
                       </span>
                     ) : null}
                   </div>
                   {entry.reason ? (
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-foreground">
-                      <span className="text-muted-foreground">{t("Reason:")} </span>
+                    <p className="cr-text">
+                      <span className="cr-quiet">{t("Reason:")} </span>
                       {entry.reason}
                     </p>
                   ) : null}
                   {entry.customer_message ? (
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[12px] text-foreground">
-                      <span className="text-muted-foreground">{t("Told the customer:")} </span>
+                    <p className="cr-text">
+                      <span className="cr-quiet">{t("Told the customer:")} </span>
                       {entry.customer_message}
                     </p>
                   ) : null}
@@ -487,7 +456,7 @@ function CareRepair({ id }: { id: string }) {
           ) : null}
         </div>
 
-        <div className="grid min-w-0 content-start gap-4">
+        <div className="cr-stack">
           <Card title={t("Customer")}>
             <Facts
               items={[
@@ -495,11 +464,7 @@ function CareRepair({ id }: { id: string }) {
                 [
                   t("Phone"),
                   repair.contact_phone ? (
-                    <a
-                      href={`tel:${repair.contact_phone}`}
-                      dir="ltr"
-                      className="underline-offset-4 hover:underline"
-                    >
+                    <a href={`tel:${repair.contact_phone}`} dir="ltr" className="sc-link">
                       {repair.contact_phone}
                     </a>
                   ) : null,
@@ -510,7 +475,7 @@ function CareRepair({ id }: { id: string }) {
                     <a
                       href={`mailto:${repair.contact_email}`}
                       dir="ltr"
-                      className="break-all underline-offset-4 hover:underline"
+                      className="sc-link break-all"
                     >
                       {repair.contact_email}
                     </a>
@@ -529,9 +494,9 @@ function CareRepair({ id }: { id: string }) {
             {repair.store_customer_id ? (
               <Link
                 href={`/dashboard/customers/${repair.store_customer_id}`}
-                className="dashboard-button mt-4 inline-flex"
+                className="sc-btn cr-start"
               >
-                <ExternalLink className="size-3.5" aria-hidden="true" />
+                <ExternalLink aria-hidden="true" />
                 {t("Open store customer")}
               </Link>
             ) : null}
@@ -566,19 +531,19 @@ function CareRepair({ id }: { id: string }) {
                   ],
                 ]}
               />
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="cr-actions">
                 <button
                   type="button"
-                  className="dashboard-button"
+                  className="sc-btn"
                   onClick={() => setDialog({ kind: "rotate" })}
                 >
-                  <KeyRound className="size-3.5" aria-hidden="true" />
+                  <KeyRound aria-hidden="true" />
                   {t("Issue a new tracking code")}
                 </button>
                 {tracking?.active ? (
                   <button
                     type="button"
-                    className="dashboard-button text-rose-700 dark:text-rose-300"
+                    className="sc-btn is-danger"
                     onClick={() => setDialog({ kind: "revoke" })}
                   >
                     {t("Revoke tracking code")}
@@ -674,6 +639,8 @@ function NotesCard({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  // A note that is typed but not added asks before the page is left.
+  useDashboardUnsavedChanges(Boolean(body.trim()));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -700,41 +667,37 @@ function NotesCard({
   return (
     <Card title={t("Internal notes")}>
       {notes.length ? (
-        <ol aria-label={t("Internal notes")} className="space-y-3">
+        <ol aria-label={t("Internal notes")} className="cr-notes">
           {notes.map((note) => (
-            <li key={note.id} className="rounded-xl bg-muted/50 px-3 py-2">
-              <div className="text-[11px] text-muted-foreground">
-                {staffName(note.author_user_id)} · {formatDate(note.created_at)}
+            <li key={note.id}>
+              <div className="sc-sub-line">
+                <bdi>{staffName(note.author_user_id)}</bdi> · {formatDate(note.created_at)}
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-foreground">
-                {note.body}
-              </p>
+              <p className="cr-text">{note.body}</p>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-[13px] text-muted-foreground">
-          {t("No internal notes yet. Customers never see them.")}
-        </p>
+        <p className="sc-muted">{t("No internal notes yet. Customers never see them.")}</p>
       )}
-      <form onSubmit={submit} className="mt-4 space-y-2" noValidate>
-        <label className="block text-[12px] font-semibold">
+      <form onSubmit={submit} className="cr-inner-form" noValidate>
+        <label className="cr-label">
           {t("New internal note")}
           <textarea
             value={body}
             onChange={(event) => setBody(event.target.value)}
             maxLength={4000}
             rows={3}
-            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-indigo-400"
+            className="cr-input"
           />
         </label>
         {error ? (
-          <p role="alert" className="text-[12px] font-semibold text-rose-700 dark:text-rose-300">
+          <p role="alert" className="cr-error">
             {error}
           </p>
         ) : null}
-        <button type="submit" disabled={busy} className="dashboard-button">
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+        <button type="submit" disabled={busy} className="sc-btn cr-start">
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           {t("Add note")}
         </button>
       </form>
@@ -811,23 +774,24 @@ function AssignmentCard({
 
   return (
     <Card title={t("Technician")} region>
-      <p data-current-technician className="text-[13px] font-semibold text-foreground">
+      <p data-current-technician className="sc-strong">
         {current ? staffName(current.assignee_user_id) : t("Not assigned")}
       </p>
       {current ? (
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
+        <p className="sc-sub-line">
           {t("Since")} {formatDate(current.assigned_at)}
         </p>
       ) : null}
       {past.length ? (
-        <details className="mt-3 text-[12px]">
-          <summary className="cursor-pointer text-muted-foreground">
+        <details className="sc-fold">
+          <summary>
             {t("Earlier technicians")}
+            <ChevronDown aria-hidden="true" />
           </summary>
-          <ul className="mt-2 space-y-1">
+          <ul className="cr-past">
             {past.map((item) => (
-              <li key={item.id} className="text-muted-foreground">
-                {staffName(item.assignee_user_id)} · {formatDate(item.assigned_at)}
+              <li key={item.id}>
+                <bdi>{staffName(item.assignee_user_id)}</bdi> · {formatDate(item.assigned_at)}
                 {item.end_reason ? ` · ${item.end_reason}` : ""}
               </li>
             ))}
@@ -835,13 +799,13 @@ function AssignmentCard({
         </details>
       ) : null}
       {canAssign ? (
-        <form onSubmit={submit} className="mt-4 space-y-3 border-t border-border pt-4" noValidate>
-          <label className="block text-[12px] font-semibold">
+        <form onSubmit={submit} className="cr-inner-form" noValidate>
+          <label className="cr-label">
             {t("Choose a technician")}
             <select
               value={choice}
               onChange={(event) => setChoice(event.target.value)}
-              className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-[13px]"
+              className="cr-input"
             >
               <option value="">{t("Select…")}</option>
               {technicians.map((member) => (
@@ -852,32 +816,28 @@ function AssignmentCard({
             </select>
           </label>
           {current ? (
-            <label className="block text-[12px] font-semibold">
+            <label className="cr-label">
               {t("Reason for reassignment")}
               <input
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 maxLength={1000}
-                className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-[13px]"
+                className="cr-input"
               />
             </label>
           ) : null}
           {!technicians.length && staff ? (
-            <p className="text-[12px] text-muted-foreground">
+            <p className="sc-muted">
               {t("No other active technicians. Add one in Repair settings.")}
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-[12px] font-semibold text-rose-700 dark:text-rose-300">
+            <p role="alert" className="cr-error">
               {error}
             </p>
           ) : null}
-          <button
-            type="submit"
-            disabled={busy}
-            className="dashboard-button dashboard-button-primary"
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+          <button type="submit" disabled={busy} className="sc-btn cr-start">
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {current ? t("Reassign") : t("Assign")}
           </button>
         </form>

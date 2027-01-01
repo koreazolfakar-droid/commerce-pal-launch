@@ -1,5 +1,11 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/dashboard/i18n";
+import {
+  orderStatusLabel,
+  paymentStatusLabel,
+  type DashboardOrderStatus,
+  type DashboardPaymentStatus,
+} from "@/dashboard/data/orders";
 import type { AnalyticsSnapshot } from "@/dashboard/data/analytics";
 import { AnalyticsEmpty, AnalyticsPanel } from "./AnalyticsPrimitives";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
@@ -9,9 +15,11 @@ export default function AnalyticsContext({ snapshot }: { snapshot: AnalyticsSnap
   const { t, lang } = useLanguage();
   const locale = dashboardLocale(lang);
   const money = (n: number, currency = snapshot.currency) =>
-    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, maximumFractionDigits: 2 }).format(
-      n,
-    );
+    new Intl.NumberFormat(MONEY_LOCALE, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(n);
   return (
     <div className="analytics-chart-grid">
       <AnalyticsPanel title="Recent orders" description="Latest real orders">
@@ -28,7 +36,8 @@ export default function AnalyticsContext({ snapshot }: { snapshot: AnalyticsSnap
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}{" "}
-                    · {t(order.status)} · {t(order.paymentStatus)}
+                    · {t(orderStatusLabel(order.status as DashboardOrderStatus))} ·{" "}
+                    {t(paymentStatusLabel(order.paymentStatus as DashboardPaymentStatus))}
                   </small>
                 </div>
                 <b dir="ltr">{money(order.total, order.currency)}</b>

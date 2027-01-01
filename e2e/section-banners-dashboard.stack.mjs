@@ -353,7 +353,7 @@ describe("section banners page", () => {
     );
     const page = await open({ lang: "ar", mobile: true });
     await page.getByRole("heading", { level: 1, name: "لوحات الأقسام" }).waitFor();
-    await page.getByText(label("أجهزة لوحية")).waitFor();
+    await page.locator("[data-section-name]", { hasText: label("أجهزة لوحية") }).waitFor();
     const overflow = () =>
       page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

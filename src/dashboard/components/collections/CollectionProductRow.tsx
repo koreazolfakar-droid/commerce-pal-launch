@@ -1,25 +1,34 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Package } from "lucide-react";
 import { Link } from "wouter";
 import { useCollectionText } from "./useCollectionText";
 import { useProductText } from "./useProductText";
 import type { CollectionProduct } from "@/dashboard/data/collections";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
 import { formatMoney } from "@/dashboard/lib/format";
+
+const STATUS_TONES: Record<string, PillTone> = { active: "good", draft: "warn" };
 
 export function CollectionThumb({
   src,
   icon: Icon = Package,
+  size = 40,
 }: {
   src: string;
   icon?: typeof Package;
+  size?: number;
 }) {
   const [failed, setFailed] = useState("");
   return (
-    <span className="sc-catalog-thumb" aria-hidden="true">
+    <span
+      className="sc-thumb sc-catalog-thumb"
+      style={{ "--thumb": `${size}px` } as CSSProperties}
+      aria-hidden="true"
+    >
       {src && failed !== src ? (
         <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
       ) : (
-        <Icon className="size-4" />
+        <Icon />
       )}
     </span>
   );
@@ -60,7 +69,14 @@ export default function CollectionProductSummary({
         <span className="sc-col-product-code">
           <bdi>{product.sku || tr("No SKU", "بلا SKU")}</bdi>
           {product.variantCount > 1 ? (
-            <span>{tr(`${product.variantCount} variants`, `${product.variantCount} خيارات`)}</span>
+            <span>
+              {tr(
+                `${product.variantCount} variants`,
+                product.variantCount === 2
+                  ? "نسختين"
+                  : `${product.variantCount} ${product.variantCount <= 10 ? "نسخ" : "نسخة"}`,
+              )}
+            </span>
           ) : null}
         </span>
       </div>
@@ -71,8 +87,10 @@ export default function CollectionProductSummary({
         <span className="sc-col-product-stock" data-out={out}>
           {text.stock(product)}
         </span>
-        <span className="sc-col-product-status" data-status={product.status}>
-          {text.status(product.status)}
+        <span className="sc-col-product-status">
+          <Pill tone={STATUS_TONES[product.status] ?? "neutral"}>
+            {text.status(product.status)}
+          </Pill>
         </span>
       </span>
     </>

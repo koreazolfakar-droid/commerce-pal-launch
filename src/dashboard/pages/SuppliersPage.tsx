@@ -1,119 +1,58 @@
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
-import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
-import { useLanguage } from "@/dashboard/i18n";
-import { dashboardLocale } from "@/dashboard/lib/format";
-import {
-  Building2,
-  Link2,
-  Loader2,
-  MapPin,
-  Plus,
-  Search,
-  Save,
-  Truck,
-  X,
-  RefreshCw,
-} from "lucide-react";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
 import SupplierProductMapping from "@/dashboard/components/procurement/SupplierProductMapping";
-import { useCallback, useMemo, useState, useEffect, useRef } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import FormDialog from "@/dashboard/components/purchasing/FormDialog";
+import { PurchaseInput } from "@/dashboard/components/purchasing/PurchaseField";
+import SupplierDialog from "@/dashboard/components/purchasing/SupplierDialog";
 import {
-  createReceivingSupplier,
   loadReceivingWorkspace,
   saveProcurementLocation,
-  updateReceivingSupplier,
   type ProcurementLocation,
   type ReceivingSupplier,
   type ReceivingWorkspace,
 } from "@/dashboard/data/receiving";
-
-type SupplierDraft = {
-  id?: string;
-  name: string;
-  code: string;
-  phone: string;
-  email: string;
-  notes: string;
-  isActive: boolean;
-};
-
-type LocationDraft = {
-  id?: string;
-  name: string;
-  code: string;
-  address: string;
-  isActive: boolean;
-};
-
-const blankSupplier: SupplierDraft = {
-  name: "",
-  code: "",
-  phone: "",
-  email: "",
-  notes: "",
-  isActive: true,
-};
-
-const blankLocation: LocationDraft = {
-  name: "",
-  code: "",
-  address: "",
-  isActive: true,
-};
+import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
+import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
+import { useLanguage } from "@/dashboard/i18n";
+import { formatDate, formatDayMonth, formatMoney } from "@/dashboard/lib/format";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import {
+  ClipboardList,
+  Link2,
+  MapPin,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Users,
+  Warehouse,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import "@/dashboard/styles/order-detail.css";
+import "@/dashboard/styles/purchase-orders.css";
 
 const VIEWS = ["suppliers", "mapping"] as const;
 type View = (typeof VIEWS)[number];
 
-function money(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
-}
-
 export default function SuppliersPage() {
   const { t, lang } = useLanguage();
-  const locale = dashboardLocale(lang);
+  const ar = lang === "ar";
+  const phone = useMediaQuery("(max-width: 1023px)");
+  const [, navigate] = useLocation();
   const [workspace, setWorkspace] = useState<ReceivingWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const saveLock = useRef(false);
   const requestVersion = useRef(0);
   const mounted = useRef(true);
   const [query, setQuery] = useDashboardQueryState<string>("search", "");
   const [view, setView] = useDashboardQueryState<View>("view", "suppliers", VIEWS);
   const [, setMappingSupplier] = useDashboardQueryState<string>("supplier", "");
-  const [supplierDraft, setSupplierDraft] = useState<SupplierDraft | null>(null);
-  const [locationDraft, setLocationDraft] = useState<LocationDraft | null>(null);
-
-  const formGuard = useDashboardFormGuard(
-    Boolean(supplierDraft || locationDraft),
-    supplierDraft || locationDraft,
-    saving,
-    () => {
-      setSupplierDraft(null);
-      setLocationDraft(null);
-    },
-  );
-  const openSupplier = (draft: SupplierDraft) => {
-    if (saveLock.current) return;
-    if (formGuard.close()) {
-      setView("suppliers");
-      setSupplierDraft(draft);
-    }
-  };
-  const openLocation = (draft: LocationDraft) => {
-    if (saveLock.current) return;
-    if (formGuard.close()) {
-      setView("suppliers");
-      setLocationDraft(draft);
-    }
-  };
-  const showMapping = (supplierId = "") => {
-    if (saveLock.current || !formGuard.close()) return;
-    setView("mapping");
-    setMappingSupplier(supplierId);
-  };
+  /** The dialog that is open: a new record, or the one being changed. */
+  const [supplierForm, setSupplierForm] = useState<ReceivingSupplier | "new" | null>(null);
+  const [locationForm, setLocationForm] = useState<ProcurementLocation | "new" | null>(null);
 
   const load = useCallback(async () => {
     const request = ++requestVersion.current;
@@ -159,498 +98,516 @@ export default function SuppliersPage() {
     return result;
   }, [workspace]);
 
-  const filteredSuppliers = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return workspace?.suppliers ?? [];
-    return (workspace?.suppliers ?? []).filter((supplier) =>
-      [supplier.name, supplier.code, supplier.phone, supplier.email]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
-    );
-  }, [query, workspace]);
-
-  const editSupplier = (supplier: ReceivingSupplier) => {
-    openSupplier({
-      id: supplier.id,
-      name: supplier.name,
-      code: supplier.code ?? "",
-      phone: supplier.phone ?? "",
-      email: supplier.email ?? "",
-      notes: supplier.notes ?? "",
-      isActive: supplier.isActive,
-    });
+  const suppliers = workspace?.suppliers ?? [];
+  const locations = workspace?.locations ?? [];
+  const needle = query.trim().toLowerCase();
+  const shown = suppliers.filter((supplier) =>
+    [supplier.name, supplier.code, supplier.phone, supplier.email]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(needle),
+  );
+  const showMapping = (supplierId = "") => {
+    setSupplierForm(null);
+    setView("mapping");
+    setMappingSupplier(supplierId);
   };
+  const statsOf = (supplier: ReceivingSupplier) =>
+    supplierStats.get(supplier.id) ?? { poCount: 0, spend: 0, lastPoAt: null };
+  const orders = (count: number) =>
+    ar ? `أوامر الشراء: ${count}` : `${count} ${count === 1 ? "order" : "orders"}`;
+  const searchName = t("Search suppliers by name, code, phone or email");
+  const paused = (supplier: { isActive: boolean }) =>
+    supplier.isActive ? null : <Pill tone="neutral">{ar ? "موقوف" : "Inactive"}</Pill>;
 
-  const saveSupplier = async () => {
-    if (saveLock.current || loading) return;
-    if (!supplierDraft) return;
-    if (!supplierDraft.name.trim()) return toast.error(t("Supplier name is required."));
-    saveLock.current = true;
-    requestVersion.current += 1;
-    setLoading(false);
-    setSaving(true);
-    try {
-      if (supplierDraft.id) {
-        await updateReceivingSupplier({
-          id: supplierDraft.id,
-          name: supplierDraft.name,
-          code: supplierDraft.code,
-          phone: supplierDraft.phone,
-          email: supplierDraft.email,
-          notes: supplierDraft.notes,
-          isActive: supplierDraft.isActive,
-        });
-        if (!mounted.current) return;
-        toast.success(t("Supplier updated."));
-      } else {
-        await createReceivingSupplier({
-          name: supplierDraft.name,
-          code: supplierDraft.code,
-          phone: supplierDraft.phone,
-          email: supplierDraft.email,
-          notes: supplierDraft.notes,
-          isActive: supplierDraft.isActive,
-        });
-        if (!mounted.current) return;
-        toast.success(t("Supplier created."));
-      }
-      formGuard.markSaved();
-      setSupplierDraft(null);
-      await load();
-    } catch (cause) {
-      if (mounted.current)
-        toast.error(cause instanceof Error ? cause.message : t("Saving supplier failed."));
-    } finally {
-      saveLock.current = false;
-      if (mounted.current) setSaving(false);
-    }
-  };
+  const tab = (value: View, label: string, open: () => void) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={view === value}
+      onClick={open}
+      className={`sc-list-tab${view === value ? " is-active" : ""}`}
+    >
+      {label}
+    </button>
+  );
 
-  const editLocation = (location: ProcurementLocation) => {
-    openLocation({
-      id: location.id,
-      name: location.name,
-      code: location.code,
-      address: location.address ?? "",
-      isActive: location.isActive,
-    });
-  };
-
-  const saveLocation = async () => {
-    if (saveLock.current || loading) return;
-    if (!locationDraft) return;
-    if (!locationDraft.name.trim() || !locationDraft.code.trim()) {
-      toast.error(
-        lang === "ar"
-          ? "أدخل اسم الموقع ورمزه قبل الحفظ."
-          : "Enter a location name and code before saving.",
-      );
-      return;
-    }
-    saveLock.current = true;
-    requestVersion.current += 1;
-    setLoading(false);
-    setSaving(true);
-    try {
-      await saveProcurementLocation({
-        id: locationDraft.id,
-        name: locationDraft.name,
-        code: locationDraft.code,
-        address: locationDraft.address,
-        isActive: locationDraft.isActive,
-      });
-      if (!mounted.current) return;
-      toast.success(t(locationDraft.id ? "Location updated." : "Location created."));
-      formGuard.markSaved();
-      setLocationDraft(null);
-      await load();
-    } catch (cause) {
-      if (mounted.current)
-        toast.error(cause instanceof Error ? cause.message : t("Saving location failed."));
-    } finally {
-      saveLock.current = false;
-      if (mounted.current) setSaving(false);
-    }
-  };
-
-  if (loading && !workspace) {
-    return (
-      <div className="grid min-h-[440px] place-items-center rounded-2xl border border-border bg-card">
-        <Loader2 className="size-6 animate-spin text-indigo-600" />
-      </div>
-    );
-  }
+  /** On phones the actions stand in the search row of both views. */
+  const phoneActions = phone ? (
+    <>
+      <button
+        type="button"
+        className="sc-btn is-icon is-primary"
+        aria-label={t("New supplier")}
+        title={t("New supplier")}
+        disabled={!workspace}
+        onClick={() => setSupplierForm("new")}
+      >
+        <Plus aria-hidden="true" />
+      </button>
+      <MoreMenu
+        label={ar ? "إجراءات الموردين" : "Supplier actions"}
+        items={[
+          {
+            key: "location",
+            icon: MapPin,
+            label: t("New location"),
+            disabled: !workspace,
+            onSelect: () => setLocationForm("new"),
+          },
+        ]}
+      />
+    </>
+  ) : null;
 
   return (
-    <div aria-busy={loading || saving}>
-      {loadError && (
-        <DashboardLoadError
-          message={loadError}
-          busy={loading || saving}
-          onRetry={() => {
-            if (!saveLock.current) void load();
-          }}
-        />
-      )}
+    <div className="sc-page has-late-actions sc-suppliers" aria-busy={loading}>
       <PageHeader
         eyebrow="Commerce / Procurement"
         title="Suppliers & Locations"
         description="Manage supplier contacts, purchasing history and receiving destinations."
       >
-        <button
-          type="button"
-          disabled={loading || saving}
-          onClick={() => {
-            if (!saveLock.current) void load();
-          }}
-          className="dashboard-button"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-        </button>
-        <button
-          disabled={loading || saving}
-          onClick={() => openLocation({ ...blankLocation })}
-          className="dashboard-button"
-        >
-          <MapPin className="size-3.5" /> {t("New location")}
-        </button>
-        <button
-          disabled={loading || saving}
-          onClick={() => openSupplier({ ...blankSupplier })}
-          className="dashboard-button dashboard-button-primary"
-        >
-          <Plus className="size-3.5" /> {t("New supplier")}
-        </button>
+        {phone ? null : (
+          <>
+            <button
+              type="button"
+              className="sc-btn"
+              disabled={!workspace}
+              onClick={() => setLocationForm("new")}
+            >
+              <MapPin aria-hidden="true" />
+              {t("New location")}
+            </button>
+            <button
+              type="button"
+              className="sc-btn is-primary"
+              disabled={!workspace}
+              onClick={() => setSupplierForm("new")}
+            >
+              <Plus aria-hidden="true" />
+              {t("New supplier")}
+            </button>
+          </>
+        )}
       </PageHeader>
 
-      <div
-        role="tablist"
-        aria-label={lang === "ar" ? "أقسام الموردين" : "Supplier sections"}
-        className="sc-section-tabs mb-4"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "suppliers"}
-          onClick={() => setView("suppliers")}
-          className={`sc-list-tab${view === "suppliers" ? " is-active" : ""}`}
+      <div className="sc-tabs-row">
+        <div
+          className="sc-list-tabs"
+          role="tablist"
+          aria-label={ar ? "أقسام الموردين" : "Supplier sections"}
         >
-          <Truck className="size-3.5" />{" "}
-          {lang === "ar" ? "الموردين والمواقع" : "Suppliers & locations"}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "mapping"}
-          onClick={() => showMapping()}
-          className={`sc-list-tab${view === "mapping" ? " is-active" : ""}`}
-        >
-          <Link2 className="size-3.5" />{" "}
-          {lang === "ar" ? "ربط المنتجات بالموردين" : "Product mapping"}
-        </button>
+          <div className="sc-list-tabs-track" role="presentation">
+            {tab("suppliers", ar ? "الموردين والمواقع" : "Suppliers & locations", () =>
+              setView("suppliers"),
+            )}
+            {tab("mapping", ar ? "ربط المنتجات بالموردين" : "Product mapping", () => showMapping())}
+          </div>
+        </div>
       </div>
 
+      {loadError ? (
+        <div className="sc-notice" data-tone={workspace ? undefined : "bad"} role="alert">
+          <span className="grow break-words">{localizeMessage(loadError, lang)}</span>
+          <button type="button" className="sc-link" disabled={loading} onClick={() => void load()}>
+            {t("Retry")}
+          </button>
+        </div>
+      ) : null}
+
       {view === "mapping" ? (
-        <SupplierProductMapping suppliers={workspace?.suppliers ?? []} />
+        <SupplierProductMapping suppliers={suppliers} actions={phoneActions} />
       ) : (
         <>
-          {supplierDraft ? (
-            <div className="mb-5 rounded-2xl border border-border bg-card p-5 shadow-[0_8px_24px_rgba(33,47,82,.05)]">
-              <div className="mb-4 flex items-center justify-between">
-                <div className="text-[14px] font-bold text-[#14203a]">
-                  {supplierDraft.id ? t("Edit supplier") : t("New supplier")}
-                </div>
-                <button
-                  onClick={formGuard.close}
-                  disabled={saving}
-                  aria-label={t("Close supplier form")}
-                  className="grid size-8 place-items-center rounded-lg hover:bg-slate-100"
-                >
-                  <X className="size-4 text-slate-500" />
-                </button>
-              </div>
-              <fieldset
-                disabled={saving}
-                className="min-w-0 grid gap-3 md:grid-cols-2 xl:grid-cols-4"
-              >
-                <input
-                  type="text"
-                  aria-label={t("Supplier name")}
-                  value={supplierDraft.name}
-                  onChange={(e) => setSupplierDraft({ ...supplierDraft, name: e.target.value })}
-                  placeholder={t("Supplier name")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <input
-                  type="text"
-                  aria-label={t("Code")}
-                  value={supplierDraft.code}
-                  onChange={(e) => setSupplierDraft({ ...supplierDraft, code: e.target.value })}
-                  placeholder={t("Code")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <input
-                  type="tel"
-                  aria-label={t("Phone")}
-                  value={supplierDraft.phone}
-                  onChange={(e) => setSupplierDraft({ ...supplierDraft, phone: e.target.value })}
-                  placeholder={t("Phone")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <input
-                  type="email"
-                  aria-label={t("Email")}
-                  value={supplierDraft.email}
-                  onChange={(e) => setSupplierDraft({ ...supplierDraft, email: e.target.value })}
-                  placeholder={t("Email")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <input
-                  type="text"
-                  aria-label={t("Internal notes")}
-                  value={supplierDraft.notes}
-                  onChange={(e) => setSupplierDraft({ ...supplierDraft, notes: e.target.value })}
-                  placeholder={t("Internal notes")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px] md:col-span-2 xl:col-span-3"
-                />
-                <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={supplierDraft.isActive}
-                    onChange={(e) =>
-                      setSupplierDraft({ ...supplierDraft, isActive: e.target.checked })
-                    }
-                  />
-                  {t("Active supplier")}
-                </label>
-              </fieldset>
-              <div className="mt-4 flex flex-wrap justify-end gap-2">
-                {supplierDraft.id ? (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => showMapping(supplierDraft.id)}
-                    className="dashboard-button"
-                  >
-                    <Link2 className="size-3.5" />{" "}
-                    {lang === "ar" ? "منتجات هالمورّد" : "This supplier's products"}
-                  </button>
-                ) : null}
-                <button
-                  onClick={() => void saveSupplier()}
-                  disabled={saving || !supplierDraft.name.trim()}
-                  className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-5 text-[11px] font-bold text-white disabled:opacity-50"
-                >
-                  <Save className="size-3.5" /> {t("Save supplier")}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {locationDraft ? (
-            <div className="mb-5 rounded-2xl border border-border bg-card p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <div className="text-[14px] font-bold text-[#14203a]">
-                  {locationDraft.id ? t("Edit location") : t("New store / warehouse")}
-                </div>
-                <button
-                  onClick={formGuard.close}
-                  disabled={saving}
-                  aria-label={t("Close location form")}
-                >
-                  <X className="size-4 text-slate-500" />
-                </button>
-              </div>
-              <fieldset disabled={saving} className="min-w-0 grid gap-3 md:grid-cols-4">
-                <input
-                  type="text"
-                  aria-label={t("Location name")}
-                  value={locationDraft.name}
-                  onChange={(e) => setLocationDraft({ ...locationDraft, name: e.target.value })}
-                  placeholder={t("Location name")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <input
-                  type="text"
-                  aria-label={t("Code")}
-                  value={locationDraft.code}
-                  onChange={(e) => setLocationDraft({ ...locationDraft, code: e.target.value })}
-                  placeholder={t("Code")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <input
-                  type="text"
-                  aria-label={t("Address")}
-                  value={locationDraft.address}
-                  onChange={(e) => setLocationDraft({ ...locationDraft, address: e.target.value })}
-                  placeholder={t("Address")}
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-[12px]"
-                />
-                <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={locationDraft.isActive}
-                    onChange={(e) =>
-                      setLocationDraft({ ...locationDraft, isActive: e.target.checked })
-                    }
-                  />{" "}
-                  {t("Active")}
-                </label>
-              </fieldset>
-              <div className="mt-4 flex justify-end">
-                <button
-                  onClick={() => void saveLocation()}
-                  disabled={saving || !locationDraft.name.trim() || !locationDraft.code.trim()}
-                  className="rounded-xl bg-[#5968ea] px-5 py-2.5 text-[11px] font-bold text-white"
-                >
-                  {t("Save location")}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="sc-list-panel mb-5">
-            <div className="sc-list-toolbar">
-              <label className="sc-list-search">
-                <span className="sr-only">
-                  {t("Search suppliers by name, code, phone or email")}
-                </span>
-                <Search aria-hidden="true" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t("Search suppliers by name, code, phone or email")}
-                  className="sc-list-control"
-                />
-              </label>
-            </div>
-            <div className="sc-list-statusbar">
-              <span role="status">
-                {lang === "ar"
-                  ? `عدد الموردين: ${filteredSuppliers.length}`
-                  : `${filteredSuppliers.length} ${filteredSuppliers.length === 1 ? "supplier" : "suppliers"}`}
-              </span>
-              {query.trim() && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  className="dashboard-inline-action"
-                >
-                  {t("Clear search")}
-                </button>
-              )}
-            </div>
-            {filteredSuppliers.length ? (
-              <div className="sc-list-thead-row sc-supplier-grid hidden md:grid" aria-hidden="true">
-                <span>{t("Supplier")}</span>
-                <span>{t("Notes")}</span>
-                <span>{t("POs")}</span>
-                <span>{t("Spend")}</span>
-                <span>{t("Last PO")}</span>
-              </div>
-            ) : null}
-            <div>
-              {!filteredSuppliers.length && (
-                <div role="status" className="p-6 text-center text-sm text-muted-foreground">
-                  {query.trim()
-                    ? lang === "ar"
-                      ? "لا يوجد مورّد مطابق. جرّب بحثاً آخر أو امسح البحث."
-                      : "No matching suppliers. Try another search or clear it."
-                    : lang === "ar"
-                      ? "لم تتم إضافة مورّدين بعد."
-                      : "No suppliers added yet."}
-                </div>
-              )}
-              {filteredSuppliers.map((supplier) => {
-                const stats = supplierStats.get(supplier.id) ?? {
-                  poCount: 0,
-                  spend: 0,
-                  lastPoAt: null,
-                };
-                return (
-                  <button
-                    key={supplier.id}
-                    disabled={saving || loading}
-                    onClick={() => editSupplier(supplier)}
-                    className="sc-supplier-row sc-supplier-grid"
-                  >
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">
-                        <bdi>{supplier.name}</bdi>
-                      </div>
-                      <div className="mt-1 text-[9px] text-slate-400">
-                        {supplier.code || t("No code")} · {supplier.phone || t("No phone")} ·{" "}
-                        {supplier.email || t("No email")}
-                      </div>
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {supplier.notes || t("No internal notes")}
-                    </div>
-                    <div>
-                      <div className="sc-supplier-label">{t("POs")}</div>
-                      <div className="text-[12px] font-bold text-slate-700">{stats.poCount}</div>
-                    </div>
-                    <div>
-                      <div className="sc-supplier-label">{t("Spend")}</div>
-                      <div className="text-[12px] font-bold text-slate-700">
-                        {money(stats.spend)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="sc-supplier-label">{t("Last PO")}</div>
-                      <div className="text-[10px] font-semibold text-slate-600">
-                        {stats.lastPoAt ? new Date(stats.lastPoAt).toLocaleDateString(locale) : "—"}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="sc-tools">
+            <label className="sc-search">
+              <span className="sr-only">{searchName}</span>
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={
+                  ar
+                    ? phone
+                      ? "الاسم أو الهاتف"
+                      : "الاسم، الرمز، الهاتف أو الإيميل"
+                    : phone
+                      ? "Name or phone"
+                      : searchName
+                }
+              />
+            </label>
+            {phoneActions}
           </div>
 
-          <div className="sc-list-panel">
-            <div className="sc-panel-head">
-              <h2 className="sc-panel-title">
-                <Building2 className="size-4" aria-hidden="true" /> {t("Stores / Warehouses")}
-              </h2>
-              <span className="sc-list-tab-count">{workspace?.locations.length ?? 0}</span>
-            </div>
-            <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-              {workspace && !workspace.locations.length && (
-                <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-                  {lang === "ar"
-                    ? "أضف متجراً أو مستودعاً لاستخدامه في أوامر الشراء والاستلام."
-                    : "Add a store or warehouse to use for purchasing and receiving."}
-                </p>
-              )}
-              {(workspace?.locations ?? []).map((location) => (
-                <button
-                  key={location.id}
-                  disabled={saving || loading}
-                  onClick={() => editLocation(location)}
-                  className="sc-location-card"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="text-[12px] font-bold text-slate-800">{location.name}</div>
-                    <span
-                      className={`rounded-full px-2 py-1 text-[9px] font-bold ${location.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
-                    >
-                      {location.isActive ? t("Active") : t("Inactive")}
-                    </span>
+          <div className="sc-split has-side sc-suppliers-split">
+            <div className="min-w-0">
+              <div className="sc-box sc-table-box">
+                {!workspace ? (
+                  loadError ? null : (
+                    <div role="status">
+                      <span className="sr-only">{t("Loading…")}</span>
+                      <div className="sc-pu-skeleton animate-pulse" aria-hidden="true">
+                        {Array.from({ length: 5 }, (_, index) => (
+                          <div key={index}>
+                            <span />
+                            <span />
+                            <span />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                ) : !shown.length ? (
+                  <div className="sc-empty" role="status">
+                    <Users className="size-8" aria-hidden="true" />
+                    <p className="sc-strong text-foreground">
+                      {needle
+                        ? ar
+                          ? "ما في مورّد بيطابق البحث."
+                          : "No matching suppliers. Try another search or clear it."
+                        : ar
+                          ? "ما في مورّدين بعد."
+                          : "No suppliers added yet."}
+                    </p>
+                    {needle ? (
+                      <button type="button" className="sc-btn" onClick={() => setQuery("")}>
+                        {t("Clear search")}
+                      </button>
+                    ) : null}
                   </div>
-                  <div className="mt-1 text-[10px] font-mono text-indigo-600">{location.code}</div>
-                  <div className="mt-2 text-[10px] text-slate-400">
-                    {location.address || t("No address")}
+                ) : phone ? (
+                  <ul className="sc-pu-rows">
+                    {shown.map((supplier) => {
+                      const stats = statsOf(supplier);
+                      return (
+                        <li key={supplier.id}>
+                          <button type="button" onClick={() => setSupplierForm(supplier)}>
+                            <span className="sc-avatar" aria-hidden="true">
+                              {supplier.name.trim().charAt(0).toUpperCase() || "#"}
+                            </span>
+                            <span className="grow">
+                              <bdi className="sc-strong sc-one-line">{supplier.name}</bdi>
+                              <span className="sc-sub-line">
+                                {orders(stats.poCount)}
+                                {stats.lastPoAt
+                                  ? ` · ${ar ? "آخر أمر" : "last"} ${formatDayMonth(stats.lastPoAt, lang)}`
+                                  : ""}
+                              </span>
+                            </span>
+                            <span className="sc-pu-rows-end">
+                              <bdi dir="ltr" className="sc-strong">
+                                {formatMoney(stats.spend)}
+                              </bdi>
+                              {paused(supplier)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className="relative overflow-x-auto">
+                    <table className="sc-table">
+                      <thead>
+                        <tr>
+                          <th>{t("Supplier")}</th>
+                          <th>{ar ? "التواصل" : "Contact"}</th>
+                          <th>{t("POs")}</th>
+                          <th className="is-end">{t("Spend")}</th>
+                          <th>{t("Last PO")}</th>
+                          <th>
+                            <span className="sr-only">{t("Actions")}</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((supplier) => {
+                          const stats = statsOf(supplier);
+                          return (
+                            <tr
+                              key={supplier.id}
+                              data-open
+                              onClick={() => setSupplierForm(supplier)}
+                            >
+                              <td>
+                                <span className="sc-side-row">
+                                  <span className="sc-avatar" aria-hidden="true">
+                                    {supplier.name.trim().charAt(0).toUpperCase() || "#"}
+                                  </span>
+                                  <span className="min-w-0">
+                                    <button
+                                      type="button"
+                                      className="sc-row-button"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        setSupplierForm(supplier);
+                                      }}
+                                    >
+                                      <bdi>{supplier.name}</bdi>
+                                    </button>
+                                    <span
+                                      className="sc-sub-line sc-pu-notes"
+                                      title={supplier.notes || undefined}
+                                    >
+                                      {supplier.code ? (
+                                        <bdi dir="ltr">{supplier.code}</bdi>
+                                      ) : (
+                                        t("No code")
+                                      )}
+                                      {supplier.notes ? (
+                                        <>
+                                          {" · "}
+                                          <bdi>{supplier.notes}</bdi>
+                                        </>
+                                      ) : null}
+                                    </span>
+                                  </span>
+                                  {paused(supplier)}
+                                </span>
+                              </td>
+                              <td className="sc-ink2">
+                                {supplier.phone ? (
+                                  <bdi dir="ltr">{supplier.phone}</bdi>
+                                ) : (
+                                  <span className="sc-muted">{t("No phone")}</span>
+                                )}
+                                <span className="sc-sub-line sc-one-line">
+                                  {supplier.email ? <bdi>{supplier.email}</bdi> : t("No email")}
+                                </span>
+                              </td>
+                              <td>{stats.poCount}</td>
+                              <td className="is-end sc-strong">
+                                <bdi dir="ltr">{formatMoney(stats.spend)}</bdi>
+                              </td>
+                              <td
+                                className="sc-ink2 whitespace-nowrap"
+                                title={
+                                  stats.lastPoAt ? formatDate(stats.lastPoAt, lang) : undefined
+                                }
+                              >
+                                {stats.lastPoAt ? formatDayMonth(stats.lastPoAt, lang) : "—"}
+                              </td>
+                              <td className="sc-menu-cell">
+                                <MoreMenu
+                                  label={ar ? "إجراءات المورّد" : "Supplier actions"}
+                                  triggerClassName="sc-btn is-icon is-ghost"
+                                  items={[
+                                    {
+                                      key: "edit",
+                                      label: t("Edit supplier"),
+                                      icon: Pencil,
+                                      onSelect: () => setSupplierForm(supplier),
+                                    },
+                                    {
+                                      key: "products",
+                                      label: ar ? "منتجات هالمورّد" : "This supplier's products",
+                                      icon: Link2,
+                                      onSelect: () => showMapping(supplier.id),
+                                    },
+                                    supplier.isActive && {
+                                      key: "order",
+                                      label: t("Create Purchase Order"),
+                                      icon: ClipboardList,
+                                      onSelect: () =>
+                                        navigate(
+                                          `/dashboard/purchase-orders/new?supplier=${supplier.id}`,
+                                        ),
+                                    },
+                                  ]}
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                </button>
-              ))}
+                )}
+              </div>
+              {workspace ? (
+                <div className="sc-foot mt-3">
+                  <span role="status">
+                    {ar
+                      ? `عدد الموردين: ${shown.length}`
+                      : `${shown.length} ${shown.length === 1 ? "supplier" : "suppliers"}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="sc-btn is-ghost"
+                    disabled={loading}
+                    onClick={() => void load()}
+                  >
+                    <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                    {t(loading ? "Refreshing…" : "Refresh")}
+                  </button>
+                </div>
+              ) : null}
             </div>
+
+            {workspace ? (
+              <section className="sc-box sc-od-card" aria-labelledby="sc-places">
+                <div className="sc-od-card-head">
+                  <h2 id="sc-places">{t("Stores / Warehouses")}</h2>
+                  <span className="sc-muted">{locations.length}</span>
+                </div>
+                {locations.length ? (
+                  <ul className="sc-pu-rows">
+                    {locations.map((location) => (
+                      <li key={location.id}>
+                        <button type="button" onClick={() => setLocationForm(location)}>
+                          <Warehouse aria-hidden="true" />
+                          <span className="grow">
+                            <bdi className="sc-strong sc-one-line">{location.name}</bdi>
+                            <span className="sc-sub-line">
+                              <bdi dir="ltr">{location.code}</bdi> ·{" "}
+                              <bdi>{location.address || t("No address")}</bdi>
+                            </span>
+                          </span>
+                          {paused(location)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="sc-pu-none">
+                    {ar
+                      ? "ضيف محل أو مستودع لتستعمله بأوامر الشراء والاستلام."
+                      : "Add a store or warehouse to use for purchasing and receiving."}
+                  </p>
+                )}
+              </section>
+            ) : null}
           </div>
         </>
       )}
+
+      {supplierForm ? (
+        <SupplierDialog
+          supplier={supplierForm === "new" ? undefined : supplierForm}
+          onClose={() => setSupplierForm(null)}
+          onShowProducts={showMapping}
+          onSaved={() => {
+            setSupplierForm(null);
+            void load();
+          }}
+        />
+      ) : null}
+      {locationForm ? (
+        <LocationDialog
+          location={locationForm === "new" ? undefined : locationForm}
+          onClose={() => setLocationForm(null)}
+          onSaved={() => {
+            setLocationForm(null);
+            void load();
+          }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** A store or warehouse that orders are delivered to. */
+function LocationDialog({
+  location,
+  onClose,
+  onSaved,
+}: {
+  location?: ProcurementLocation;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { t, lang } = useLanguage();
+  const [draft, setDraft] = useState({
+    name: location?.name ?? "",
+    code: location?.code ?? "",
+    address: location?.address ?? "",
+    isActive: location?.isActive ?? true,
+  });
+  const [saving, setSaving] = useState(false);
+  const lock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const guard = useDashboardFormGuard(true, draft, saving, onClose);
+
+  const save = async () => {
+    if (lock.current) return;
+    if (!draft.name.trim() || !draft.code.trim()) {
+      toast.error(
+        lang === "ar"
+          ? "اكتب اسم الموقع ورمزه قبل الحفظ."
+          : "Enter a location name and code before saving.",
+      );
+      return;
+    }
+    lock.current = true;
+    setSaving(true);
+    try {
+      await saveProcurementLocation({ id: location?.id, ...draft });
+      if (!mounted.current) return;
+      toast.success(t(location ? "Location updated." : "Location created."));
+      guard.markSaved();
+      onSaved();
+    } catch (cause) {
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : t("Saving location failed."));
+    } finally {
+      lock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      title={t(location ? "Edit location" : "New store / warehouse")}
+      submitLabel={t("Save location")}
+      busy={saving}
+      typed={guard.dirty}
+      disabled={!draft.name.trim() || !draft.code.trim()}
+      onClose={guard.close}
+      onSubmit={() => void save()}
+    >
+      <div className="sc-pu-fields">
+        <PurchaseInput
+          className="is-wide"
+          label={t("Location name")}
+          value={draft.name}
+          dir="auto"
+          autoComplete="off"
+          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+        />
+        <PurchaseInput
+          label={t("Code")}
+          value={draft.code}
+          dir="ltr"
+          autoComplete="off"
+          onChange={(event) => setDraft({ ...draft, code: event.target.value })}
+        />
+        <label className="sc-pu-tick">
+          <input
+            type="checkbox"
+            className="sc-check"
+            checked={draft.isActive}
+            onChange={(event) => setDraft({ ...draft, isActive: event.target.checked })}
+          />
+          {t("Active")}
+        </label>
+        <PurchaseInput
+          className="is-wide"
+          label={t("Address")}
+          value={draft.address}
+          dir="auto"
+          autoComplete="off"
+          onChange={(event) => setDraft({ ...draft, address: event.target.value })}
+        />
+      </div>
+    </FormDialog>
   );
 }

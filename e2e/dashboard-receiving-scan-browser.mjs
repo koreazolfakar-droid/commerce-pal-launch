@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 import { ADMIN, STAFF, as as runAs, createReceivingDb, one, seedReceiving } from "./helpers/receiving-db.mjs";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
 const shots = process.env.SPACE_CALL_SCREENSHOTS || "";
@@ -195,7 +196,7 @@ try {
   for (const lang of ["en", "ar"]) {
     if (lang === "ar") {
       await page.setViewportSize({ width: 1280, height: 860 });
-      await page.getByRole("button", { name: "AR", exact: true }).click();
+      await switchDashboardLanguage(page);
       await page.getByText("المعدود الآن").waitFor();
       await input.focus();
       await wedge("55555555");
@@ -212,7 +213,7 @@ try {
     }
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await switchDashboardLanguage(page);
   await page.getByText("Counted now").waitFor();
 
   // Finish: invoice number is required, then one ordinary draft.

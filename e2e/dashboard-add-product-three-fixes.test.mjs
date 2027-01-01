@@ -78,7 +78,7 @@ test("showing a category in the store changes only its visibility", () => {
 
 test("the new-product Draft status is a small pill beside the title", () => {
   assert.match(form, /data-testid="product-new-status"/);
-  assert.match(form, /rounded-full border border-amber-500\/30 bg-amber-500\/10 px-2\.5 py-0\.5 text-xs/);
+  assert.match(form, /<Pill tone=\{STATUS_TONES\[existing\?\.status \?\? "Draft"\]\}>/);
   // No full-height Draft block in the header actions any more.
   assert.ok(!form.includes('inline-flex min-h-11 items-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold'));
 });

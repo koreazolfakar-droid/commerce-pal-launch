@@ -1,5 +1,8 @@
+import FilterPanel from "@/dashboard/components/page/FilterPanel";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import { CareNotice } from "@/dashboard/components/care/CareNotice";
+import { dashboardLocale } from "@/dashboard/lib/format";
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   ClipboardPlus,
@@ -12,7 +15,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
 
-import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { CarePriorityBadge, CareStatusBadge } from "@/dashboard/components/care/CareBadges";
 import { CareGate } from "@/dashboard/components/care/CareGate";
@@ -58,7 +60,7 @@ export default function CareQueuePage() {
 
 function CareQueue() {
   const { t, lang } = useCareText();
-  const locale = lang === "ar" ? "ar" : "en-US";
+  const locale = dashboardLocale(lang);
   const [, navigate] = useLocation();
   const { capabilities } = useCareAccess();
   const [tab, setTab] = useDashboardQueryState<CareTab>("tab", "active", CARE_TABS);
@@ -174,321 +176,335 @@ function CareQueue() {
     new Date(value).toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
   const technician = (id: string | null) => (!id ? "—" : (staffNames?.get(id) ?? t("Assigned")));
   const resetPage = () => setPage(1);
+  const filterCount = [priority, category, from, to].filter(Boolean).length;
+  const clearFilters = () => {
+    setSearch("");
+    setPriority("");
+    setCategory("");
+    setFrom("");
+    setTo("");
+    resetPage();
+  };
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Care / Repairs"
-        title="Repairs queue"
-        description="Every device in for service, by stage."
-      >
+    <div className="sc-page" aria-busy={pending}>
+      <PageHeader eyebrow="Care / Repairs" title="Repairs queue" count={counts.all}>
         <button
           type="button"
           onClick={() => void load(true)}
           disabled={pending}
-          className="dashboard-button"
+          className="sc-btn is-ghost"
         >
-          <RefreshCw
-            className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
+          <RefreshCw className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
           {t("Refresh")}
         </button>
         {canReceive ? (
-          <Link href={CARE_HREFS.intake} className="dashboard-button dashboard-button-primary">
-            <ClipboardPlus className="size-4" aria-hidden="true" />
+          <Link href={CARE_HREFS.intake} className="sc-btn is-primary">
+            <ClipboardPlus aria-hidden="true" />
             {t("Receive a device")}
           </Link>
         ) : null}
       </PageHeader>
 
       {careEnabled === false ? (
-        <div
-          role="status"
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+        <CareNotice
+          action={
+            isCareAdmin ? (
+              <Link href={CARE_HREFS.settings} className="sc-link">
+                {t("Open repair settings")}
+              </Link>
+            ) : null
+          }
         >
-          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {t(
-              "Repair intake is switched off. Staff cannot receive devices until it is turned on.",
-            )}
-          </span>
-          {isCareAdmin ? (
-            <Link href={CARE_HREFS.settings} className="dashboard-button">
-              {t("Open repair settings")}
-            </Link>
-          ) : null}
-        </div>
+          {t("Repair intake is switched off. Staff cannot receive devices until it is turned on.")}
+        </CareNotice>
       ) : null}
 
-      <div className="dashboard-catalog-panel overflow-hidden rounded-2xl border border-border bg-card">
-        <div
-          role="tablist"
-          aria-label={t("Repair stages")}
-          className="flex gap-1 overflow-x-auto border-b border-border px-3 pt-3 scrollbar-none"
-        >
-          {CARE_TABS.map((value) => {
-            const selected = tab === value;
-            const count = counts[value];
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  setTab(value);
-                  resetPage();
-                }}
-                className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 pb-3 pt-1 text-[12px] font-semibold ${
-                  selected
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {t(CARE_TAB_LABELS[value])}
-                <span
-                  data-count
-                  className="min-w-6 rounded-full bg-muted px-1.5 py-0.5 text-center text-[10px] tabular-nums text-muted-foreground"
-                >
-                  {count === undefined ? "–" : count.toLocaleString(locale)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid gap-3 border-b border-border p-4 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_repeat(2,minmax(0,1.25fr))]">
-          <div className="relative min-w-0 md:col-span-4 xl:col-span-1">
-            <Search
-              className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
+      <div role="tablist" aria-label={t("Repair stages")} className="cr-tabs">
+        {CARE_TABS.map((value) => {
+          const selected = tab === value;
+          const count = counts[value];
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                setTab(value);
                 resetPage();
               }}
-              maxLength={120}
-              aria-label={t("Search repairs")}
-              placeholder={t("Reference, name, phone, serial or IMEI")}
-              className="h-10 w-full rounded-xl border border-border bg-background ps-9 pe-3 text-[12px] outline-none focus:border-indigo-400"
-            />
-          </div>
-          <select
-            aria-label={t("Priority")}
-            value={priority}
+              className={`sc-list-tab${selected ? " is-active" : ""}`}
+            >
+              {t(CARE_TAB_LABELS[value])}
+              <span data-count className="sc-list-tab-count">
+                {count === undefined ? "–" : count.toLocaleString(locale)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="sc-tools">
+        <label className="sc-search">
+          <span className="sr-only">{t("Search repairs")}</span>
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
             onChange={(event) => {
-              setPriority(event.target.value);
+              setSearch(event.target.value);
               resetPage();
             }}
-            className="h-10 min-w-0 rounded-xl border border-border bg-background px-3 text-[12px] font-semibold text-foreground"
-          >
-            <option value="">{t("All priorities")}</option>
-            {CARE_PRIORITIES.map((value) => (
-              <option key={value} value={value}>
-                {t(CARE_PRIORITY_LABELS[value])}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={t("Device category")}
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              resetPage();
-            }}
-            className="h-10 min-w-0 rounded-xl border border-border bg-background px-3 text-[12px] font-semibold text-foreground"
-          >
-            <option value="">{t("All categories")}</option>
-            {categories.map((item) => (
-              <option key={item.id} value={item.id}>
-                {lang === "ar" ? item.name_ar : item.name_en}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={t("Sort repairs")}
-            value={sort}
-            onChange={(event) => {
-              setSort(event.target.value as CareSort);
-              resetPage();
-            }}
-            className="h-10 min-w-0 rounded-xl border border-border bg-background px-3 text-[12px] font-semibold text-foreground"
-          >
-            {SORTS.map((value) => (
-              <option key={value} value={value}>
-                {t(CARE_SORT_LABELS[value])}
-              </option>
-            ))}
-          </select>
-          <label className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="shrink-0">{t("From")}</span>
+            maxLength={120}
+            aria-label={t("Search repairs")}
+            placeholder={t("Reference, name, phone, serial or IMEI")}
+          />
+        </label>
+        <FilterPanel label={t("Filters")} count={filterCount}>
+          <label className="sc-field-line">
+            <span>{t("Priority")}</span>
+            <select
+              aria-label={t("Priority")}
+              value={priority}
+              onChange={(event) => {
+                setPriority(event.target.value);
+                resetPage();
+              }}
+            >
+              <option value="">{t("All priorities")}</option>
+              {CARE_PRIORITIES.map((value) => (
+                <option key={value} value={value}>
+                  {t(CARE_PRIORITY_LABELS[value])}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="sc-field-line">
+            <span>{t("Device category")}</span>
+            <select
+              aria-label={t("Device category")}
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                resetPage();
+              }}
+            >
+              <option value="">{t("All categories")}</option>
+              {categories.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {lang === "ar" ? item.name_ar : item.name_en}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="sc-field-line">
+            <span>{t("From")}</span>
             <input
               type="date"
+              className="cr-input"
               value={from}
               max={to || undefined}
               onChange={(event) => {
                 setFrom(event.target.value);
                 resetPage();
               }}
-              className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 text-[12px] text-foreground"
             />
           </label>
-          <label className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
-            <span className="shrink-0">{t("To")}</span>
+          <label className="sc-field-line">
+            <span>{t("To")}</span>
             <input
               type="date"
+              className="cr-input"
               value={to}
               min={from || undefined}
               onChange={(event) => {
                 setTo(event.target.value);
                 resetPage();
               }}
-              className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 text-[12px] text-foreground"
             />
           </label>
+          <label className="sc-field-line cr-only-phone">
+            <span>{t("Sort repairs")}</span>
+            <select
+              aria-label={t("Sort repairs")}
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as CareSort);
+                resetPage();
+              }}
+            >
+              {SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {t(CARE_SORT_LABELS[value])}
+                </option>
+              ))}
+            </select>
+          </label>
+          {filterCount ? (
+            <button type="button" className="sc-btn" onClick={clearFilters}>
+              {t("Clear filters")}
+            </button>
+          ) : null}
+        </FilterPanel>
+        <div className="sc-only-wide">
+          <FilterSelect
+            label={t("Sort repairs")}
+            value={sort}
+            options={SORTS.map((value) => ({ value, label: t(CARE_SORT_LABELS[value]) }))}
+            onChange={(value) => {
+              setSort(value);
+              resetPage();
+            }}
+          />
         </div>
+      </div>
 
-        {pending ? (
-          <div
-            role="status"
-            className="flex items-center gap-2 border-b border-border px-5 py-4 text-sm text-muted-foreground"
-          >
-            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-            {t("Loading repairs…")}
-          </div>
-        ) : null}
-        {error ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-          >
-            <span className="min-w-0 flex-1 break-words">{error}</span>
+      {error ? (
+        <CareNotice
+          tone="bad"
+          action={
             <button
               type="button"
               disabled={pending}
               onClick={() => void load(true)}
-              className="dashboard-button"
+              className="sc-link"
             >
               {t("Retry")}
             </button>
-          </div>
-        ) : null}
+          }
+        >
+          {error}
+        </CareNotice>
+      ) : null}
+      {pending ? (
+        <p role="status" className={rows.length ? "sr-only" : "sc-box cr-loading"}>
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          {t("Loading repairs…")}
+        </p>
+      ) : null}
 
-        <div className="overflow-x-auto" aria-busy={pending}>
-          <DashboardResponsiveTable>
-            <table className="w-full min-w-[880px] text-start">
-              <thead className="bg-muted/40">
-                <tr className="border-b border-border text-[10px] uppercase tracking-[.12em] text-slate-400">
-                  <th className="px-5 py-3 text-start">{t("Reference")}</th>
-                  <th className="px-3 py-3 text-start">{t("Device")}</th>
-                  <th className="px-3 py-3 text-start">{t("Customer")}</th>
-                  <th className="px-3 py-3 text-start">{t("Status")}</th>
-                  <th className="px-3 py-3 text-start">{t("Priority")}</th>
-                  <th className="px-3 py-3 text-start">{t("Technician")}</th>
-                  <th className="px-5 py-3 text-start">{t("Created on")}</th>
+      {rows.length ? (
+        <div className="sc-box sc-table-box cr-edge">
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("Reference")}</th>
+                  <th scope="col">{t("Device")}</th>
+                  <th scope="col">{t("Customer")}</th>
+                  <th scope="col">{t("Status")}</th>
+                  <th scope="col">{t("Priority")}</th>
+                  <th scope="col">{t("Technician")}</th>
+                  <th scope="col">{t("Created on")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    onClick={() => navigate(careRepairHref(row.id))}
-                    className="cursor-pointer border-b border-border hover:bg-muted max-md:!grid-cols-1"
-                  >
-                    <td className="px-5 py-4">
+                  <tr key={row.id} data-open onClick={() => navigate(careRepairHref(row.id))}>
+                    <td>
                       <Link
                         href={careRepairHref(row.id)}
                         onClick={(event) => event.stopPropagation()}
-                        className="whitespace-nowrap font-mono text-[12px] font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        dir="ltr"
+                        className="sc-row-button w-fit"
                       >
-                        {row.reference}
+                        <bdi dir="ltr">{row.reference}</bdi>
                       </Link>
                     </td>
-                    <td className="px-3 py-4 text-[12px] font-semibold text-foreground md:max-w-[240px]">
+                    <td className="max-w-[260px]">
                       <span className="line-clamp-2 break-words">
                         {careDeviceLabel(row.device, lang)}
                       </span>
                     </td>
-                    <td className="px-3 py-4 text-[12px] text-muted-foreground md:max-w-[200px]">
-                      <span className="line-clamp-2 break-words">{row.contact_name}</span>
+                    <td className="max-w-[220px]">
+                      <bdi className="line-clamp-2 break-words">{row.contact_name}</bdi>
                     </td>
-                    <td className="px-3 py-4">
+                    <td>
                       <CareStatusBadge status={row.status} />
                     </td>
-                    <td className="px-3 py-4">
+                    <td>
                       <CarePriorityBadge priority={row.priority} />
                     </td>
-                    <td className="px-3 py-4 text-[12px] text-muted-foreground">
-                      {technician(row.assigned_technician_id)}
+                    <td className="sc-ink2">
+                      <bdi>{technician(row.assigned_technician_id)}</bdi>
                     </td>
-                    <td className="px-5 py-4 text-[11px] text-muted-foreground">
-                      {formatDate(row.created_at)}
-                    </td>
+                    <td className="sc-ink2 whitespace-nowrap">{formatDate(row.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </DashboardResponsiveTable>
+          </div>
+          <ul className="cr-rows lg:hidden">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <Link href={careRepairHref(row.id)}>
+                  <span className="sc-card-row">
+                    <span className="grow sc-one-line sc-strong">
+                      <bdi>{careDeviceLabel(row.device, lang)}</bdi>
+                    </span>
+                    <CareStatusBadge status={row.status} />
+                  </span>
+                  <span className="sc-card-row mt-1">
+                    <span className="grow sc-sub-line">
+                      <bdi>{row.contact_name}</bdi> · <bdi dir="ltr">{row.reference}</bdi>
+                      <br />
+                      {formatDate(row.created_at)} ·{" "}
+                      {row.assigned_technician_id ? (
+                        <bdi>{technician(row.assigned_technician_id)}</bdi>
+                      ) : (
+                        t("Not assigned")
+                      )}
+                    </span>
+                    <CarePriorityBadge priority={row.priority} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
+      ) : null}
 
-        {!rows.length && !pending && !error ? (
-          <div className="px-6 py-14 text-center">
-            <Wrench className="mx-auto size-8 text-slate-300" aria-hidden="true" />
-            <div className="mt-3 text-sm font-bold text-foreground">
+      {!rows.length && !pending && !error ? (
+        <div className="sc-box sc-empty">
+          <Wrench className="size-8" aria-hidden="true" />
+          <div>
+            <h2 className="sc-side-title">
               {filtered ? t("No repairs match these filters.") : t("No repairs at this stage.")}
-            </div>
-            <div className="mx-auto mt-1 max-w-md text-[12px] text-muted-foreground">
-              {t("Devices received at the counter and customer requests appear here.")}
-            </div>
-            {filtered ? (
-              <button
-                type="button"
-                className="dashboard-button mt-4"
-                onClick={() => {
-                  setSearch("");
-                  setPriority("");
-                  setCategory("");
-                  setFrom("");
-                  setTo("");
-                  resetPage();
-                }}
-              >
-                {t("Clear filters")}
-              </button>
-            ) : null}
+            </h2>
+            <p>{t("Devices received at the counter and customer requests appear here.")}</p>
           </div>
-        ) : null}
+          {filtered ? (
+            <button type="button" className="sc-btn" onClick={clearFilters}>
+              {t("Clear filters")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
-        <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3">
-          <span className="text-[11px] text-muted-foreground">
-            {t("Page")} {page.toLocaleString(locale)} / {totalPages.toLocaleString(locale)} ·{" "}
-            {(active?.total ?? 0).toLocaleString(locale)} {t("repairs")}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label={t("Previous page")}
-              disabled={pending || page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-              className="dashboard-button"
-            >
-              <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={t("Next page")}
-              disabled={pending || page >= totalPages}
-              onClick={() => setPage((value) => value + 1)}
-              className="dashboard-button"
-            >
-              <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
-          </div>
+      <div className="sc-foot">
+        <span>
+          {t("Page")} {page.toLocaleString(locale)} / {totalPages.toLocaleString(locale)} ·{" "}
+          {(active?.total ?? 0).toLocaleString(locale)} {t("repairs")}
+        </span>
+        <div className="sc-foot-end">
+          <button
+            type="button"
+            aria-label={t("Previous page")}
+            disabled={pending || page <= 1}
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+            className="sc-btn is-icon"
+          >
+            <ChevronLeft className="dashboard-directional" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={t("Next page")}
+            disabled={pending || page >= totalPages}
+            onClick={() => setPage((value) => value + 1)}
+            className="sc-btn is-icon"
+          >
+            <ChevronRight className="dashboard-directional" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>

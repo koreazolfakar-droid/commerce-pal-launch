@@ -9,10 +9,10 @@
   --sc-list-line: var(--color-border);
   --sc-list-ink: var(--color-foreground);
   --sc-list-quiet: var(--color-muted-foreground);
-  --sc-list-accent: var(--color-primary);
+  --sc-list-accent: var(--color-foreground);
   background: var(--color-card);
   border: 1px solid var(--sc-list-line);
-  border-radius: 0.75rem;
+  border-radius: var(--pro-radius-card, 0.75rem);
   overflow: hidden;
   padding: 0;
   box-shadow: none;
@@ -93,8 +93,8 @@
   text-align: center;
 }
 .dashboard-theme-scope .sc-list-tab.is-active .sc-list-tab-count {
-  background: color-mix(in oklab, var(--sc-list-accent) 12%, transparent);
-  color: var(--sc-list-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
 }
 
 /* Toolbar: search first, then compact filters, then saved views. */

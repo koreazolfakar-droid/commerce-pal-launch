@@ -1,70 +1,229 @@
+import { Loader2, Percent } from "lucide-react";
 import { useRef, useState } from "react";
+import { NumberChoice } from "@/dashboard/components/homepage/fields";
+import Dialog from "@/dashboard/components/page/Dialog";
+import {
+  loadDealVariants,
+  saveDealVariantPrice,
+  type DealVariant,
+} from "@/dashboard/data/dealPricing";
 import { useLanguage } from "@/dashboard/i18n";
+import { formatMoney } from "@/dashboard/lib/format";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import { calculateDealPrice } from "@/lib/dealsSelection";
-import { loadDealVariants, saveDealVariantPrice, type DealVariant } from "@/dashboard/data/dealPricing";
 
-export function DealPriceEditor({ productId, onSaved }: { productId: string; onSaved: () => void }) {
+/** The discount of one product: a button in its row, and a window with the sums. */
+export function DealPriceEditor({
+  productId,
+  productName,
+  onSaved,
+}: {
+  productId: string;
+  productName: string;
+  onSaved: () => void;
+}) {
   const { lang } = useLanguage();
-  const label = (en: string, ar: string) => lang === "ar" ? ar : en;
+  const label = (en: string, ar: string) => (lang === "ar" ? ar : en);
   const [open, setOpen] = useState(false);
   const [variants, setVariants] = useState<DealVariant[]>([]);
   const [variantId, setVariantId] = useState("");
   const [percent, setPercent] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "loading" | "saving">("");
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
   const lock = useRef(false);
   const variant = variants.find((item) => item.id === variantId);
-  const preview = variant ? calculateDealPrice(variant.price, variant.compareAt, Number(percent)) : null;
-  const money = (amount: number) => "$" + amount.toFixed(2);
-  const input = "min-h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground";
-  const button = "inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-50";
+  const preview = variant
+    ? calculateDealPrice(variant.price, variant.compareAt, Number(percent))
+    : null;
+
   async function load() {
     if (lock.current) return;
     lock.current = true;
-    setBusy(true); setOpen(true); setError(""); setSaved(false);
+    setBusy("loading");
+    setOpen(true);
+    setError("");
     try {
       const rows = await loadDealVariants(productId);
       setVariants(rows);
       setVariantId(rows.length === 1 ? rows[0]!.id : "");
       setPercent("");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-    finally { lock.current = false; setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      lock.current = false;
+      setBusy("");
+    }
   }
+
   async function apply() {
     if (lock.current || !variant || !preview) return;
     lock.current = true;
-    setBusy(true); setError(""); setSaved(false);
+    setBusy("saving");
+    setError("");
     try {
       await saveDealVariantPrice(productId, variant, Number(percent));
-      setSaved(true);
-      setVariants([]); setVariantId(""); setPercent("");
+      toast.success("Price saved to the catalog.");
+      setVariants([]);
+      setVariantId("");
+      setPercent("");
+      setOpen(false);
       onSaved();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-    finally { lock.current = false; setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      lock.current = false;
+      setBusy("");
+    }
   }
+
   return (
-    <div className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-3">
-      {!open && <button type="button" className={button + " w-full"} onClick={() => void load()}>{label("Set discount (%)", "تحديد نسبة الخصم (%)")}</button>}
-      {open && <>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">{label("Discount price", "سعر العرض")}</h3>
-          <button type="button" className={button} disabled={busy} onClick={() => setOpen(false)}>{label("Close", "إغلاق")}</button>
-        </div>
-        {busy && <p role="status" className="text-xs text-muted-foreground">{label("Working…", "جارٍ التنفيذ…")}</p>}
-        {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
-        {saved && <p role="status" className="text-sm text-success">{label("Price saved to the catalog.", "تم حفظ السعر في الكتالوج.")}</p>}
-        {!busy && !variants.length && <button type="button" className={button} onClick={() => void load()}>{label("Reload prices", "إعادة تحميل الأسعار")}</button>}
-        {variants.length > 1 && <label className="grid gap-1 text-sm">{label("Choose variant", "اختر إصدار المنتج")}<select className={input} value={variantId} disabled={busy} onChange={(e) => { setVariantId(e.target.value); setPercent(""); }}><option value="">{label("Select variant", "اختر إصداراً")}</option>{variants.map((item) => <option key={item.id} value={item.id}>{item.title} · {money(item.price)}</option>)}</select></label>}
-        {variant && <>
-          <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground"><span>{label("Current price", "السعر الحالي")}</span><strong className="text-foreground">{money(variant.price)}</strong></div>
-          <label className="grid gap-1 text-sm font-medium">{label("Discount percentage (%)", "نسبة الخصم (%)")}<input type="number" min="0.01" max="99.99" step="0.01" inputMode="decimal" className={input} value={percent} disabled={busy} placeholder="10" onChange={(e) => setPercent(e.target.value)} /></label>
-          <div className="flex flex-wrap gap-2">{[5, 10, 15, 20, 25].map((value) => <button type="button" key={value} className={button} disabled={busy} aria-pressed={Number(percent) === value} onClick={() => setPercent(String(value))}>{value}%</button>)}</div>
-          {preview && <div aria-live="polite" className="space-y-1 rounded-lg border border-border bg-card p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><span>{label("Original price", "السعر الأصلي")}</span><del>{money(preview.original)}</del></div><div className="flex flex-wrap justify-between gap-2 font-semibold"><span>{label("New price", "السعر الجديد")}</span><strong className="text-success">{money(preview.price)}</strong></div><div className="flex flex-wrap justify-between gap-2 text-muted-foreground"><span>{label("Customer saves", "توفير الزبون")}</span><span>{money(preview.savings)}</span></div></div>}
-          <p className="text-xs text-muted-foreground">{label("Apply changes the actual catalog price immediately. Ending the homepage schedule does not restore it.", "التطبيق يغيّر سعر الكتالوج الفعلي فوراً. انتهاء جدولة الصفحة الرئيسية لا يعيد السعر تلقائياً.")}</p>
-          <button type="button" disabled={busy || !preview} onClick={() => void apply()} className="min-h-11 w-full rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">{label("Apply discount", "تطبيق الخصم")}</button>
-        </>}
-      </>}
-    </div>
+    <>
+      <button
+        type="button"
+        className="sc-btn hp-deal-discount"
+        aria-label={`${label("Set discount (%)", "تحديد نسبة الخصم (%)")}: ${productName}`}
+        onClick={() => void load()}
+      >
+        <Percent aria-hidden="true" />
+        <span>{label("Discount", "الخصم")}</span>
+      </button>
+      {open ? (
+        <Dialog
+          title={label("Discount price", "سعر العرض")}
+          subtitle={<bdi>{productName}</bdi>}
+          busy={busy === "saving"}
+          typed={Boolean(percent)}
+          onClose={() => setOpen(false)}
+          footer={
+            <>
+              <button
+                type="button"
+                className="sc-btn is-tall"
+                disabled={busy === "saving"}
+                onClick={() => setOpen(false)}
+              >
+                {label("Cancel", "إلغاء")}
+              </button>
+              <button
+                type="button"
+                className="sc-btn is-tall is-primary"
+                disabled={Boolean(busy) || !preview}
+                aria-busy={busy === "saving"}
+                onClick={() => void apply()}
+              >
+                {busy === "saving" ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {label("Apply discount", "تطبيق الخصم")}
+              </button>
+            </>
+          }
+        >
+          <div className="hp-stack">
+            {busy === "loading" ? (
+              <p role="status" className="sc-muted sc-inline">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                {label("Loading prices…", "عم نحمّل الأسعار…")}
+              </p>
+            ) : null}
+            {error ? (
+              <div role="alert" className="sc-notice" data-tone="bad">
+                <span className="grow">{localizeMessage(error)}</span>
+                <button
+                  type="button"
+                  className="sc-link"
+                  disabled={Boolean(busy)}
+                  onClick={() => void load()}
+                >
+                  {label("Reload prices", "إعادة تحميل الأسعار")}
+                </button>
+              </div>
+            ) : null}
+            {!busy && !error && !variants.length ? (
+              <p className="sc-muted">
+                {label(
+                  "This product has no active version to price.",
+                  "ما في نسخة نشطة من هالمنتج لتسعيرها.",
+                )}
+              </p>
+            ) : null}
+            {variants.length > 1 ? (
+              <label className="hp-field">
+                <span>{label("Choose variant", "اختر إصدار المنتج")}</span>
+                <select
+                  value={variantId}
+                  disabled={Boolean(busy)}
+                  onChange={(event) => {
+                    setVariantId(event.target.value);
+                    setPercent("");
+                  }}
+                >
+                  <option value="">{label("Select variant", "اختر إصداراً")}</option>
+                  {variants.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title} · {formatMoney(item.price)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {variant ? (
+              <>
+                <label className="hp-field">
+                  <span>{label("Discount percentage (%)", "نسبة الخصم (%)")}</span>
+                  <input
+                    type="number"
+                    min="0.01"
+                    max="99.99"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={percent}
+                    disabled={Boolean(busy)}
+                    placeholder="10"
+                    onChange={(event) => setPercent(event.target.value)}
+                  />
+                </label>
+                <NumberChoice
+                  label={label("Common discounts", "خصومات شائعة")}
+                  values={[5, 10, 15, 20, 25]}
+                  suffix="%"
+                  value={Number(percent)}
+                  disabled={Boolean(busy)}
+                  onChange={(value) => setPercent(String(value))}
+                />
+                <dl className="hp-sums" aria-live="polite">
+                  <div>
+                    <dt>{label("Current price", "السعر الحالي")}</dt>
+                    <dd>{formatMoney(variant.price)}</dd>
+                  </div>
+                  {preview ? (
+                    <>
+                      <div>
+                        <dt>{label("Original price", "السعر الأصلي")}</dt>
+                        <dd>
+                          <del>{formatMoney(preview.original)}</del>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{label("Customer saves", "توفير الزبون")}</dt>
+                        <dd>{formatMoney(preview.savings)}</dd>
+                      </div>
+                      <div className="is-total">
+                        <dt>{label("New price", "السعر الجديد")}</dt>
+                        <dd>{formatMoney(preview.price)}</dd>
+                      </div>
+                    </>
+                  ) : null}
+                </dl>
+                <p className="sc-notice">
+                  {label(
+                    "Apply changes the actual catalog price immediately. Ending the homepage schedule does not restore it.",
+                    "التطبيق بيغيّر سعر الكتالوج الفعلي فوراً. لما تخلص جدولة العروض ما بيرجع السعر لحالو.",
+                  )}
+                </p>
+              </>
+            ) : null}
+          </div>
+        </Dialog>
+      ) : null}
+    </>
   );
 }

@@ -16,7 +16,7 @@ import {
   RotateCwSquare,
   WandSparkles,
 } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 
 /** Changes one or more values; `tag` groups one slider pull into one undo step. */
 type Edit = (patch: Partial<EditState>, tag?: string) => void;
@@ -25,9 +25,6 @@ export type SizeEdit = (
   patch: Partial<Pick<EditState, "zoom" | "fit" | "padding">>,
   tag?: string,
 ) => void;
-
-const BUTTON =
-  "flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-45";
 
 function Slider({
   label,
@@ -49,7 +46,7 @@ function Slider({
 }) {
   const { onChange, ...limits } = range;
   return (
-    <label className="grid min-h-11 grid-cols-[5.25rem_minmax(0,1fr)_3.25rem] items-center gap-3 text-[13px] font-medium text-foreground">
+    <label className="te-slider">
       <span>{label}</span>
       <input
         type="range"
@@ -57,12 +54,15 @@ function Slider({
         dir={physical ? "ltr" : undefined}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="h-11 w-full min-w-0 touch-none accent-primary disabled:opacity-45"
+        className="te-range"
+        style={
+          {
+            "--at": `${((value - limits.min) / (limits.max - limits.min)) * 100}%`,
+          } as CSSProperties
+        }
         {...limits}
       />
-      <output dir="ltr" className="text-end tabular-nums text-muted-foreground">
-        {display}
-      </output>
+      <output dir="ltr">{display}</output>
     </label>
   );
 }
@@ -86,17 +86,10 @@ function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex min-h-11 w-full items-center justify-between gap-3 text-start text-[13px] font-medium text-foreground disabled:opacity-45"
+      className="te-row"
     >
       <span>{label}</span>
-      <span
-        aria-hidden="true"
-        className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-          checked ? "justify-end bg-primary" : "justify-start bg-input"
-        }`}
-      >
-        <span className="size-5 rounded-full bg-white shadow-sm" />
-      </span>
+      <i aria-hidden="true" className="te-switch" />
     </button>
   );
 }
@@ -119,21 +112,16 @@ function NumberField({
   const [draft, setDraft] = useState<string | null>(null);
   const shown = String(Math.round(value * 10) / 10);
   const set = (next: number) => onChange(Math.min(max, Math.max(min, next)));
-  const step = "grid h-11 w-11 shrink-0 place-items-center text-foreground hover:bg-muted";
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3 text-[13px] font-medium text-foreground">
+    <div className="te-row">
       <span>{label}</span>
-      <div
-        dir="ltr"
-        className="flex items-center overflow-hidden rounded-lg border border-border bg-card"
-      >
+      <div dir="ltr" className="te-number">
         <button
           type="button"
-          className={step}
           aria-label={`${t("Less")}: ${label}`}
           onClick={() => set(Math.round(value) - 1)}
         >
-          <Minus className="size-4" aria-hidden="true" />
+          <Minus aria-hidden="true" />
         </button>
         <input
           type="number"
@@ -146,15 +134,13 @@ function NumberField({
               set(event.target.valueAsNumber);
           }}
           onBlur={() => setDraft(null)}
-          className="h-11 w-14 border-x border-border bg-transparent text-center tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         />
         <button
           type="button"
-          className={step}
           aria-label={`${t("More")}: ${label}`}
           onClick={() => set(Math.round(value) + 1)}
         >
-          <Plus className="size-4" aria-hidden="true" />
+          <Plus aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -173,18 +159,13 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex min-w-0 flex-1 rounded-lg bg-muted p-0.5">
+    <div role="group" aria-label={label} className="te-choice sc-seg">
       {options.map((option) => (
         <button
           key={option.id}
           type="button"
           aria-pressed={value === option.id}
           onClick={() => onChange(option.id)}
-          className={`h-10 min-w-0 flex-1 rounded-[7px] px-2 text-[13px] font-semibold transition-colors ${
-            value === option.id
-              ? "bg-card text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
         >
           {option.label}
         </button>
@@ -204,13 +185,10 @@ function FineTuning({ children }: { children: ReactNode }) {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="flex min-h-11 w-full items-center justify-between text-[13px] font-medium text-muted-foreground hover:text-foreground"
+        className="te-row te-more"
       >
         {t("Fine tuning")}
-        <ChevronDown
-          aria-hidden="true"
-          className={`size-4 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-        />
+        <ChevronDown aria-hidden="true" />
       </button>
       <div id={id} hidden={!open} className="space-y-1.5 pb-1">
         {children}
@@ -240,8 +218,8 @@ export function SizeTool({
   return (
     <div>
       <div className="flex gap-2">
-        <button type="button" onClick={onArrange} className={`${BUTTON} flex-1`}>
-          <WandSparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <button type="button" onClick={onArrange} className="te-button flex-1">
+          <WandSparkles aria-hidden="true" />
           {t("Auto arrange")}
         </button>
         {fillsFrame ? null : (
@@ -289,7 +267,7 @@ export function SizeTool({
             onChange={(padding) => onSize({ padding }, "padding")}
           />
         )}
-        <p className="pt-1 text-xs text-muted-foreground">
+        <p className="sc-muted pt-1">
           {t("Saved size:")} <span dir="ltr">{output}</span>
         </p>
       </FineTuning>
@@ -325,9 +303,9 @@ export function RotateTool({
             onClick={run}
             aria-label={t(label)}
             title={t(label)}
-            className={BUTTON}
+            className="te-button"
           >
-            <Icon className="size-5" aria-hidden="true" />
+            <Icon aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -366,12 +344,10 @@ function Swatch({
       aria-pressed={selected}
       title={label}
       onClick={onClick}
-      className="grid size-11 shrink-0 place-items-center rounded-full"
+      className="te-swatch"
     >
       <span
-        className={`size-8 rounded-full border border-foreground/20 ${
-          selected ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""
-        }`}
+        className={`te-dot ${selected ? "is-chosen" : ""}`}
         style={
           color
             ? { background: color }
@@ -415,7 +391,7 @@ export function BackgroundTool({
         onChange={(removeBackground) => edit({ removeBackground })}
       />
       {flat ? null : (
-        <p className="pb-2 text-xs leading-5 text-muted-foreground">
+        <p className="sc-muted pb-2">
           {background.kind === "transparent"
             ? t("This picture already has a transparent background.")
             : t(
@@ -441,7 +417,7 @@ export function BackgroundTool({
           />
         </>
       ) : null}
-      <div className="flex min-h-11 items-center justify-between gap-2 text-[13px] font-medium text-foreground">
+      <div className="te-row">
         <span>{t("Colour behind")}</span>
         <div className="flex items-center">
           {presets.map((preset) => (
@@ -453,14 +429,9 @@ export function BackgroundTool({
               onClick={() => edit({ fill: preset.color })}
             />
           ))}
-          <label
-            title={t("Pick a colour")}
-            className="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-full focus-within:outline-2 focus-within:outline-ring"
-          >
+          <label title={t("Pick a colour")} className="te-swatch">
             <span
-              className={`size-8 rounded-full border border-foreground/20 ${
-                custom ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""
-              }`}
+              className={`te-dot ${custom ? "is-chosen" : ""}`}
               style={{
                 background: custom
                   ? (state.fill ?? undefined)
@@ -472,7 +443,7 @@ export function BackgroundTool({
               aria-label={t("Pick a colour")}
               value={state.fill ?? "#ffffff"}
               onChange={(event) => edit({ fill: event.target.value }, "fill")}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              className="te-swatch-input"
             />
           </label>
         </div>

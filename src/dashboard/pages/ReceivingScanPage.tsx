@@ -1,10 +1,10 @@
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Check, RefreshCw, ScanLine, X } from "lucide-react";
+import { ChevronRight, RefreshCw, ScanLine } from "lucide-react";
 import { toast } from "@/dashboard/lib/toast";
 import { useLocation } from "wouter";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
-import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import RecordPage, { RecordCard, RecordSkeleton } from "@/dashboard/components/orders/RecordPage";
+import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
 import { ExceptionList } from "@/dashboard/components/receiving/ExceptionList";
 import { DismissExceptionDialog } from "@/dashboard/components/receiving/ScanDialogs";
 import { ScanSession } from "@/dashboard/components/receiving/ScanSession";
@@ -19,10 +19,11 @@ import {
   type ScanException,
 } from "@/dashboard/data/receivingScan";
 import { useLanguage } from "@/dashboard/i18n";
-import { dashboardLocale } from "@/dashboard/lib/format";
+import { formatDayMonth } from "@/dashboard/lib/format";
 import { scanErrorMessage } from "@/dashboard/lib/receivingScan";
-
-const panel = "rounded-2xl border border-border bg-card p-4 text-card-foreground sm:p-5";
+import "@/dashboard/styles/order-detail.css";
+import "@/dashboard/styles/purchase-orders.css";
+import "@/dashboard/styles/receiving.css";
 
 export default function ReceivingScanPage({ purchaseOrderId }: { purchaseOrderId?: string }) {
   return purchaseOrderId ? (
@@ -89,142 +90,173 @@ function ReceivingScanHome() {
   }
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Commerce / Receiving"
+    <>
+      <RecordPage
         title={L("Scan & Receive", "امسح واستلم")}
-        description={L(
+        onBack={() => navigate("/dashboard/receiving")}
+        backLabel={L("Back to receiving", "العودة للاستلام")}
+        busy={loading}
+        meta={L(
           "Choose the order that arrived, then scan each item.",
-          "اختر الطلب الذي وصل، ثم امسح كل قطعة.",
+          "اختار الطلب اللي وصل، وامسح كل قطعة.",
         )}
+        menuLabel={L("More", "المزيد")}
+        menu={[
+          {
+            key: "refresh",
+            label: L("Refresh", "تحديث"),
+            icon: RefreshCw,
+            disabled: loading,
+            onSelect: () => void load(),
+          },
+        ]}
       >
-        <button
-          type="button"
-          className="dashboard-button"
-          disabled={loading}
-          onClick={() => void load()}
-        >
-          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          {L("Refresh", "تحديث")}
-        </button>
-      </PageHeader>
+        {error ? (
+          <div className="sc-notice" data-tone={orders ? undefined : "bad"} role="alert">
+            <span className="grow">{error}</span>
+            <button
+              type="button"
+              className="sc-link"
+              disabled={loading}
+              onClick={() => void load()}
+            >
+              {L("Retry", "إعادة المحاولة")}
+            </button>
+          </div>
+        ) : null}
 
-      {error ? (
-        <div className="mb-4">
-          <DashboardLoadError message={error} onRetry={() => void load()} busy={loading} />
-        </div>
-      ) : null}
-
-      <div className="grid gap-4">
-        <section className={panel} aria-label={L("Open orders", "الطلبات المفتوحة")}>
-          <h2 className="text-base font-semibold">{L("Open orders", "الطلبات المفتوحة")}</h2>
-          {orders === null && !error ? (
-            <div className="mt-3 h-24 animate-pulse rounded-lg bg-muted" aria-busy="true" />
-          ) : orders?.length ? (
-            <ul className="mt-2 divide-y divide-border">
-              {orders.map((order) => (
-                <li key={order.id}>
+        {orders === null ? (
+          error ? null : (
+            <RecordSkeleton label={L("Loading open orders", "جارٍ تحميل الطلبات المفتوحة")} />
+          )
+        ) : (
+          <div className="sc-od-grid rc-scan-home">
+            <RecordCard
+              title={L("Open orders", "الطلبات المفتوحة")}
+              aside={<span className="sc-muted">{orders.length}</span>}
+              flush
+            >
+              {orders.length ? (
+                <ul className="rc-open">
+                  {orders.map((order) => (
+                    <li key={order.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/receiving-scan/${order.id}`)}
+                      >
+                        <ScanLine aria-hidden="true" />
+                        <span className="grow">
+                          <bdi className="sc-strong">{order.supplierName}</bdi>
+                          <span className="sc-sub-line">
+                            <bdi dir="ltr">{order.poNumber}</bdi>
+                            {order.expectedAt
+                              ? ` · ${L("expected", "متوقع")} ${formatDayMonth(order.expectedAt, lang)}`
+                              : ""}
+                          </span>
+                        </span>
+                        {order.status === "partially_received" ? (
+                          <PurchaseOrderStatus status={order.status} />
+                        ) : null}
+                        <ChevronRight className="dashboard-directional" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="sc-empty">
+                  <ScanLine className="size-8" aria-hidden="true" />
+                  <p>
+                    {L(
+                      "No order is waiting for delivery. Issue a purchase order first.",
+                      "ما في طلب ناطر توصيل. أصدر أمر شراء أول.",
+                    )}
+                  </p>
                   <button
                     type="button"
-                    onClick={() => navigate(`/dashboard/receiving-scan/${order.id}`)}
-                    className="flex min-h-16 w-full items-center gap-3 py-3 text-start hover:bg-muted/60"
+                    className="sc-btn"
+                    onClick={() => navigate("/dashboard/purchase-orders")}
                   >
-                    <ScanLine className="size-5 shrink-0 text-primary" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words text-sm font-semibold">
-                        <bdi>{order.supplierName}</bdi>
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        <bdi>{order.poNumber}</bdi>
-                        {order.expectedAt
-                          ? ` · ${L("expected", "متوقع")} ${new Date(order.expectedAt).toLocaleDateString(dashboardLocale(lang), { day: "numeric", month: "short" })}`
-                          : ""}
-                        {order.status === "partially_received"
-                          ? ` · ${L("partly received", "مستلم جزئياً")}`
-                          : ""}
-                      </span>
-                    </span>
-                    <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                    {L("Open purchase orders", "افتح أوامر الشراء")}
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : orders ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {L(
-                "No order is waiting for delivery. Issue a purchase order first.",
-                "لا يوجد طلب بانتظار التسليم. أصدر طلب شراء أولاً.",
+                </div>
               )}
-            </p>
-          ) : null}
-        </section>
+            </RecordCard>
 
-        {barcodes.length ? (
-          <section className={panel}>
-            <h2 className="text-base font-semibold">
-              {L("Codes waiting for approval", "أكواد بانتظار الموافقة")}
-            </h2>
-            <ul className="mt-2 divide-y divide-border">
-              {barcodes.map((barcode) => (
-                <li key={barcode.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1 basis-52 text-sm">
-                    <p className="font-mono font-semibold">
-                      <bdi>{barcode.code}</bdi>
-                    </p>
-                    <p className="break-words">{barcode.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {L(`${barcode.unitsPerScan} per scan`, `${barcode.unitsPerScan} بالمسحة`)}
-                      {barcode.packageLabel ? ` · ${barcode.packageLabel}` : ""}
-                      {` · ${barcode.supplierName ?? L("all suppliers", "كل المورّدين")}`}
-                    </p>
-                  </div>
-                  {isAdmin ? (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="dashboard-button dashboard-button-primary"
-                        disabled={reviewing !== ""}
-                        onClick={() => void review(barcode, "approved")}
-                      >
-                        <Check className="size-4" aria-hidden="true" />
-                        {L("Approve", "موافقة")}
-                      </button>
-                      <button
-                        type="button"
-                        className="dashboard-button"
-                        disabled={reviewing !== ""}
-                        onClick={() => void review(barcode, "rejected")}
-                      >
-                        <X className="size-4" aria-hidden="true" />
-                        {L("Refuse", "رفض")}
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {L("Waiting for an admin", "بانتظار المدير")}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {exceptions.length ? (
-          <section className={panel}>
-            <h2 className="text-base font-semibold">
-              {L("Refused items to follow up", "عناصر مرفوضة للمتابعة")}
-            </h2>
-            <ExceptionList
-              items={exceptions}
-              showOrder
-              onDismiss={setClosing}
-              onOpenOrder={(item) => navigate(`/dashboard/receiving-scan/${item.poId}`)}
-            />
-          </section>
-        ) : null}
-      </div>
-
+            {barcodes.length || exceptions.length ? (
+              <div className="sc-od-col">
+                {barcodes.length ? (
+                  <RecordCard
+                    title={L("Codes waiting for approval", "أكواد بانتظار الموافقة")}
+                    flush
+                  >
+                    <ul className="rc-items">
+                      {barcodes.map((barcode) => (
+                        <li key={barcode.id}>
+                          <div className="rc-item-top">
+                            <div className="grow">
+                              <bdi dir="ltr" className="sc-strong">
+                                {barcode.code}
+                              </bdi>
+                              <span className="sc-od-line-title" dir="auto">
+                                {barcode.title}
+                              </span>
+                              <span className="sc-sub-line">
+                                {L(
+                                  `${barcode.unitsPerScan} per scan`,
+                                  `${barcode.unitsPerScan} بالمسحة`,
+                                )}
+                                {barcode.packageLabel ? ` · ${barcode.packageLabel}` : ""}
+                                {` · ${barcode.supplierName ?? L("all suppliers", "كل المورّدين")}`}
+                              </span>
+                            </div>
+                            {isAdmin ? (
+                              <div className="rc-item-actions">
+                                <button
+                                  type="button"
+                                  className="sc-btn"
+                                  disabled={reviewing !== ""}
+                                  onClick={() => void review(barcode, "approved")}
+                                >
+                                  {L("Approve", "موافقة")}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="sc-btn is-ghost"
+                                  disabled={reviewing !== ""}
+                                  onClick={() => void review(barcode, "rejected")}
+                                >
+                                  {L("Refuse", "رفض")}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="sc-muted">
+                                {L("Waiting for an admin", "بانتظار المدير")}
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </RecordCard>
+                ) : null}
+                {exceptions.length ? (
+                  <RecordCard
+                    title={L("Refused items to follow up", "عناصر مرفوضة للمتابعة")}
+                    flush
+                  >
+                    <ExceptionList
+                      items={exceptions}
+                      showOrder
+                      onDismiss={setClosing}
+                      onOpenOrder={(item) => navigate(`/dashboard/receiving-scan/${item.poId}`)}
+                    />
+                  </RecordCard>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        )}
+      </RecordPage>
       {closing ? (
         <DismissExceptionDialog
           exception={closing}
@@ -235,6 +267,6 @@ function ReceivingScanHome() {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }

@@ -32,7 +32,7 @@ test("settings no longer pretends to persist mock configuration", () => {
 
 test("account menu uses separate valid action buttons", () => {
   assert.match(app, /aria-haspopup="menu"/);
-  assert.match(app, /navigate\("\/dashboard\/security"\)/);
-  assert.match(app, /navigate\("\/dashboard\/settings"\)/);
+  assert.match(app, /(?:navigate|go)\("\/dashboard\/security"\)/);
+  assert.match(app, /(?:navigate|go)\("\/dashboard\/settings"\)/);
   assert.doesNotMatch(app, /> Profile<\/button>/);
 });

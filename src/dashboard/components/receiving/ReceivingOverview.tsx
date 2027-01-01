@@ -2,29 +2,25 @@ import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PackageCheck, ScanLine } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
-import { dashboardLocale } from "@/dashboard/lib/format";
+import { dashboardLocale, formatDayMonth } from "@/dashboard/lib/format";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
 import type { PurchaseOrderSummary, ReceivingSummary } from "@/dashboard/data/receiving";
-import { purchaseOrderProgress } from "@/dashboard/lib/receivingWorkspace";
+import {
+  isPurchaseOrderOverdue,
+  purchaseOrderProgress,
+  receiptStatusLabel,
+} from "@/dashboard/lib/receivingWorkspace";
 
-/** Receipt state as a dot and a word. Used by the receiving list and receipt detail. */
+const RECEIPT_TONES: Record<string, PillTone> = {
+  draft: "warn",
+  approved: "good",
+  voided: "neutral",
+};
+
+/** Receipt state, the same on the receiving list and on the receipt. */
 export function ReceiptStatus({ status }: { status: string }) {
   const { lang } = useLanguage();
-  const ar = lang === "ar";
-  const label =
-    status === "draft"
-      ? ar
-        ? "بانتظار الاعتماد"
-        : "Awaiting approval"
-      : status === "approved"
-        ? ar
-          ? "معتمد"
-          : "Approved"
-        : status === "voided"
-          ? ar
-            ? "ملغى"
-            : "Voided"
-          : status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ");
-  return <span className={`rc-status is-${status}`}>{label}</span>;
+  return <Pill tone={RECEIPT_TONES[status] ?? "neutral"}>{receiptStatusLabel(status, lang)}</Pill>;
 }
 
 const DAY = 86_400_000;
@@ -90,24 +86,18 @@ export function ReceivedUnitsChart({ receivings }: { receivings: ReceivingSummar
   const title = ar ? "وحدات دخلت المخزون، آخر 30 يوم" : "Units added to stock, last 30 days";
 
   return (
-    <section className="rc-card rc-chart-card" aria-labelledby="rc-intake-title">
-      <div className="rc-card-head is-plain">
-        <div>
-          <h2 id="rc-intake-title" className="rc-card-title">
-            {title}
-          </h2>
-          <div className="rc-card-sub">
-            {ar
-              ? "حسب تاريخ اعتماد الاستلام. الوحدات التالفة لا تدخل المخزون."
-              : "By approval date. Damaged units never enter stock."}
-          </div>
-        </div>
+    <section className="sc-box sc-od-card rc-chart-card" aria-labelledby="rc-intake-title">
+      <div className="sc-od-card-head">
+        <h2 id="rc-intake-title">{title}</h2>
       </div>
       <div className="rc-chart-figure">
-        <span className="rc-chart-value">{integer(data.total)}</span>
         <span
-          className={`rc-chart-change ${change == null || change === 0 ? "" : change > 0 ? "is-up" : "is-down"}`}
+          className="rc-chart-value"
+          title={ar ? "حسب تاريخ الاعتماد، بلا التالف" : "By approval date, without damaged units"}
         >
+          {integer(data.total)}
+        </span>
+        <span className="rc-chart-change">
           {change == null ? (
             ar ? (
               "لا استلام معتمد بالـ 30 يوم اللي قبل"
@@ -243,12 +233,14 @@ export function ReceivedUnitsChart({ receivings }: { receivings: ReceivingSummar
 /** Issued purchase orders still waiting for goods, oldest due date first. */
 export function ReadyToReceive({
   purchaseOrders,
+  busy,
   onReceive,
   onScan,
   onOpenPo,
   onAllPos,
 }: {
   purchaseOrders: PurchaseOrderSummary[];
+  busy: boolean;
   onReceive: (po: PurchaseOrderSummary) => void;
   onScan: (po: PurchaseOrderSummary) => void;
   onOpenPo: (po: PurchaseOrderSummary) => void;
@@ -256,7 +248,6 @@ export function ReadyToReceive({
 }) {
   const { t, lang } = useLanguage();
   const ar = lang === "ar";
-  const locale = dashboardLocale(lang);
   const sorted = useMemo(
     () =>
       [...purchaseOrders].sort((a, b) => {
@@ -267,124 +258,103 @@ export function ReadyToReceive({
     [purchaseOrders],
   );
   const shown = sorted.slice(0, 5);
-  const now = Date.now();
 
   return (
-    <section className="rc-card" aria-labelledby="rc-ready-title">
-      <div className="rc-card-head">
-        <div>
-          <h2 id="rc-ready-title" className="rc-card-title">
-            {ar ? "جاهز للاستلام" : "Ready to receive"}{" "}
-            <span className="rc-count">{purchaseOrders.length}</span>
-          </h2>
-          <div className="rc-card-sub">
-            {ar
-              ? "اختار أمر شراء صادر، أنشئ مسودة استلام، وبعدين اعتمدها ليتحرّك المخزون."
-              : "Pick an issued purchase order, create a receiving draft, then approve it to move stock."}
-          </div>
-        </div>
+    <section className="sc-box sc-od-card" aria-labelledby="rc-ready-title">
+      <div className="sc-od-card-head">
+        <h2 id="rc-ready-title">
+          {ar ? "جاهز للاستلام" : "Ready to receive"}{" "}
+          <span className="sc-muted">{purchaseOrders.length}</span>
+        </h2>
+        {sorted.length > shown.length ? (
+          <button type="button" onClick={onAllPos} className="sc-link">
+            {ar ? "كل أوامر الشراء" : "All purchase orders"}
+          </button>
+        ) : null}
       </div>
-
       {shown.length ? (
         <ul className="rc-queue">
           {shown.map((po) => {
             const progress = purchaseOrderProgress(po);
-            const expected = po.expectedAt ? new Date(po.expectedAt) : null;
-            const overdue = expected != null && expected.getTime() < now;
+            const overdue = isPurchaseOrderOverdue(po);
             return (
-              <li key={po.id} className="rc-queue-row">
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onOpenPo(po)}
-                    className="rc-link rc-queue-po"
-                  >
-                    {po.poNumber}
+              <li key={po.id}>
+                <div className="rc-queue-name">
+                  <button type="button" onClick={() => onOpenPo(po)} className="sc-row-button">
+                    <bdi dir="ltr">{po.poNumber}</bdi>
                   </button>
-                  <div className="rc-queue-meta">
+                  <span className="sc-sub-line">
                     <bdi>{po.supplierName}</bdi>
-                    {expected ? (
-                      <span className={overdue ? "rc-overdue" : ""}>
-                        {overdue ? `${t("Overdue")} · ` : ar ? "متوقّع " : "Due "}
-                        {expected.toLocaleDateString(locale, { month: "short", day: "numeric" })}
-                      </span>
-                    ) : (
-                      <span>{ar ? "بدون تاريخ تسليم" : "No delivery date"}</span>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <div className="rc-progress-label">
-                    <span>
-                      {ar
-                        ? `${po.remainingUnits.toLocaleString(locale)} متبقّي من ${po.expectedUnits.toLocaleString(locale)}`
-                        : `${po.remainingUnits.toLocaleString(locale)} of ${po.expectedUnits.toLocaleString(locale)} left`}
+                    {" · "}
+                    <span className={overdue ? "sc-bad" : undefined}>
+                      {po.expectedAt
+                        ? formatDayMonth(po.expectedAt, lang)
+                        : ar
+                          ? "بلا موعد"
+                          : "No delivery date"}
+                      {overdue ? ` · ${t("Overdue")}` : ""}
                     </span>
-                    <span>{progress}%</span>
-                  </div>
-                  <div
-                    className="rc-progress"
-                    role="progressbar"
-                    aria-label={t("Receiving progress")}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={progress}
-                  >
-                    <span style={{ width: `${progress}%` }} />
-                  </div>
+                  </span>
                 </div>
-                <div className="rc-queue-actions">
+                <span
+                  className="sc-pu-progress"
+                  role="progressbar"
+                  aria-label={`${t("Receiving progress")} · ${po.poNumber}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                  title={`${t("Remaining")}: ${po.remainingUnits}`}
+                >
+                  <span className="sc-bar">
+                    <i style={{ inlineSize: `${progress}%` }} />
+                  </span>
+                  <span>
+                    {po.receivedUnits} {t("of")} {po.expectedUnits}
+                  </span>
+                </span>
+                <span className="rc-queue-actions">
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => onScan(po)}
-                    className="dashboard-button"
+                    className="sc-btn is-icon is-ghost"
                     aria-label={`${ar ? "امسح واستلم" : "Scan & receive"} ${po.poNumber}`}
+                    title={ar ? "امسح واستلم" : "Scan & receive"}
                   >
-                    <ScanLine className="size-3.5" />
-                    {ar ? "مسح" : "Scan"}
+                    <ScanLine aria-hidden="true" />
                   </button>
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => onReceive(po)}
-                    className="dashboard-button"
+                    className="sc-btn is-small"
                     aria-label={`${t("Receive PO")} ${po.poNumber}`}
                   >
-                    <PackageCheck className="size-3.5" />
                     {t("Receive")}
                   </button>
-                </div>
+                </span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <div className="rc-empty">
-          <div className="rc-empty-title">
-            {ar ? "ما في أوامر شراء بانتظار البضاعة" : "No purchase orders waiting for goods"}
+        <div className="sc-empty">
+          <PackageCheck className="size-8" aria-hidden="true" />
+          <div>
+            <p className="sc-strong text-foreground">
+              {ar ? "ما في أوامر شراء بانتظار البضاعة" : "No purchase orders waiting for goods"}
+            </p>
+            <p className="sc-muted">
+              {ar
+                ? "لما يصدر أمر شراء للمورّد، بيطلع هون لتستلمه."
+                : "When a purchase order is issued to a supplier, it shows up here to receive."}
+            </p>
           </div>
-          <div className="rc-empty-text">
-            {ar
-              ? "لما يصدر أمر شراء للمورّد، بيطلع هون لتستلمه."
-              : "When a purchase order is issued to a supplier, it shows up here to receive."}
-          </div>
-          <button type="button" onClick={onAllPos} className="dashboard-button">
+          <button type="button" onClick={onAllPos} className="sc-btn">
             {ar ? "افتح أوامر الشراء" : "Open purchase orders"}
           </button>
         </div>
       )}
-
-      {sorted.length > shown.length ? (
-        <div className="rc-card-foot">
-          <span className="rc-num">
-            {ar
-              ? `معروض ${shown.length} من ${sorted.length}`
-              : `Showing ${shown.length} of ${sorted.length}`}
-          </span>
-          <button type="button" onClick={onAllPos} className="rc-text-button">
-            {ar ? "كل أوامر الشراء" : "All purchase orders"}
-          </button>
-        </div>
-      ) : null}
     </section>
   );
 }

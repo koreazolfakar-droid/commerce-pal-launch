@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from "react";
 import { Loader2, Search } from "lucide-react";
+import CollectionLoadError from "./CollectionLoadError";
 import CollectionPager from "./CollectionPager";
 import CollectionProductSummary from "./CollectionProductRow";
+import CollectionSkeleton from "./CollectionSkeleton";
 import { useCollectionProductPage } from "./useCollectionProductPage";
 import { useCollectionText } from "./useCollectionText";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
 import {
   listDashboardBrands,
   listDashboardCategories,
@@ -53,7 +55,7 @@ export default function CollectionProductPicker({
     offset,
     limit: PAGE,
   });
-  const { close, markSaved } = useDashboardFormGuard(true, picked, adding, onClose);
+  const { close, dirty, markSaved } = useDashboardFormGuard(true, picked, adding, onClose);
 
   useEffect(() => {
     let open = true;
@@ -110,36 +112,72 @@ export default function CollectionProductPicker({
     all: string,
     options: { value: string; label: string }[],
   ) => (
-    <label className="sc-list-select is-plain">
-      <span className="sr-only">{label}</span>
-      <select
-        className="sc-list-control"
-        value={filters[key]}
-        aria-label={label}
-        onChange={(event) =>
-          narrow(() => setFilters((current) => ({ ...current, [key]: event.target.value })))
-        }
-      >
-        <option value="">{all}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <FilterSelect<string>
+      label={label}
+      value={filters[key]}
+      options={[{ value: "", label: all }, ...options]}
+      onChange={(value) => narrow(() => setFilters((current) => ({ ...current, [key]: value })))}
+    />
   );
 
   return (
-    <DashboardModal
-      title="Add products"
-      subtitle={collectionName}
-      size="xl"
+    <Dialog
+      wide
+      title={t("Add products")}
+      subtitle={<bdi>{collectionName}</bdi>}
+      busy={adding}
+      typed={dirty}
       onClose={() => void close()}
+      footer={
+        <div className="sc-col-picker-foot">
+          <span role="status">
+            {picked.length
+              ? tr(`${picked.length} selected`, `المحدد: ${picked.length}`)
+              : tr("Tick the products to add.", "حدّد المنتجات التي تريد إضافتها.")}
+          </span>
+          {picked.length ? (
+            <button
+              type="button"
+              className="sc-link"
+              disabled={adding}
+              onClick={() => setPicked([])}
+            >
+              {tr("Clear selection", "مسح التحديد")}
+            </button>
+          ) : null}
+          <span className="sc-col-picker-actions">
+            <button
+              type="button"
+              className="sc-btn is-tall"
+              disabled={adding}
+              onClick={() => void close()}
+            >
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              className="sc-btn is-tall is-primary"
+              disabled={!picked.length || adding}
+              aria-busy={adding}
+              onClick={() => void add()}
+            >
+              {adding ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+              {adding
+                ? tr("Adding…", "جارٍ الإضافة…")
+                : picked.length
+                  ? tr(
+                      `Add ${productCount(picked.length)}`,
+                      `إضافة ${productCount(picked.length, true)}`,
+                    )
+                  : t("Add products")}
+            </button>
+          </span>
+        </div>
+      }
     >
-      <div className="sc-catalog sc-col sc-col-picker" aria-busy={loading || adding}>
+      <div className="sc-col-picker" aria-busy={loading || adding}>
         <div className="sc-col-picker-tools">
-          <label className="sc-list-search">
+          <label className="sc-search">
             <span className="sr-only">{t("Search catalog products")}</span>
             <Search aria-hidden="true" />
             <input
@@ -149,10 +187,9 @@ export default function CollectionProductPicker({
               onChange={(event) => narrow(() => setSearch(event.target.value))}
               placeholder={tr("Title, SKU or barcode", "الاسم أو SKU أو الباركود")}
               aria-label={t("Search catalog products")}
-              className="sc-list-control"
             />
           </label>
-          <div className="sc-list-filters">
+          <div className="sc-tools is-filters">
             {select(
               t("Brand"),
               "brandId",
@@ -178,6 +215,7 @@ export default function CollectionProductPicker({
         <div className="sc-col-picker-head">
           <label className="sc-col-check">
             <input
+              className="sc-check"
               type="checkbox"
               checked={allPicked}
               disabled={!free.length || adding}
@@ -192,6 +230,7 @@ export default function CollectionProductPicker({
           </label>
           <label className="sc-col-check">
             <input
+              className="sc-check"
               type="checkbox"
               checked={hideMembers}
               onChange={(event) => narrow(() => setHideMembers(event.target.checked))}
@@ -211,26 +250,20 @@ export default function CollectionProductPicker({
         </div>
 
         {error ? (
-          <DashboardLoadError
+          <CollectionLoadError
             message={message(error instanceof Error ? error.message : String(error))}
             busy={loading}
             onRetry={() => void reload()}
           />
         ) : !page ? (
-          <div className="sc-catalog-skeleton" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="sc-catalog-skeleton-row">
-                <span className="sc-catalog-skeleton-thumb" />
-                <span className="sc-catalog-skeleton-line" />
-              </div>
-            ))}
-          </div>
+          <CollectionSkeleton rows={5} />
         ) : items.length ? (
           <ul className="sc-col-picker-list">
             {items.map((product) => (
               <li key={product.id}>
                 <label className="sc-col-pick" data-member={product.isMember}>
                   <input
+                    className="sc-check"
                     type="checkbox"
                     aria-labelledby={`${rowId}-${product.id}`}
                     checked={product.isMember || picked.includes(product.id)}
@@ -248,10 +281,10 @@ export default function CollectionProductPicker({
             ))}
           </ul>
         ) : (
-          <div className="sc-catalog-empty">
-            <p className="sc-catalog-empty-title">{t("No available products match.")}</p>
+          <div className="sc-empty sc-catalog-empty">
+            <p>{t("No available products match.")}</p>
             {filtered ? (
-              <button type="button" onClick={reset} className="sc-list-text-button">
+              <button type="button" onClick={reset} className="sc-btn is-tall">
                 {tr("Clear filters", "مسح الفلاتر")}
               </button>
             ) : null}
@@ -267,52 +300,7 @@ export default function CollectionProductPicker({
             onOffset={setOffset}
           />
         ) : null}
-
-        <div className="sc-col-picker-foot">
-          <span role="status">
-            {picked.length
-              ? tr(`${picked.length} selected`, `المحدد: ${picked.length}`)
-              : tr("Tick the products to add.", "حدّد المنتجات التي تريد إضافتها.")}
-          </span>
-          {picked.length ? (
-            <button
-              type="button"
-              className="sc-list-text-button"
-              disabled={adding}
-              onClick={() => setPicked([])}
-            >
-              {tr("Clear selection", "مسح التحديد")}
-            </button>
-          ) : null}
-          <span className="sc-col-picker-actions">
-            <button
-              type="button"
-              className="dashboard-button"
-              disabled={adding}
-              onClick={() => void close()}
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="button"
-              className="dashboard-button dashboard-button-primary"
-              disabled={!picked.length || adding}
-              aria-busy={adding}
-              onClick={() => void add()}
-            >
-              {adding ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              {adding
-                ? tr("Adding…", "جارٍ الإضافة…")
-                : picked.length
-                  ? tr(
-                      `Add ${productCount(picked.length)}`,
-                      `إضافة ${productCount(picked.length, true)}`,
-                    )
-                  : t("Add products")}
-            </button>
-          </span>
-        </div>
       </div>
-    </DashboardModal>
+    </Dialog>
   );
 }

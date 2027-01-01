@@ -3,19 +3,33 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+/** A page together with the parts it is built from. */
+const readAll = async (...paths) =>
+  (
+    await Promise.all(
+      paths.map((path) => readFile(new URL(`../src/dashboard/${path}`, import.meta.url), "utf8")),
+    )
+  ).join("\n");
+
 const [workflow, hardening, upgrade, concurrency, data, page, purchaseOrdersPage, purchaseOrderCreatePage, purchaseOrderDetailPage, purchaseOrderEditPage, receivingDetailPage, suppliersPage, analyticsPage, app, nav, inventory, drawer, types] = await Promise.all([
   readFile(new URL("../supabase/migrations/20260919123000_procurement_receiving_workflows.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20260919124500_harden_procurement_rpc_exposure.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20260919152000_procurement_management_upgrade.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20260928053000_inventory_procurement_optimistic_concurrency.sql", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/data/receiving.ts", import.meta.url), "utf8"),
-  readFile(new URL("../src/dashboard/pages/ReceivingPage.tsx", import.meta.url), "utf8"),
+  readAll(
+    "pages/ReceivingPage.tsx",
+    "components/purchasing/PurchaseOrderList.tsx",
+    "components/purchasing/PurchaseOrderForm.tsx",
+    "components/receiving/ReceivingList.tsx",
+    "components/receiving/ReceiveOrderForm.tsx",
+  ),
   readFile(new URL("../src/dashboard/pages/PurchaseOrdersPage.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/pages/PurchaseOrderCreatePage.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/pages/PurchaseOrderDetailPage.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../src/dashboard/pages/PurchaseOrderEditPage.tsx", import.meta.url), "utf8"),
+  readAll("pages/PurchaseOrderEditPage.tsx", "components/purchasing/PurchaseOrderForm.tsx"),
   readFile(new URL("../src/dashboard/pages/ReceivingDetailPage.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../src/dashboard/pages/SuppliersPage.tsx", import.meta.url), "utf8"),
+  readAll("pages/SuppliersPage.tsx", "components/purchasing/SupplierDialog.tsx"),
   readFile(new URL("../src/dashboard/pages/ProcurementAnalyticsPage.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/App.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/config/navigation.ts", import.meta.url), "utf8"),
@@ -159,7 +173,7 @@ assertDashboardRoute("/dashboard/purchase-orders/new","purchaseOrderCreatePage")
   assert.match(purchaseOrderCreatePage, /mode="purchase-order-create"/);
   assert.match(page, /purchaseOrderCreateMode/);
   assert.match(page, /navigate\("\/dashboard\/purchase-orders\/new"\)/);
-  assert.match(page, /Back to Purchase Orders/);
+  assert.match(page, /Back to purchase orders/);
   assert.match(page, /Create Purchase Order/);
   assert.match(page, /Purchase order draft created/);
   assert.match(page, /navigate\("\/dashboard\/purchase-orders"\)/);

@@ -1,77 +1,112 @@
+import CustomerSidePanel from "@/dashboard/components/customers/CustomerSidePanel";
+import {
+  BlockedPill,
+  CustomerAvatar,
+  CustomerField,
+  CustomerNote,
+  CustomerTagEditor,
+  CustomerTags,
+} from "@/dashboard/components/customers/CustomerParts";
+import { phoneLabel } from "@/dashboard/lib/customerProfile";
 import DashboardListViews from "@/dashboard/components/layout/DashboardListViews";
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
-import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import { useLanguage } from "@/dashboard/i18n";
-import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
-import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
+import FilterPanel from "@/dashboard/components/page/FilterPanel";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
+import {
+  createDashboardCustomer,
+  listDashboardCustomers,
+  listDashboardCustomersForExport,
+  type DashboardCustomerEmailFilter,
+  type DashboardCustomerFilter,
+  type DashboardCustomerLastOrder,
+  type DashboardCustomerListItem,
+  type DashboardCustomerListResult,
+  type DashboardCustomerSort,
+} from "@/dashboard/data/customers";
+import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { SIDE_PANEL_QUERY, useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
+import { useLanguage } from "@/dashboard/i18n";
+import { downloadCsv } from "@/dashboard/lib/exportCsv";
+import { formatDate, formatDayMonth, formatMoney } from "@/dashboard/lib/format";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Loader2,
   Plus,
   RefreshCw,
   Search,
-  UserPlus,
   Users,
-  X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import {
-  createDashboardCustomer,
-  listDashboardCustomers,
-  type DashboardCustomerFilter,
-  type DashboardCustomerListResult,
-} from "@/dashboard/data/customers";
-import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
+import "@/dashboard/styles/customers.css";
+
+const FILTERS: DashboardCustomerFilter[] = ["all", "vip", "repeat", "blocked"];
+const SORTS: DashboardCustomerSort[] = ["spent", "orders", "recent", "newest", "name"];
+const EMAILS: DashboardCustomerEmailFilter[] = ["all", "with", "without"];
+const LAST_ORDERS: DashboardCustomerLastOrder[] = ["all", "30", "90", "older", "never"];
+
+const EMPTY_DRAFT = {
+  name: "",
+  phone: "",
+  email: "",
+  city: "",
+  defaultAddress: "",
+  tags: [] as string[],
+  internalNotes: "",
+  isVip: false,
+  isBlocked: false,
+};
 
 export default function CustomersPage() {
   const { t, lang } = useLanguage();
-  const locale = dashboardLocale(lang);
-  const money = (value: number) =>
-    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD" }).format(value);
+  const ar = lang === "ar";
+  const { role } = useDashboardIdentity();
   const [, navigate] = useLocation();
   const [search, setSearch] = useDashboardQueryState<string>("search", "");
-  const [filter, setFilter] = useDashboardQueryState<DashboardCustomerFilter>("filter", "all", [
+  const [filter, setFilter] = useDashboardQueryState<DashboardCustomerFilter>(
+    "filter",
     "all",
-    "vip",
-    "blocked",
-  ]);
+    FILTERS,
+  );
+  const [sort, setSort] = useDashboardQueryState<DashboardCustomerSort>("sort", "spent", SORTS);
+  const [city, setCity] = useDashboardQueryState<string>("city", "");
+  const [tag, setTag] = useDashboardQueryState<string>("tag", "");
+  const [email, setEmail] = useDashboardQueryState<DashboardCustomerEmailFilter>(
+    "email",
+    "all",
+    EMAILS,
+  );
+  const [lastOrder, setLastOrder] = useDashboardQueryState<DashboardCustomerLastOrder>(
+    "last",
+    "all",
+    LAST_ORDERS,
+  );
   const [page, setPage] = useDashboardQueryState<number>("page", 1);
+  // The customer picked by hand, so Back and a shared link show the same panel.
+  const [picked, setPicked] = useDashboardQueryState<string>("customer", "");
+  const details = useMemo(() => ({ city, tag, email, lastOrder }), [city, tag, email, lastOrder]);
   const [result, setResult] = useState<DashboardCustomerListResult | null>(null);
   const requestVersion = useRef(0);
-  const createLock = useRef(false);
-  const mounted = useRef(true);
-  const queryKey = JSON.stringify([search, filter, page]);
+  const queryKey = JSON.stringify([search, filter, page, sort, details]);
   const currentQuery = useRef(queryKey);
   currentQuery.current = queryKey;
   const [resultQuery, setResultQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [draft, setDraft] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    city: "",
-    defaultAddress: "",
-    tags: "",
-    internalNotes: "",
-    isVip: false,
-    isBlocked: false,
-  });
-  const createDirty = showCreate && Object.values(draft).some(Boolean);
-  const markDraftSaved = useDashboardUnsavedChanges(createDirty);
-  const closeCreate = () => {
-    if (createLock.current) return;
-    if (!createDirty || window.confirm(t("Discard unsaved changes?"))) setShowCreate(false);
-  };
-  const createDialogRef = useDashboardModal(closeCreate, showCreate);
+  const [exporting, setExporting] = useState(false);
+  const [panelRefresh, setPanelRefresh] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const panelDirty = useRef(false);
+  const wide = useMediaQuery(SIDE_PANEL_QUERY);
+  const phone = useMediaQuery("(max-width: 1023px)");
 
   const load = useCallback(
     async (manual = false) => {
@@ -80,7 +115,14 @@ export default function CustomersPage() {
       if (manual) setRefreshing(true);
       else setLoading(true);
       try {
-        const next = await listDashboardCustomers({ search, filter, page, pageSize: 20 });
+        const next = await listDashboardCustomers({
+          search,
+          filter,
+          sort,
+          ...details,
+          page,
+          pageSize: 20,
+        });
         if (version !== requestVersion.current || currentQuery.current !== requestedQuery) return;
         const lastPage = Math.max(1, Math.ceil(next.total / next.pageSize));
         if (page > lastPage) {
@@ -103,15 +145,8 @@ export default function CustomersPage() {
         }
       }
     },
-    [filter, page, search, queryKey, setPage],
+    [filter, page, search, sort, details, queryKey, setPage],
   );
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -123,410 +158,688 @@ export default function CustomersPage() {
     };
   }, [load, search]);
 
-  const totalPages = useMemo(
-    () => resultQuery === queryKey
-      ? Math.max(1, Math.ceil((result?.total ?? 0) / (result?.pageSize ?? 20)))
-      : 1,
-    [result, resultQuery, queryKey],
-  );
+  const activeResult = resultQuery === queryKey ? result : null;
+  const pending = loading || refreshing || (!activeResult && !error);
+  // While another filter loads, the rows on screen stay, dimmed and not clickable.
+  const customers = (activeResult ?? (pending ? result : null))?.customers ?? [];
+  const total = activeResult?.total ?? 0;
+  const pageSize = activeResult?.pageSize ?? 20;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const stats = result?.stats;
+  const filterCount = [city, tag, email !== "all", lastOrder !== "all"].filter(Boolean).length;
+  const hasFilters = Boolean(search.trim()) || filter !== "all" || filterCount > 0;
 
-  const createCustomer = async () => {
-    if (createLock.current) return;
-    if (draft.name.trim().length < 2 || draft.phone.replace(/\D/g, "").length < 6) {
-      toast.error("Enter a valid customer name and phone.");
+  // The panel keeps the customer it shows until the person picks another or
+  // the list changes. A typed note keeps it open even then.
+  const panelList = useRef("");
+  useEffect(() => {
+    if (!activeResult) return;
+    const first = panelList.current === "";
+    const sameList = panelList.current === queryKey;
+    panelList.current = queryKey;
+    const listed = activeResult.customers.some((customer) => customer.id === picked);
+    setSelectedId((current) => {
+      if (current && (sameList || panelDirty.current)) return current;
+      return (listed || (first && picked) ? picked : activeResult.customers[0]?.id) ?? null;
+    });
+    // `picked` is read when a list arrives; choosing a row sets the panel itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeResult, queryKey]);
+
+  const openCustomer = (customer: DashboardCustomerListItem) => {
+    if (pending) return;
+    if (!wide) {
+      navigate(`/dashboard/customers/${customer.id}`);
       return;
     }
-    createLock.current = true;
-    setCreating(true);
+    if (customer.id === selectedId) return;
+    if (panelDirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
+    setSelectedId(customer.id);
+    setPicked(customer.id);
+  };
+
+  const clearFilters = () => {
+    setSearch("");
+    setFilter("all");
+    setCity("");
+    setTag("");
+    setEmail("all");
+    setLastOrder("all");
+    setPage(1);
+  };
+  /** Every change of what the list shows starts again at its first page. */
+  const change =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setPage(1);
+    };
+
+  const exportCustomers = async () => {
+    setExporting(true);
     try {
-      const customer = await createDashboardCustomer({
-        name: draft.name,
-        phone: draft.phone,
-        email: draft.email,
-        city: draft.city,
-        defaultAddress: draft.defaultAddress,
-        tags: draft.tags
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        internalNotes: draft.internalNotes,
-        isVip: draft.isVip,
-        isBlocked: draft.isBlocked,
+      const { customers: rows, total: matching } = await listDashboardCustomersForExport({
+        search,
+        filter,
+        sort,
+        ...details,
       });
-      if (!mounted.current) return;
-      if (!customer) throw new Error(t("Customer creation could not be confirmed."));
-      toast.success(t("Customer created."));
-      markDraftSaved();
-      setShowCreate(false);
-      setDraft({
-        name: "",
-        phone: "",
-        email: "",
-        city: "",
-        defaultAddress: "",
-        tags: "",
-        internalNotes: "",
-        isVip: false,
-        isBlocked: false,
-      });
-      navigate(`/dashboard/customers/${customer.id}`);
+      downloadCsv(`space-call-customers-${new Date().toISOString().slice(0, 10)}.csv`, [
+        [
+          "Name",
+          "Phone",
+          "Email",
+          "City",
+          "Address",
+          "Tags",
+          "VIP",
+          "Blocked",
+          "Orders",
+          "Total spent (USD)",
+          "Last order",
+          "Customer since",
+        ],
+        ...rows.map((customer) => [
+          customer.name,
+          customer.phone,
+          customer.email ?? "",
+          customer.city ?? "",
+          customer.defaultAddress ?? "",
+          customer.tags.join(", "),
+          customer.isVip ? "Yes" : "No",
+          customer.isBlocked ? "Yes" : "No",
+          customer.totalOrders,
+          customer.totalSpent,
+          customer.lastOrderAt ?? "",
+          customer.createdAt,
+        ]),
+      ]);
+      if (rows.length < matching)
+        toast.info(
+          ar
+            ? `الملف فيه أول ${rows.length} عميل من أصل ${matching}. ضيّق الفلاتر لتصدّر الباقي.`
+            : `The file holds the first ${rows.length} of ${matching} customers. Narrow the filters to export the rest.`,
+        );
     } catch (cause) {
-      if (mounted.current) {
-        toast.error(cause instanceof Error ? cause.message : t("Customer creation failed."));
-      }
+      toast.error(cause instanceof Error ? cause.message : "Customers export failed.");
     } finally {
-      createLock.current = false;
-      if (mounted.current) setCreating(false);
+      setExporting(false);
     }
   };
 
-  if (loading && !result) {
-    return (
-      <div className="grid min-h-[420px] place-items-center rounded-2xl border border-border bg-card">
-        <Loader2 className="size-6 animate-spin text-[#5968ea]" />
-      </div>
-    );
-  }
-
-  const activeResult = resultQuery === queryKey ? result : null;
-  const customers = activeResult?.customers ?? [];
-  const stats = result?.stats;
-  const pending = loading || refreshing || (!activeResult && !error);
+  const sortOptions: { value: DashboardCustomerSort; label: string }[] = [
+    { value: "spent", label: ar ? "الأكثر إنفاقاً" : "Top spenders" },
+    { value: "orders", label: ar ? "الأكثر طلبات" : "Most orders" },
+    { value: "recent", label: ar ? "آخر طلب" : "Latest order" },
+    { value: "newest", label: ar ? "الأجدد" : "Newest" },
+    { value: "name", label: ar ? "الاسم" : "By name" },
+  ];
+  const everything = ar ? "الكل" : "All";
+  const field = <T extends string>(
+    label: string,
+    value: T,
+    options: { value: T; label: string }[],
+    set: (value: T) => void,
+    className = "",
+  ) => (
+    <label className={`sc-field-line ${className}`}>
+      <span>{label}</span>
+      <select value={value} onChange={(event) => set(event.target.value as T)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  /** The names in use, and the chosen one even when no customer has it any more. */
+  const names = (used: string[] | undefined, chosen: string) => [
+    { value: "", label: everything },
+    ...[...new Set([...(used ?? []), ...(chosen ? [chosen] : [])])].map((name) => ({
+      value: name,
+      label: name,
+    })),
+  ];
+  const repeatShare = stats?.total ? Math.round((stats.repeat / stats.total) * 100) : null;
+  const lastOrderLabel = (customer: DashboardCustomerListItem) =>
+    customer.lastOrderAt ? formatDayMonth(customer.lastOrderAt, lang) : "—";
+  const orderCount = (count: number) =>
+    ar ? `${count} طلب` : `${count} ${count === 1 ? "order" : "orders"}`;
+  const searchName = t("Search name, phone, email or city");
 
   return (
-    <div className="sc-list-page">
+    <div className="sc-page has-late-actions sc-customers">
       <PageHeader
         eyebrow="Commerce / Customers"
         title="Customers"
         description="Customer profiles, order history and lifetime value."
+        count={stats?.total}
       >
-        <button
-          onClick={() => void load(true)}
-          disabled={pending}
-          className="dashboard-button"
-        >
-          <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          {t("Refresh")}
-        </button>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="dashboard-button dashboard-button-primary"
-        >
-          <Plus className="size-4" /> {t("Add customer")}
-        </button>
+        {role === "admin" ? (
+          <button
+            type="button"
+            className="sc-btn is-ghost"
+            disabled={pending || exporting || !total}
+            aria-busy={exporting}
+            onClick={() => void exportCustomers()}
+          >
+            {exporting ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Download aria-hidden="true" />
+            )}
+            {t("Export")}
+          </button>
+        ) : null}
+        <CreateCustomer onCreated={(id) => navigate(`/dashboard/customers/${id}`)} />
       </PageHeader>
 
-      <div className="sc-list-panel">
+      <dl
+        className="sc-figures sc-only-wide"
+        aria-label={ar ? "ملخص العملاء" : "Customers summary"}
+      >
+        <div className="sc-figure">
+          <dt>{t("All customers")}</dt>
+          <dd>{stats?.total ?? "—"}</dd>
+        </div>
+        <div className="sc-figure">
+          <dt>{ar ? "رجعوا اشتروا" : "Bought again"}</dt>
+          <dd>
+            {stats?.repeat ?? "—"}
+            {repeatShare === null ? null : (
+              <small>
+                <bdi dir="ltr">{repeatShare}%</bdi>
+              </small>
+            )}
+          </dd>
+        </div>
+        <div className="sc-figure">
+          <dt>{t("Avg. lifetime value")}</dt>
+          <dd>
+            <bdi dir="ltr">{stats ? formatMoney(stats.averageLifetimeValue) : "—"}</bdi>
+          </dd>
+        </div>
+        <div className="sc-figure">
+          <dt>{ar ? "محظورين" : "Blocked"}</dt>
+          <dd>{stats?.blocked ?? "—"}</dd>
+        </div>
+      </dl>
+
+      <div className="sc-tabs-row">
         <ListStatusTabs<DashboardCustomerFilter>
           label="Customer status"
           value={filter}
           disabled={pending && !stats}
-          onChange={(value) => {
-            setFilter(value);
-            setPage(1);
-          }}
+          onChange={change(setFilter)}
           tabs={[
-            { value: "all", label: "All customers", count: stats ? stats.total : null },
-            { value: "vip", label: "VIP customers", count: stats ? stats.vip : null },
-            { value: "blocked", label: "Blocked customers", count: stats ? stats.blocked : null },
+            { value: "all", label: ar ? "الكل" : "All customers", count: stats?.total ?? null },
+            { value: "vip", label: ar ? "مميزون" : "VIP customers", count: stats?.vip ?? null },
+            {
+              value: "repeat",
+              label: ar ? "رجعوا اشتروا" : "Bought again",
+              count: stats?.repeat ?? null,
+            },
+            {
+              value: "blocked",
+              label: ar ? "محظورون" : "Blocked customers",
+              count: stats?.blocked ?? null,
+            },
           ]}
         />
-        <div className="sc-list-toolbar">
-          <label className="sc-list-search">
-            <span className="sr-only">{t("Search name, phone, email or city")}</span>
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              placeholder={t("Search name, phone, email or city")}
-              className="sc-list-control"
-            />
-          </label>
-          <DashboardListViews
-            scope="customers"
-            keys={["filter"]}
-            presets={[
-              { name: "VIP customers", query: "filter=vip" },
-              { name: "Blocked customers", query: "filter=blocked" },
-            ]}
+      </div>
+
+      <div className="sc-tools">
+        <label className="sc-search">
+          <span className="sr-only">{searchName}</span>
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => change(setSearch)(event.target.value)}
+            placeholder={ar ? (phone ? "الاسم أو الهاتف" : "الاسم، الهاتف أو الإيميل") : searchName}
           />
-        </div>
-        <div className="sc-list-statusbar">
-          <span className="text-xs text-muted-foreground">
-            {t("Avg. lifetime value")}:{" "}
-            <span className="font-semibold tabular-nums text-foreground">
-              <bdi dir="ltr">{stats ? money(stats.averageLifetimeValue) : "—"}</bdi>
-            </span>
-          </span>
-        </div>
-
-        {pending ? (
-          <div role="status" className="flex items-center gap-2 border-b border-border px-5 py-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
-            {lang === "ar" ? "جارٍ تحميل العملاء…" : "Loading customers…"}
-          </div>
-        ) : null}
-        {error ? (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-            <span className="min-w-0 flex-1 break-words">{error}</span>
-            <button type="button" disabled={pending} onClick={() => void load(true)} className="dashboard-button">
-              {t("Retry")}
+        </label>
+        <FilterPanel label={ar ? "فلترة" : "Filters"} count={filterCount}>
+          {field(
+            ar ? "الترتيب" : "Sort by",
+            sort,
+            sortOptions,
+            change(setSort),
+            "sc-customers-only-narrow",
+          )}
+          {field(ar ? "المدينة" : "City", city, names(stats?.cities, city), change(setCity))}
+          {field(ar ? "الوسم" : "Tag", tag, names(stats?.tags, tag), change(setTag))}
+          {field(
+            t("Last order"),
+            lastOrder,
+            [
+              { value: "all", label: everything },
+              { value: "30", label: ar ? "آخر 30 يوم" : "Last 30 days" },
+              { value: "90", label: ar ? "آخر 90 يوم" : "Last 90 days" },
+              { value: "older", label: ar ? "من أكتر من 90 يوم" : "More than 90 days ago" },
+              { value: "never", label: ar ? "ولا طلب" : "No orders" },
+            ],
+            change(setLastOrder),
+          )}
+          {field(
+            t("Email"),
+            email,
+            [
+              { value: "all", label: everything },
+              { value: "with", label: ar ? "عندهم إيميل" : "With an email" },
+              { value: "without", label: ar ? "بلا إيميل" : "Without an email" },
+            ],
+            change(setEmail),
+          )}
+          {hasFilters ? (
+            <button type="button" className="sc-link" onClick={clearFilters}>
+              {t("Clear filters")}
             </button>
-          </div>
-        ) : null}
-        <div className="overflow-x-auto" aria-busy={pending}>
-          <DashboardResponsiveTable>
-            <table className="w-full min-w-[900px] text-start">
-              <thead>
-                <tr className="sc-list-thead-row">
-                  <th className="px-5 py-3">{t("Customer")}</th>
-                  <th className="px-3 py-3">{t("Phone")}</th>
-                  <th className="px-3 py-3">{t("Orders")}</th>
-                  <th className="px-3 py-3">{t("Total spent")}</th>
-                  <th className="px-3 py-3">{t("Last order")}</th>
-                  <th className="px-3 py-3">{t("Tags")}</th>
-                  <th className="px-5 py-3">{t("Status")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customers.map((customer) => (
-                  <tr
-                    key={customer.id}
-                    tabIndex={0}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        navigate(`/dashboard/customers/${customer.id}`);
-                      }
-                    }}
-                    onClick={() => navigate(`/dashboard/customers/${customer.id}`)}
-                    className="cursor-pointer border-b border-border hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                  >
-                    <td className="px-5 py-4">
-                      <div className="text-[12px] font-bold text-slate-700">{customer.name}</div>
-                      <div className="mt-0.5 text-[10px] text-slate-400">
-                        {customer.email || t("No email")}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-4 text-[11px] text-slate-500">
-                      <span>
-                        <bdi dir="ltr">{customer.phone}</bdi>
-                      </span>
-                    </td>
-                    <td className="px-3 py-4 text-[12px] font-bold text-slate-700">
-                      {customer.totalOrders}
-                    </td>
-                    <td className="px-3 py-4 text-[12px] font-bold text-slate-700">
-                      {money(customer.totalSpent)}
-                    </td>
-                    <td className="px-3 py-4 text-[11px] text-slate-400">
-                      {customer.lastOrderAt
-                        ? new Date(customer.lastOrderAt).toLocaleDateString(locale)
-                        : "—"}
-                    </td>
-                    <td className="max-w-[220px] px-3 py-4">
-                      <div className="flex flex-wrap gap-1">
-                        {customer.tags.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex gap-1">
-                        {customer.isVip ? (
-                          <span className="rounded-full bg-violet-50 px-2 py-1 text-[9px] font-bold text-violet-700">
-                            {t("VIP")}
-                          </span>
-                        ) : null}
-                        {customer.isBlocked ? (
-                          <span className="rounded-full bg-rose-50 px-2 py-1 text-[9px] font-bold text-rose-700">
-                            {t("Blocked")}
-                          </span>
-                        ) : null}
-                        {!customer.isVip && !customer.isBlocked ? (
-                          <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">
-                            {t("Active")}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </DashboardResponsiveTable>
-        </div>
-
-        {!customers.length && !pending && !error ? (
-          <div className="px-6 py-14 text-center">
-            <Users className="mx-auto size-8 text-slate-300" />
-            <div className="mt-3 text-sm font-bold text-slate-600">
-              {search || filter !== "all"
-                ? t("No customers match these filters.")
-                : t("No customers yet.")}
-            </div>
-            <div className="mt-1 text-[11px] text-slate-400">
-              {t("Customers are created automatically from orders, or you can add one manually.")}
-            </div>
-            {search || filter !== "all" ? (
-              <button type="button" className="dashboard-button mt-4" onClick={() => {
-                setSearch("");
-                setFilter("all");
-                setPage(1);
-              }}>
-                {t("Clear filters")}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3">
-          <span className="text-[11px] text-slate-400">
-            {t("Showing")} {activeResult?.total ? (activeResult.page - 1) * activeResult.pageSize + 1 : 0}–
-            {Math.min((activeResult?.page ?? 1) * (activeResult?.pageSize ?? 20), activeResult?.total ?? 0)} {t("of")}{" "}
-            {activeResult?.total ?? 0}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              aria-label={t("Previous page")}
-              disabled={pending || page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:opacity-30"
-            >
-              <ChevronLeft className="size-4 rtl:rotate-180" />
-            </button>
-            <span className="text-[10px] font-semibold text-slate-400">
-              {t("Page")} {page} / {totalPages}
-            </span>
-            <button
-              aria-label={t("Next page")}
-              disabled={pending || page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 disabled:opacity-30"
-            >
-              <ChevronRight className="size-4 rtl:rotate-180" />
-            </button>
-          </div>
+          ) : null}
+        </FilterPanel>
+        <div className="sc-only-wide">
+          <FilterSelect
+            label={ar ? "ترتيب العملاء" : "Sort customers"}
+            value={sort}
+            options={sortOptions}
+            onChange={change(setSort)}
+          />
         </div>
       </div>
 
-      {showCreate ? (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
-          <div
-            ref={createDialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("Add customer")}
-            tabIndex={-1}
-            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-card text-foreground shadow-2xl"
+      {error ? (
+        <div className="sc-notice" data-tone="bad" role="alert">
+          <span className="grow break-words">{localizeMessage(error, lang)}</span>
+          <button
+            type="button"
+            className="sc-btn"
+            disabled={pending}
+            onClick={() => void load(true)}
           >
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-[.16em] text-indigo-500">
-                  {t("Customers")}
-                </div>
-                <div className="mt-1 text-xl font-bold text-[#14203a]">{t("Add customer")}</div>
+            {t("Retry")}
+          </button>
+        </div>
+      ) : null}
+
+      <div
+        aria-busy={pending}
+        className={`sc-split${wide && selectedId ? " has-side" : ""}`}
+        data-updating={(pending && Boolean(result)) || undefined}
+      >
+        <div className="min-w-0">
+          {pending ? (
+            <span className="sr-only" role="status">
+              {ar ? "جارٍ تحميل العملاء…" : "Loading customers…"}
+            </span>
+          ) : null}
+          <div className="sc-box sc-table-box">
+            {pending && !result ? (
+              <div className="sc-customers-skeleton" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={index} className="animate-pulse">
+                    <i />
+                    <span />
+                    <span />
+                  </div>
+                ))}
               </div>
-              <button
-                onClick={closeCreate}
-                aria-label={t("Close dialog")}
-                className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-500"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <fieldset disabled={creating} className="grid gap-4 p-6 sm:grid-cols-2 disabled:opacity-70">
-              {[
-                ["Name", "name"],
-                ["Phone", "phone"],
-                ["Email", "email"],
-                ["City", "city"],
-                ["Address", "defaultAddress"],
-                ["Tags (comma separated)", "tags"],
-              ].map(([label, key]) => (
-                <label
-                  key={key}
-                  className={key === "defaultAddress" || key === "tags" ? "sm:col-span-2" : ""}
-                >
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t(label)}
-                  </span>
-                  <input
-                    type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
-                    autoComplete={key === "name" ? "name" : key === "email" ? "email" : key === "phone" ? "tel" : "off"}
-                    value={draft[key as keyof typeof draft] as string}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, [key]: event.target.value }))
-                    }
-                    className="h-10 w-full rounded-xl border border-border bg-background px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-              ))}
-              <label className="sm:col-span-2">
-                <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                  {t("Internal notes")}
+            ) : customers.length ? (
+              phone ? (
+                <ul className="sc-customer-rows">
+                  {customers.map((customer) => (
+                    <li key={customer.id}>
+                      <button
+                        type="button"
+                        aria-disabled={pending || undefined}
+                        onClick={() => openCustomer(customer)}
+                      >
+                        <CustomerAvatar name={customer.name} size={40} />
+                        <span className="grow">
+                          <span className="sc-customer-line">
+                            <span className="grow sc-one-line sc-customer-row-name">
+                              <bdi>{customer.name}</bdi>
+                            </span>
+                            <bdi dir="ltr" className="sc-customer-row-name">
+                              {formatMoney(customer.totalSpent)}
+                            </bdi>
+                          </span>
+                          <span className="sc-customer-line">
+                            <span className="grow sc-sub-line">
+                              {orderCount(customer.totalOrders)} · {t("Last order")}{" "}
+                              {lastOrderLabel(customer)}
+                            </span>
+                            {customer.isBlocked ? (
+                              <BlockedPill />
+                            ) : (
+                              <CustomerTags
+                                isVip={customer.isVip}
+                                tags={customer.isVip ? [] : customer.tags.slice(0, 1)}
+                              />
+                            )}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="sc-table">
+                    <thead>
+                      <tr>
+                        <th>{t("Customer")}</th>
+                        <th>{t("Orders")}</th>
+                        <th>{ar ? "الإنفاق" : t("Total spent")}</th>
+                        <th>{t("Last order")}</th>
+                        <th>{t("Tags")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {customers.map((customer) => (
+                        <tr
+                          key={customer.id}
+                          data-open
+                          aria-selected={wide ? customer.id === selectedId : undefined}
+                          onClick={() => openCustomer(customer)}
+                        >
+                          <td className="sc-customer-cell">
+                            <span className="sc-side-row">
+                              <CustomerAvatar name={customer.name} />
+                              <span className="min-w-0">
+                                <button
+                                  type="button"
+                                  className="sc-row-button"
+                                  aria-disabled={pending || undefined}
+                                  title={customer.email || t("No email")}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openCustomer(customer);
+                                  }}
+                                >
+                                  <bdi>{customer.name}</bdi>
+                                </button>
+                                <span className="sc-sub-line">
+                                  <bdi dir="ltr">{phoneLabel(customer.phone)}</bdi>
+                                </span>
+                              </span>
+                              {customer.isBlocked ? <BlockedPill /> : null}
+                            </span>
+                          </td>
+                          <td>{customer.totalOrders}</td>
+                          <td className="sc-strong whitespace-nowrap">
+                            <bdi dir="ltr">{formatMoney(customer.totalSpent)}</bdi>
+                          </td>
+                          <td
+                            className="sc-ink2 whitespace-nowrap"
+                            title={
+                              customer.lastOrderAt
+                                ? formatDate(customer.lastOrderAt, lang)
+                                : undefined
+                            }
+                          >
+                            {lastOrderLabel(customer)}
+                          </td>
+                          <td>
+                            <span className="sc-customer-tags">
+                              <CustomerTags isVip={customer.isVip} tags={customer.tags} max={2} />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : !error ? (
+              <div className="sc-empty">
+                <Users className="size-8" aria-hidden="true" />
+                <div>
+                  <p className="sc-strong text-foreground">
+                    {hasFilters ? t("No customers match these filters.") : t("No customers yet.")}
+                  </p>
+                  <p className="sc-muted">
+                    {t(
+                      "Customers are created automatically from orders, or you can add one manually.",
+                    )}
+                  </p>
+                </div>
+                {hasFilters ? (
+                  <button type="button" className="sc-btn" onClick={clearFilters}>
+                    {t("Clear filters")}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="sc-foot mt-3">
+            <span>
+              {t("Showing")} {total ? (page - 1) * pageSize + 1 : 0}–
+              {Math.min(page * pageSize, total)} {t("of")} {total}
+            </span>
+            <button
+              type="button"
+              className="sc-btn is-ghost"
+              disabled={pending}
+              onClick={() => {
+                void load(true);
+                setPanelRefresh((count) => count + 1);
+              }}
+            >
+              <RefreshCw className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+              {refreshing ? t("Refreshing…") : t("Refresh")}
+            </button>
+            {totalPages > 1 ? (
+              <div className="sc-foot-end">
+                <span>
+                  {t("Page")} {page} {t("of")} {totalPages}
                 </span>
-                <textarea
-                  value={draft.internalNotes}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, internalNotes: event.target.value }))
-                  }
-                  className="min-h-24 w-full rounded-xl border border-border bg-background p-3 text-[12px] outline-none focus:border-indigo-400"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                <button
+                  type="button"
+                  aria-label={t("Previous page")}
+                  disabled={pending || page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="sc-btn is-icon"
+                >
+                  <ChevronLeft className="dashboard-directional" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("Next page")}
+                  disabled={pending || page >= totalPages}
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  className="sc-btn is-icon"
+                >
+                  <ChevronRight className="dashboard-directional" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+            {/* Phones have no row of figures; the average stands here. */}
+            <span className="sc-customers-only-narrow">
+              {t("Avg. lifetime value")}:{" "}
+              <bdi dir="ltr" className="sc-strong text-foreground">
+                {stats ? formatMoney(stats.averageLifetimeValue) : "—"}
+              </bdi>
+            </span>
+          </div>
+          <div className="mt-2">
+            <DashboardListViews
+              scope="customers"
+              keys={["filter", "sort", "city", "tag", "email", "last"]}
+            />
+          </div>
+        </div>
+
+        {wide && selectedId ? (
+          <CustomerSidePanel
+            customerId={selectedId}
+            refreshKey={panelRefresh}
+            onOpenFull={(id) => navigate(`/dashboard/customers/${id}`)}
+            onOpenOrder={(id) => navigate(`/dashboard/orders/${id}`)}
+            onOpenMessages={(account) =>
+              navigate(`/dashboard/messages?customer=${encodeURIComponent(account)}`)
+            }
+            onDirtyChange={(dirty) => {
+              panelDirty.current = dirty;
+            }}
+            onChanged={() => void load(false)}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The "new customer" button with its dialog; the new record opens when it is saved. */
+function CreateCustomer({ onCreated }: { onCreated: (customerId: string) => void }) {
+  const { t, lang } = useLanguage();
+  const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const lock = useRef(false);
+  const mounted = useRef(true);
+  const formId = useId();
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const dirty =
+    open && Object.values(draft).some((value) => (Array.isArray(value) ? value.length : value));
+  const markSaved = useDashboardUnsavedChanges(dirty);
+  const set =
+    <K extends keyof typeof EMPTY_DRAFT>(key: K) =>
+    (value: (typeof EMPTY_DRAFT)[K]) =>
+      setDraft((current) => ({ ...current, [key]: value }));
+  const close = () => {
+    if (lock.current) return;
+    if (dirty && !window.confirm(t("Discard unsaved changes?"))) return;
+    setOpen(false);
+    setDraft(EMPTY_DRAFT);
+  };
+
+  const create = async () => {
+    if (lock.current) return;
+    if (draft.name.trim().length < 2 || draft.phone.replace(/\D/g, "").length < 6) {
+      toast.error("Enter a valid customer name and phone.");
+      return;
+    }
+    lock.current = true;
+    setCreating(true);
+    try {
+      const customer = await createDashboardCustomer(draft);
+      if (!mounted.current) return;
+      if (!customer) throw new Error(t("Customer creation could not be confirmed."));
+      toast.success(t("Customer created."));
+      markSaved();
+      setOpen(false);
+      setDraft(EMPTY_DRAFT);
+      onCreated(customer.id);
+    } catch (cause) {
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : t("Customer creation failed."));
+    } finally {
+      lock.current = false;
+      if (mounted.current) setCreating(false);
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className="sc-btn is-primary" onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" />
+        {lang === "ar" ? "عميل جديد" : t("Add customer")}
+      </button>
+      {open ? (
+        <Dialog
+          title={lang === "ar" ? "عميل جديد" : t("Add customer")}
+          busy={creating}
+          typed={dirty}
+          onClose={close}
+          footer={
+            <>
+              <button type="button" className="sc-btn" disabled={creating} onClick={close}>
+                {t("Cancel")}
+              </button>
+              <button type="submit" form={formId} className="sc-btn is-primary" disabled={creating}>
+                {creating ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {t("Create customer")}
+              </button>
+            </>
+          }
+        >
+          <form
+            id={formId}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void create();
+            }}
+          >
+            <fieldset disabled={creating} className="sc-customer-form">
+              <CustomerField
+                label={t("Name")}
+                value={draft.name}
+                onChange={set("name")}
+                autoComplete="name"
+              />
+              <CustomerField
+                label={t("Phone")}
+                type="tel"
+                ltr
+                value={draft.phone}
+                onChange={set("phone")}
+                autoComplete="tel"
+              />
+              <CustomerField
+                label={t("Email")}
+                type="email"
+                ltr
+                value={draft.email}
+                onChange={set("email")}
+                autoComplete="email"
+              />
+              <CustomerField label={t("City")} value={draft.city} onChange={set("city")} />
+              <CustomerField
+                label={t("Address")}
+                wide
+                value={draft.defaultAddress}
+                onChange={set("defaultAddress")}
+              />
+              <div className="sc-customer-field is-wide">
+                <span className="sc-customer-field-name">{t("Tags")}</span>
+                <CustomerTagEditor tags={draft.tags} onChange={set("tags")} />
+              </div>
+              <CustomerNote
+                label={t("Internal notes")}
+                value={draft.internalNotes}
+                onChange={set("internalNotes")}
+              />
+              <label className="sc-customer-check">
                 <input
                   type="checkbox"
+                  className="sc-check"
                   checked={draft.isVip}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, isVip: event.target.checked }))
-                  }
+                  onChange={(event) => set("isVip")(event.target.checked)}
                 />
                 {t("VIP customer")}
               </label>
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+              <label className="sc-customer-check">
                 <input
                   type="checkbox"
+                  className="sc-check"
                   checked={draft.isBlocked}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, isBlocked: event.target.checked }))
-                  }
+                  onChange={(event) => set("isBlocked")(event.target.checked)}
                 />
                 {t("Block customer")}
               </label>
             </fieldset>
-            <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
-              <button
-                onClick={closeCreate}
-                className="h-10 rounded-xl border border-slate-200 px-4 text-[11px] font-bold text-slate-600"
-              >
-                {t("Cancel")}
-              </button>
-              <button
-                onClick={() => void createCustomer()}
-                disabled={creating}
-                className="flex h-10 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[11px] font-bold text-white disabled:opacity-60"
-              >
-                {creating ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <UserPlus className="size-4" />
-                )}{" "}
-                {t("Create customer")}
-              </button>
-            </div>
-          </div>
-        </div>
+          </form>
+        </Dialog>
       ) : null}
-    </div>
+    </>
   );
 }

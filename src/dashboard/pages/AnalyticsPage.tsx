@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownToLine, CalendarDays, RefreshCw } from "lucide-react";
+import { ArrowDownToLine, CalendarDays, ChevronDown, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { useLanguage } from "@/dashboard/i18n";
 import { downloadCsv } from "@/dashboard/lib/exportCsv";
@@ -17,7 +17,8 @@ import AnalyticsContext from "@/dashboard/components/analytics/AnalyticsContext"
 import AnalyticsCharts from "@/dashboard/components/analytics/AnalyticsCharts";
 import InventoryAlertCenter from "@/dashboard/components/analytics/InventoryAlertCenter";
 import ProductPerformance from "@/dashboard/components/analytics/ProductPerformance";
-import "@/dashboard/components/analytics/analytics.css";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import "@/dashboard/styles/reports.css";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
 export default function AnalyticsPage() {
@@ -76,9 +77,11 @@ export default function AnalyticsPage() {
     `${date(start)} – ${date(new Date(Date.parse(end) - 1).toISOString())}`;
   const integer = (n: number) => n.toLocaleString(locale);
   const money = (n: number) =>
-    new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, maximumFractionDigits: 2 }).format(
-      n,
-    );
+    new Intl.NumberFormat(MONEY_LOCALE, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(n);
   const exportReport = () => {
     if (!data || loading || error || !range) return;
     const current = data.current,
@@ -201,11 +204,7 @@ export default function AnalyticsPage() {
             current={data.catalog.lowStock}
             helper={`${t("1–10 units")} · ${integer(data.catalog.criticalStock)} ${t("critical")}`}
             status={
-              data.catalog.criticalStock
-                ? "critical"
-                : data.catalog.lowStock
-                  ? "warning"
-                  : "normal"
+              data.catalog.criticalStock ? "critical" : data.catalog.lowStock ? "warning" : "normal"
             }
             href="/dashboard/inventory?attention=low"
           />
@@ -229,29 +228,29 @@ export default function AnalyticsPage() {
     </>
   ) : null;
   return (
-    <div className="analytics-page" aria-busy={loading}>
+    <div className="sc-page has-late-actions analytics-page" aria-busy={loading}>
       <PageHeader
         eyebrow="Store performance"
         title="Analytics"
         description="A clearer view of sales, stock and what comes next."
       >
-        <button type="button" className="dashboard-button" onClick={refresh} disabled={loading}>
-          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
+        <button type="button" className="sc-btn is-ghost" onClick={refresh} disabled={loading}>
+          <RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""} />
           {t("Refresh")}
         </button>
         <button
           type="button"
-          className="dashboard-button dashboard-button-primary"
+          className="sc-btn"
           onClick={exportReport}
           disabled={!data || loading || !!error || !range}
         >
-          <ArrowDownToLine aria-hidden="true" className="size-4" />
+          <ArrowDownToLine aria-hidden="true" />
           {t("Export report")}
         </button>
       </PageHeader>
       <section className="analytics-toolbar" aria-label={t("Analytics filters")}>
         <div className="analytics-toolbar-row">
-          <div className="analytics-periods" role="group" aria-label={t("Report period")}>
+          <div className="analytics-periods sc-seg" role="group" aria-label={t("Report period")}>
             {(["7D", "30D", "90D", "12M", "custom"] as const).map((value) => (
               <button
                 type="button"
@@ -270,27 +269,20 @@ export default function AnalyticsPage() {
             <label className="analytics-compare">
               <input
                 type="checkbox"
+                className="sc-check"
                 checked={compare}
                 onChange={(e) => setCompare(e.target.checked)}
               />
               {t("Compare to previous period")}
             </label>
-            <label className="analytics-currency">
-              <span className="sr-only">{t("Report currency")}</span>
-              <select
-                aria-label={t("Report currency")}
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-              >
-                {Array.from(
-                  new Set([currency, ...knownCurrencies, ...(data?.currencies ?? [])]),
-                ).map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FilterSelect
+              label={t("Report currency")}
+              value={currency}
+              options={Array.from(
+                new Set([...knownCurrencies, currency, ...(data?.currencies ?? [])]),
+              ).map((code) => ({ value: code, label: code }))}
+              onChange={setCurrency}
+            />
           </div>
         </div>
         {period === "custom" && (
@@ -320,7 +312,7 @@ export default function AnalyticsPage() {
         {range && (
           <div className="analytics-report-meta">
             <span>
-              <CalendarDays aria-hidden="true" className="size-4" />
+              <CalendarDays aria-hidden="true" />
               <bdi>{dateRange(range.start, range.end)}</bdi> · UTC
             </span>
             {compare && (
@@ -338,7 +330,7 @@ export default function AnalyticsPage() {
         )}
       </section>
       {rangeResult.error && (
-        <p className="analytics-error" role="alert">
+        <p className="sc-notice" data-tone="bad" role="alert">
           {t(rangeResult.error)}
         </p>
       )}
@@ -373,8 +365,11 @@ export default function AnalyticsPage() {
           <AnalyticsContext snapshot={data} />
         </>
       )}
-      <details className="analytics-definitions">
-        <summary>{t("How these metrics are calculated")}</summary>
+      <details className="analytics-definitions sc-fold">
+        <summary>
+          {t("How these metrics are calculated")}
+          <ChevronDown aria-hidden="true" />
+        </summary>
         <p>
           {t(
             "Gross sales use merchandise subtotals. Net sales subtract recorded discounts and exclude shipping. AOV divides net sales by eligible completed orders. Paid and partially refunded sales are included; full refunds are excluded. Partial refunds retain recorded values because refund amounts are not available.",

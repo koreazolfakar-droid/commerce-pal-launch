@@ -350,7 +350,7 @@ function ConfirmKey({
       }}
     >
       <p className="flex items-center gap-2 font-medium">
-        <Check className="size-4 text-emerald-600" aria-hidden="true" />
+        <Check className="size-4 sc-good" aria-hidden="true" />
         {expected
           ? ar
             ? "المفتاح الجديد وصل لـ Cloudflare"

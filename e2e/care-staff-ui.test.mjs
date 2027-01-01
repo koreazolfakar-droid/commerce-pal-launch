@@ -505,51 +505,56 @@ test("device labels prefer brand and model, then the custom name, then type and 
 
 const routesSource = read("src/dashboard/config/routes.tsx");
 
-test("existing navigation groups are unchanged and Repairs comes last", () => {
+test("navigation groups keep every destination, ordered by daily use, and Repairs closes the main list", () => {
   const block = routesSource.match(/const NAVIGATION_GROUPS[^=]*=\s*(\[[\s\S]+?\n\]);/);
   assert.ok(block, "NAVIGATION_GROUPS not found");
   const groups = Function(`"use strict"; return (${block[1]});`)();
-  assert.deepEqual(groups.slice(0, 6), [
-    { label: "Overview", items: ["Dashboard", "Analytics"] },
+  // Approved mockup: each group shows its first `visible` items and "+N" opens
+  // the rest, so every destination stays in the list.
+  assert.deepEqual(groups, [
+    { label: "Daily work", untitled: true, items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
     {
-      label: "Sales & customers",
-      items: ["Point of sale", "Orders", "Invoices", "Customers", "Messages", "Sales"],
+      label: "Products & stock",
+      visible: 4,
+      items: ["Products", "Inventory", "Categories", "Collections", "Brands", "Add New Product"],
     },
     {
-      label: "Stock & purchasing",
-      items: ["Inventory", "Purchase Orders", "Receiving", "Suppliers", "Procurement"],
+      label: "Customers & reports",
+      visible: 3,
+      items: ["Customers", "Invoices", "Sales", "Analytics"],
     },
     {
-      label: "Catalog",
-      items: ["Add New Product", "Products", "Brands", "Collections", "Categories"],
+      label: "Purchasing & suppliers",
+      visible: 2,
+      items: ["Purchase Orders", "Suppliers", "Receiving", "Procurement"],
     },
     {
       label: "Storefront & marketing",
+      visible: 2,
       items: [
         "Homepage",
+        "Promotions",
         "Deals",
         "Hero banners",
         "Section banners",
         "Ad cards",
         "Navigation",
         "Media library",
-        "Promotions",
         "Campaigns",
         "Coupons",
         "SEO",
         "Reviews",
       ],
     },
+    { label: "Repairs", visible: 1, items: ["Repairs", "New repair", "Repair setup", "Repair settings"] },
+    // Pinned to the sidebar footer, under the main list.
     {
       label: "Administration",
-      items: ["Users", "Activity logs", "Security", "Billing settings", "Settings"],
+      untitled: true,
+      visible: 1,
+      items: ["Settings", "Users", "Security", "Activity logs", "Billing settings"],
     },
   ]);
-  assert.deepEqual(groups[6], {
-    label: "Repairs",
-    items: ["Repairs", "New repair", "Repair setup", "Repair settings"],
-  });
-  assert.equal(groups.length, 7);
 });
 
 test("existing dashboard paths are unchanged", () => {

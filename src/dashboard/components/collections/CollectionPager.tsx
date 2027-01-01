@@ -20,7 +20,7 @@ export default function CollectionPager({
   if (total <= limit && offset === 0) return null;
   const last = offset + shown >= total;
   return (
-    <nav className="sc-col-pager" aria-label={tr("Product pages", "صفحات المنتجات")}>
+    <nav className="sc-foot sc-col-pager" aria-label={tr("Product pages", "صفحات المنتجات")}>
       <span role="status">
         {tr("Showing", "المعروض")}{" "}
         <bdi dir="ltr">
@@ -28,24 +28,24 @@ export default function CollectionPager({
         </bdi>{" "}
         {tr("of", "من")} <bdi>{total}</bdi>
       </span>
-      <span className="sc-col-pager-buttons">
+      <span className="sc-foot-end">
         <button
           type="button"
-          className="sc-catalog-button"
+          className="sc-btn"
           disabled={busy || offset === 0}
           onClick={() => onOffset(Math.max(0, offset - limit))}
         >
-          <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+          <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
           {t("Previous")}
         </button>
         <button
           type="button"
-          className="sc-catalog-button"
+          className="sc-btn"
           disabled={busy || last}
           onClick={() => onOffset(offset + limit)}
         >
           {t("Next")}
-          <ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true" />
+          <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
         </button>
       </span>
     </nav>

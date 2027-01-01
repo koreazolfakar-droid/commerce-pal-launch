@@ -1,5 +1,9 @@
 import { PageTitle } from "@/dashboard/components/layout/PageTitle";
-import { AlertCircle, Link2Off, RefreshCw } from "lucide-react";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import Pill from "@/dashboard/components/page/Pill";
+import { SettingsError } from "@/dashboard/components/settings/SettingsParts";
+import SettingsShell from "@/dashboard/components/settings/SettingsShell";
+import { Link2Off, RefreshCw, UserRound } from "lucide-react";
 import "@/dashboard/styles/settings.css";
 import { activityLabel, staffDetailLabel } from "@/dashboard/lib/activityLabels";
 import { formatDateTime } from "@/dashboard/lib/format";
@@ -94,13 +98,11 @@ export default function WorkspacePage({ path }: { path: string }) {
   const rowTitle = (row: WorkspaceRow) =>
     isActivity ? activityLabel(row.label, row.detail, lang) : row.label;
   const rowDetail = (row: WorkspaceRow) =>
-    source === "users"
-      ? staffDetailLabel(row.detail, lang)
-      : ar
-        ? row.detail
-            .replace("Compare at", "السعر قبل الخصم")
-            .replace("No active discount", "لا يوجد خصم فعّال")
-        : row.detail;
+    ar
+      ? row.detail
+          .replace("Compare at", "السعر قبل الخصم")
+          .replace("No active discount", "لا يوجد خصم فعّال")
+      : row.detail;
   const listLabel =
     source === "users"
       ? ar
@@ -113,168 +115,190 @@ export default function WorkspacePage({ path }: { path: string }) {
         : ar
           ? "الأحداث"
           : "Events";
+  const refresh = (
+    <button
+      type="button"
+      className="dashboard-button"
+      disabled={loading}
+      onClick={() => setReload((n) => n + 1)}
+    >
+      <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
+      <span>{t("Refresh")}</span>
+    </button>
+  );
+  const list = (
+    <>
+      {isActivity || sourceNote ? (
+        <div className="sc-set-tools">
+          <p>{sourceNote}</p>
+          {isActivity ? (
+            <FilterSelect
+              label={ar ? "مصدر السجل" : "Activity source"}
+              value={auditSource}
+              options={[
+                { value: "catalog", label: ar ? "الكتالوج" : "Catalog" },
+                { value: "cms", label: ar ? "محتوى الموقع" : "Site content" },
+              ]}
+              onChange={(value) => {
+                setAuditSource(value as "catalog" | "cms");
+                setPage(0);
+              }}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {loading ? (
+        <div>
+          <p role="status" className="sr-only">
+            {ar ? "جارٍ التحميل…" : "Loading…"}
+          </p>
+          <ul className="sc-set-list" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <li key={row} className="sc-set-item">
+                <div className="sc-set-item-main">
+                  <span className="sc-set-skeleton" style={{ width: `${45 - row * 4}%` }} />
+                  <span className="sc-set-skeleton is-thin" style={{ width: "25%" }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : error ? (
+        <SettingsError
+          title={ar ? "تعذّر التحميل" : "Couldn't load this list"}
+          text={error}
+          onRetry={() => setReload((n) => n + 1)}
+        />
+      ) : rows.length ? (
+        <ul className="sc-set-list" aria-label={listLabel}>
+          {rows.map((row) => (
+            <li key={row.id} className="sc-set-item">
+              {source === "users" ? <StaffRow row={row} /> : null}
+              {source !== "users" ? (
+                <div className="sc-set-item-main">
+                  <strong>
+                    {row.href ? (
+                      <Link href={row.href}>{rowTitle(row) || "—"}</Link>
+                    ) : (
+                      rowTitle(row) || (ar ? "حدث بدون اسم" : "Unnamed event")
+                    )}
+                  </strong>
+                  {row.detail && !isActivity ? <p>{rowDetail(row)}</p> : null}
+                </div>
+              ) : null}
+              <time dateTime={row.date}>{formatDateTime(row.date, lang)}</time>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="sc-set-empty">
+          <strong>{ar ? "لا توجد سجلات في هذه الصفحة." : "No records on this page."}</strong>
+          <p>
+            {page > 0
+              ? ar
+                ? "ارجع إلى الصفحة السابقة."
+                : "Go back to the previous page."
+              : ar
+                ? "ستظهر السجلات هنا فور تسجيلها."
+                : "Records appear here as soon as they're saved."}
+          </p>
+        </div>
+      )}
+      <div className="sc-set-pager">
+        <span>
+          {ar ? "صفحة" : "Page"} {page + 1}
+        </span>
+        <button
+          type="button"
+          className="sc-btn"
+          disabled={loading || page === 0}
+          onClick={() => setPage((p) => p - 1)}
+        >
+          {ar ? "السابق" : "Previous"}
+        </button>
+        <button
+          type="button"
+          className="sc-btn"
+          disabled={loading || Boolean(error) || !hasMore}
+          onClick={() => setPage((p) => p + 1)}
+        >
+          {ar ? "التالي" : "Next"}
+        </button>
+      </div>
+    </>
+  );
+
+  if (source === "users" || isActivity)
+    return (
+      <SettingsShell
+        place={source === "users" ? "users" : "activity"}
+        eyebrow={pageMeta[path]?.eyebrow ?? "Workspace"}
+        title={title}
+        actions={refresh}
+        busy={loading}
+      >
+        <div className="sc-set-form is-list">{list}</div>
+      </SettingsShell>
+    );
+
   return (
-    <section className="sc-set space-y-4">
-      <div className="mb-5">
+    <section className="sc-page sc-set-plain">
+      <header className="dashboard-page-header">
         <PageTitle
           eyebrow={pageMeta[path]?.eyebrow ?? "Workspace"}
           title={title}
           description={source ? pageMeta[path]?.description : undefined}
         />
-      </div>
-      {!source && !pageMeta[path] ? (
-        <div className="sc-set-panel sc-set-empty">
-          <strong>{ar ? "هذه الصفحة غير موجودة." : "This page does not exist."}</strong>
-          <Link href="/dashboard" className="sc-set-btn mt-4">
-            {ar ? "العودة إلى لوحة التحكم" : "Back to dashboard"}
-          </Link>
-        </div>
-      ) : !source ? (
-        <div className="sc-set-panel sc-set-empty">
-          <Link2Off className="mx-auto mb-3 size-6 text-muted-foreground" aria-hidden="true" />
-          <p>
-            {ar
-              ? "هذا القسم غير متصل بعد. يمكنك متابعة إدارة المتجر من قائمة التنقل."
-              : "This section is not connected yet. Continue managing your store from the navigation menu."}
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {source ? <div className="dashboard-page-actions">{refresh}</div> : null}
+      </header>
+      {source ? (
+        list
+      ) : (
+        <div className="sc-set-empty">
+          {pageMeta[path] ? (
+            <>
+              <Link2Off aria-hidden="true" />
+              <p>
+                {ar
+                  ? "هذا القسم غير متصل بعد. يمكنك متابعة إدارة المتجر من قائمة التنقل."
+                  : "This section is not connected yet. Continue managing your store from the navigation menu."}
+              </p>
+            </>
+          ) : (
+            <strong>{ar ? "هذه الصفحة غير موجودة." : "This page does not exist."}</strong>
+          )}
+          <div className="sc-set-empty-actions">
             {path === "/dashboard/marketing" && (
-              <Link className="sc-set-btn is-primary" href="/dashboard/homepage/hero">
+              <Link className="sc-btn is-primary" href="/dashboard/homepage/hero">
                 {ar ? "إدارة بنرات الحملات المنشورة" : "Manage published campaign banners"}
               </Link>
             )}
-            <Link className="sc-set-btn" href="/dashboard">
-              {ar ? "العودة للوحة التحكم" : "Back to dashboard"}
+            <Link className="sc-btn" href="/dashboard">
+              {ar ? "العودة إلى لوحة التحكم" : "Back to dashboard"}
             </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="sc-list-panel">
-          <div className="sc-list-toolbar">
-            <p className="sc-set-toolbar-note">{sourceNote}</p>
-            {path === "/dashboard/activity" && (
-              <div className="sc-list-select is-plain">
-                <select
-                  aria-label={ar ? "مصدر السجل" : "Activity source"}
-                  className="sc-list-control"
-                  value={auditSource}
-                  onChange={(e) => {
-                    setAuditSource(e.target.value as "catalog" | "cms");
-                    setPage(0);
-                  }}
-                >
-                  <option value="catalog">{ar ? "الكتالوج" : "Catalog"}</option>
-                  <option value="cms">{ar ? "محتوى الموقع" : "Site content"}</option>
-                </select>
-              </div>
-            )}
-            <button
-              type="button"
-              className="sc-set-btn"
-              disabled={loading}
-              onClick={() => setReload((n) => n + 1)}
-            >
-              <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
-              {ar ? "تحديث" : "Refresh"}
-            </button>
-          </div>
-          <div className="border-t border-border">
-            {loading ? (
-              <div>
-                <p role="status" className="sr-only">
-                  {ar ? "جارٍ التحميل…" : "Loading…"}
-                </p>
-                <ul className="sc-set-rows" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((row) => (
-                    <li key={row} className="sc-set-row">
-                      <div className="sc-set-row-main">
-                        <div className="sc-set-skeleton" style={{ width: `${45 - row * 4}%` }} />
-                        <div className="sc-set-skeleton is-short" style={{ width: "25%" }} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : error ? (
-              <div className="sc-set-empty is-error" role="alert">
-                <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
-                <strong>{ar ? "تعذّر التحميل" : "Couldn't load this list"}</strong>
-                <p>{error}</p>
-                <button
-                  type="button"
-                  className="sc-set-btn"
-                  onClick={() => setReload((n) => n + 1)}
-                >
-                  <RefreshCw aria-hidden="true" />
-                  {ar ? "إعادة المحاولة" : "Retry"}
-                </button>
-              </div>
-            ) : rows.length ? (
-              <ul className="sc-set-rows" aria-label={listLabel}>
-                {rows.map((row) => (
-                  <li key={row.id} className="sc-set-row">
-                    <div className="sc-set-row-main">
-                      <div className="sc-set-row-title">
-                        {row.href ? (
-                          <Link href={row.href}>{rowTitle(row) || "—"}</Link>
-                        ) : source === "users" ? (
-                          <bdi dir="ltr" className="tabular-nums">
-                            {row.label}
-                          </bdi>
-                        ) : (
-                          rowTitle(row) || (ar ? "حدث بدون اسم" : "Unnamed event")
-                        )}
-                      </div>
-                      {row.detail && !isActivity ? (
-                        <p className="sc-set-row-meta">{rowDetail(row)}</p>
-                      ) : null}
-                    </div>
-                    <time className="sc-set-row-time" dateTime={row.date}>
-                      {formatDateTime(row.date, lang)}
-                    </time>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="sc-set-empty">
-                <strong>{ar ? "لا توجد سجلات في هذه الصفحة." : "No records on this page."}</strong>
-                <p>
-                  {page > 0
-                    ? ar
-                      ? "ارجع إلى الصفحة السابقة."
-                      : "Go back to the previous page."
-                    : ar
-                      ? "ستظهر السجلات هنا فور تسجيلها."
-                      : "Records appear here as soon as they're saved."}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="sc-set-footer">
-            <span>
-              {ar ? "صفحة" : "Page"} {page + 1}
-            </span>
-            <div className="sc-set-pager">
-              <button
-                type="button"
-                className="sc-set-btn"
-                disabled={loading || page === 0}
-                onClick={() => setPage((p) => p - 1)}
-              >
-                {ar ? "السابق" : "Previous"}
-              </button>
-              <button
-                type="button"
-                className="sc-set-btn"
-                disabled={loading || Boolean(error) || !hasMore}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                {ar ? "التالي" : "Next"}
-              </button>
-            </div>
           </div>
         </div>
       )}
     </section>
+  );
+}
+
+/** A staff account: its real id, its role and whether two-step sign-in is on. */
+function StaffRow({ row }: { row: WorkspaceRow }) {
+  const { lang } = useLanguage();
+  const [role, mfa] = staffDetailLabel(row.detail, lang).split(" · ");
+  return (
+    <>
+      <span className="sc-avatar is-round" aria-hidden="true">
+        <UserRound />
+      </span>
+      <div className="sc-set-item-main">
+        <strong>{lang === "en" ? role.charAt(0).toUpperCase() + role.slice(1) : role}</strong>
+        <p>
+          <bdi dir="ltr">{row.label}</bdi>
+        </p>
+      </div>
+      {mfa ? <Pill tone={row.detail.endsWith("not enrolled") ? "warn" : "good"}>{mfa}</Pill> : null}
+    </>
   );
 }

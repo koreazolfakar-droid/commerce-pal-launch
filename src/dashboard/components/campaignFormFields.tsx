@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- small helpers of the same form fields */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 /** `datetime-local` works in the editor's own time zone, the database in UTC. */
 export function toLocalInput(value: string | null) {
@@ -21,48 +21,53 @@ export function Switch({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  const id = useId();
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-3">
-      <div className="min-w-0">
-        <div className="text-sm font-medium text-foreground">{label}</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className="grid size-11 shrink-0 place-items-center"
-      >
-        <span aria-hidden="true" className="sc-sf-switch" data-on={checked} />
-      </button>
-    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-describedby={hint ? id : undefined}
+      onClick={() => onChange(!checked)}
+      className="st-setting"
+    >
+      <span className="grow">
+        <span className="sc-strong">{label}</span>
+        {hint ? (
+          <span id={id} className="sc-sub-line">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      <i aria-hidden="true" />
+    </button>
   );
 }
 
 export function Field({
   label,
   hint,
+  wide = false,
   children,
 }: {
-  label: string;
-  hint?: string;
+  label: ReactNode;
+  hint?: ReactNode;
+  /** The whole width where the fields stand in two columns. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0">
-      <label className="block">
-        <span className="sc-sf-label">{label}</span>
+    <div className="st-field-box" data-wide={wide || undefined}>
+      <label className="st-field">
+        <span>{label}</span>
         {children}
       </label>
-      {hint ? (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{hint}</p>
-      ) : null}
+      {hint ? <p className="sc-muted">{hint}</p> : null}
     </div>
   );
 }

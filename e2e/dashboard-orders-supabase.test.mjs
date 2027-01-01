@@ -91,7 +91,10 @@ test("delivery changes are server-side, version checked and audited", () => {
 
 test("orders queue has responsive OMS controls without changing order business rules", () => {
   assert.match(listPage, /STATUS_TABS/);
-  assert.match(listPage, /All payments/);
+  // Payment, delivery and sort filters, each with a way back to everything.
+  assert.match(listPage, /\["unpaid", "paid", "partially_refunded", "refunded"\]/);
+  assert.match(listPage, /label=\{t\("Payment status"\)\}/);
+  assert.match(listPage, /label=\{t\("Sort orders"\)\}/);
   assert.match(listPage, /Highest total/);
   assert.match(listPage, /Clear filters/);
   assert.match(listPage, /lg:hidden/);
@@ -110,7 +113,8 @@ test("orders queue has responsive OMS controls without changing order business r
 test("orders queue opens an on-demand quick drawer before full detail navigation", () => {
   assert.match(listPage, /OrderQuickDrawer/);
   assert.match(listPage, /setQuickOrderId\(order\.id\)/);
-  assert.match(listPage, /orderId=\{quickOrderId\}/);
+  // Wide screens show the order in the side panel instead of the drawer.
+  assert.match(listPage, /orderId=\{wide \? null : quickOrderId\}/);
   assert.match(listPage, /onOpenFull=\{\(orderId\) =>/);
 
   assert.match(quickDrawer, /getDashboardOrder\(orderId\)/);

@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { ImagePlus, Loader2, Star, UploadCloud } from "lucide-react";
+import { Image, ImagePlus, Images, Loader2, Star, Upload } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 
 export type GalleryPhoto = {
@@ -14,8 +14,8 @@ const PHOTO_DRAG_TYPE = "application/x-space-call-photo";
 
 /**
  * The product's photos: the selected one large, every photo as a thumbnail and
- * one add tile. With no photo yet there is one short drop area, never a row of
- * empty frames. The controls of the selected photo are the children.
+ * one add tile. With no photo yet there is the drop area with the places that
+ * wait for photos beside it. The controls of the selected photo are the children.
  */
 export default function ProductGalleryBoard({
   photos,
@@ -27,7 +27,7 @@ export default function ProductGalleryBoard({
   canReorder,
   disabled,
   canAdd = true,
-  hint,
+  onLibrary,
   onSelectedLoad,
   children,
 }: {
@@ -41,7 +41,8 @@ export default function ProductGalleryBoard({
   canReorder: (from: number, to: number) => boolean;
   disabled: boolean;
   canAdd?: boolean;
-  hint?: string;
+  /** Opens the media library, where the page can take photos from it. */
+  onLibrary?: () => void;
   onSelectedLoad?: (image: HTMLImageElement) => void;
   children?: ReactNode;
 }) {
@@ -80,15 +81,29 @@ export default function ProductGalleryBoard({
           aria-label={ar ? "اختر الصورة الرئيسية" : "Browse main image"}
         >
           <span className="pf-gallery-empty-icon">
-            <UploadCloud aria-hidden="true" className="size-5" />
+            <Upload aria-hidden="true" className="size-5" />
           </span>
           <span className="pf-gallery-empty-title">
-            {ar ? "اختر صور المنتج" : "Browse product images"}
+            <span>{ar ? "اسحب الصور لهون" : "Drop the photos here"}</span>
+            <span>{ar ? "أضف صور" : "Add photos"}</span>
           </span>
           <span className="pf-gallery-empty-hint">
-            {hint ?? (ar ? "أو اسحبها لهون" : "or drop them here")}
+            {onLibrary
+              ? ar ? "أو اختار من جهازك أو مكتبة الوسائط" : "or choose from your device or the media library"
+              : ar ? "أو اختار من جهازك" : "or choose from your device"}
           </span>
         </button>
+        {onLibrary ? (
+          <button type="button" className="pf-gallery-library" onClick={onLibrary} disabled={disabled}>
+            <Images aria-hidden="true" />
+            <span>{ar ? "من المكتبة" : "From library"}</span>
+          </button>
+        ) : null}
+        {[1, 2, 3].map((place) => (
+          <span key={place} aria-hidden="true">
+            <Image />
+          </span>
+        ))}
       </div>
     );
   }
@@ -178,6 +193,20 @@ export default function ProductGalleryBoard({
                 title={ar ? "أضف صوراً" : "Add images"}
               >
                 <ImagePlus aria-hidden="true" className="size-5" />
+              </button>
+            </li>
+          ) : null}
+          {canAdd && onLibrary ? (
+            <li className="pf-gallery-library-item">
+              <button
+                type="button"
+                className="pf-gallery-add"
+                onClick={onLibrary}
+                disabled={disabled}
+                aria-label={ar ? "أضف من المكتبة" : "Add from the library"}
+                title={ar ? "أضف من المكتبة" : "Add from the library"}
+              >
+                <Images aria-hidden="true" className="size-5" />
               </button>
             </li>
           ) : null}

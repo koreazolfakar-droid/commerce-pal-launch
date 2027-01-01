@@ -3,8 +3,9 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
-const [variantSource, formSource, translations] = await Promise.all([
+const [variantSource, dialogSource, formSource, translations] = await Promise.all([
   readFile(new URL("../src/dashboard/components/products/ProductVariantManager.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/dashboard/components/page/Dialog.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/pages/ProductFormPage.tsx", import.meta.url), "utf8"),
   readFile(new URL("../src/dashboard/uiTranslations.ts", import.meta.url), "utf8"),
 ]);
@@ -94,9 +95,18 @@ test("modal has unsaved-draft protection, accessible close and safe mutation ser
   assert.match(variantSource, /const requestCloseVariant = \(\) => \{/);
   assert.match(variantSource, /setConfirmDiscard\(true\)/);
   assert.match(variantSource, /open=\{confirmDiscard\}/);
-  assert.match(variantSource, /role="dialog"/);
-  assert.match(variantSource, /aria-modal="true"/);
-  assert.match(variantSource, /useDashboardModal\(requestCloseVariant, open\)/);
+  // The window is the shared Dialog: Escape, X and a press outside all go through
+  // requestCloseVariant. "typed" would switch the press outside off without a question.
+  const variantDialog = variantSource.match(/<Dialog\b[\s\S]*?\n {8}>/)?.[0] ?? "";
+  assert.match(variantDialog, /onClose=\{requestCloseVariant\}/);
+  assert.match(variantDialog, /closeLabel=\{t\("Close variant editor"\)\}/);
+  assert.match(variantDialog, /busy=\{saving \|\| uploading \|\| imageBusy\}/);
+  assert.doesNotMatch(variantDialog, /\btyped=/);
+  assert.match(dialogSource, /role="dialog"/);
+  assert.match(dialogSource, /aria-modal="true"/);
+  assert.match(dialogSource, /useDashboardModal\(close\)/);
+  assert.match(dialogSource, /event\.target === event\.currentTarget && !typed\) close\(\)/);
+  assert.match(dialogSource, /aria-label=\{closeLabel \?\? t\("Close"\)\}/);
   assert.match(variantSource, /onClick=\{requestCloseVariant\}/);
   assert.match(variantSource, /mutationLockRef\.current = true/);
   assert.match(variantSource, /reorderLockRef\.current = true/);

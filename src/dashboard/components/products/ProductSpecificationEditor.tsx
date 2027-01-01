@@ -23,6 +23,7 @@ function aiField(field: ProductSpecificationField, section?: string, sectionAr?:
   return {
     key: aiSpecificationFieldKey(field.key),
     label: field.label,
+    labelAr: field.labelAr,
     section,
     sectionAr,
     unit: field.unit,
@@ -50,6 +51,7 @@ export default function ProductSpecificationEditor({
   productTypeId,
   onAddCustom,
   moreFields,
+  pasteSignal = 0,
 }: {
   template: ProductSpecificationTemplate;
   values: ProductSpecificationValues;
@@ -71,6 +73,8 @@ export default function ProductSpecificationEditor({
     disabled?: boolean;
     onAdd: () => void;
   } | null;
+  /** Opens the box for pasting a specification sheet. */
+  pasteSignal?: number;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -190,6 +194,7 @@ export default function ProductSpecificationEditor({
           values={values}
           onChange={onChange}
           onAddCustom={onAddCustom}
+          openSignal={pasteSignal}
         />
         <AiAssistPanel
           entity="product"

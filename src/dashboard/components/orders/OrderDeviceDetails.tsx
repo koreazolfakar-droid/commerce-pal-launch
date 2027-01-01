@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { toast } from "@/dashboard/lib/toast";
+import Pill from "@/dashboard/components/page/Pill";
 import { useLanguage } from "@/dashboard/i18n";
 import {
   activateDashboardOrderWarranty,
@@ -146,7 +147,7 @@ function Device({
         </dl>
       ) : null}
       {serial.releasedAt ? (
-        <span className="sc-od-tag">
+        <Pill tone="neutral">
           {serial.releaseReason === "customer_return"
             ? ar
               ? "مرتجع"
@@ -154,20 +155,20 @@ function Device({
             : ar
               ? "أُلغي الحجز"
               : "Reservation released"}
-        </span>
+        </Pill>
       ) : serial.verifiedAt ? (
-        <span className="sc-od-tag is-ok">{ar ? "تم التحقق" : "Verified"}</span>
+        <Pill tone="good">{ar ? "تم التحقق" : "Verified"}</Pill>
       ) : null}
       {!serial.releasedAt && serial.cancellationReturnAt ? (
-        <span className="sc-od-tag is-ok">
+        <Pill tone="good">
           {ar ? "تم تأكيد استلام الوحدة لإلغاء الطلب" : "Device received for cancellation"}
-        </span>
+        </Pill>
       ) : null}
       {canVerify || canReturn || canVerifyCancellationReturn ? (
         <form className="sc-od-inline-form" onSubmit={save}>
           <input
             className="sc-od-input"
-            dir="ltr"
+            dir={identifier ? "ltr" : undefined}
             maxLength={160}
             autoComplete="off"
             value={identifier}
@@ -175,7 +176,7 @@ function Device({
             aria-label={ar ? "امسح IMEI أو الرقم التسلسلي" : "Scan IMEI or serial number"}
             placeholder={ar ? "امسح الرقم هنا" : "Scan identifier"}
           />
-          <button type="submit" disabled={busy || !identifier.trim()} className="sc-od-btn">
+          <button type="submit" disabled={busy || !identifier.trim()} className="sc-btn is-tall">
             {canVerifyCancellationReturn
               ? ar
                 ? "تأكيد الاستلام قبل الإلغاء"
@@ -217,11 +218,21 @@ export function OrderDeviceDetails({
   return (
     <div className="sc-od-device-wrap">
       {warranty ? (
-        <p className="m-0">
-          <span className="sc-od-muted">{ar ? "الكفالة" : "Warranty"}</span> · {warranty}
+        <p>
+          <span className="sc-muted">{ar ? "الكفالة" : "Warranty"}</span>{" "}
+          {warranty.split(" · ").map((part) => (
+            <Fragment key={part}>
+              {" · "}
+              <bdi>{part}</bdi>
+            </Fragment>
+          ))}
         </p>
       ) : null}
-      {item.warranty?.terms ? <p className="sc-od-terms">{item.warranty.terms}</p> : null}
+      {item.warranty?.terms ? (
+        <p className="sc-muted whitespace-pre-wrap">
+          <bdi>{item.warranty.terms}</bdi>
+        </p>
+      ) : null}
       {canActivate ? (
         <form
           className="sc-od-inline-form"
@@ -246,10 +257,9 @@ export function OrderDeviceDetails({
               min={item.warrantySaleDate ?? undefined}
               value={date}
               onChange={(event) => setDate(event.target.value)}
-              className="sc-od-input"
             />
           </label>
-          <button type="submit" disabled={activating || !date} className="sc-od-btn">
+          <button type="submit" disabled={activating || !date} className="sc-btn is-tall">
             {ar ? "تفعيل الكفالة" : "Activate warranty"}
           </button>
         </form>

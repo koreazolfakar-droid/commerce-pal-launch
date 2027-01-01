@@ -659,13 +659,19 @@ describe("technician scope and Arabic phones", () => {
       // Table rows become cards on a phone. A cell squeezed into half a card
       // breaks words such as "iPhone" in the middle, so every cell spans the card.
       if (path === "/dashboard/care" || path.endsWith("/setup") || path.endsWith("/settings")) {
-        await page.locator("#dashboard-main tbody tr").first().waitFor();
+        // The queue has its own rows for phones; the other two turn their table into cards.
+        await page
+          .locator("#dashboard-main :is(tbody tr, .cr-rows > li)")
+          .filter({ visible: true })
+          .first()
+          .waitFor();
       }
       const narrowest = await page.evaluate(() =>
         Math.min(
           1,
           ...[...document.querySelectorAll("#dashboard-main tbody tr")].flatMap((row) => {
             const width = row.getBoundingClientRect().width;
+            if (!width) return [];
             return [...row.querySelectorAll("td")].map(
               (cell) => cell.getBoundingClientRect().width / width,
             );
@@ -674,7 +680,7 @@ describe("technician scope and Arabic phones", () => {
       );
       assert.ok(narrowest > 0.8, `${path} squeezes a card cell to ${Math.round(narrowest * 100)}%`);
       if (path === "/dashboard/care") {
-        await page.getByRole("button", { name: "فتح قائمة لوحة التحكم" }).click();
+        await page.getByRole("button", { name: "المزيد", exact: true }).click();
         await sidebar(page).getByText("الصيانة", { exact: true }).first().waitFor();
         await snap(page, "admin-mobile-ar-sidebar-care");
       }

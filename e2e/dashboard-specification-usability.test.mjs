@@ -96,5 +96,7 @@ test("category editor defaults to simple view and allows accessible reordering",
   assert.match(editor, /Move field up:/);
   assert.match(editor, /Move field down:/);
   assert.match(editor, /commit\(\{ sections \}\)/);
-  assert.match(editor, /dark:border-slate-600/);
+  // Its colours come from the theme's tokens, so it reads in dark mode too.
+  assert.match(editor, /className="cb-spec-row/);
+  assert.doesNotMatch(editor, /slate-|indigo-|#[0-9a-f]{6}/i);
 });
