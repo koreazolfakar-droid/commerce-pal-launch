@@ -13,6 +13,13 @@ import { useLanguage } from "@/dashboard/i18n";
 import type { ImageBackgroundRemovalOptions } from "@/dashboard/lib/imageProcessing";
 import { typedSlug } from "@/dashboard/lib/catalogRecords";
 import { toast } from "@/dashboard/lib/toast";
+import {
+  brandLogoDisplay,
+  LOGO_OFFSET_MAX,
+  LOGO_OFFSET_MIN,
+  LOGO_SCALE_MAX,
+  LOGO_SCALE_MIN,
+} from "@/lib/brandLogoDisplay";
 import { ChevronDown, Image as ImageIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -120,9 +127,29 @@ export default function BrandForm({
       return;
     }
 
+    const duplicateName = brands.some(
+      (item) => item.id !== draft.id && item.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    if (duplicateName) {
+      toast.error("A brand with that name already exists.");
+      return;
+    }
+
     const order = Number(draft.order);
     if (!Number.isFinite(order) || order < 1) {
       toast.error("Sort order must be a positive number.");
+      return;
+    }
+
+    if (
+      name.length > 120 ||
+      slug.length > 120 ||
+      draft.description.trim().length > 5000 ||
+      (draft.website?.trim().length ?? 0) > 500 ||
+      (draft.seoTitle?.trim().length ?? 0) > 160 ||
+      (draft.seoDescription?.trim().length ?? 0) > 500
+    ) {
+      toast.error("Brand details exceed the supported field limits.");
       return;
     }
 
@@ -159,8 +186,12 @@ export default function BrandForm({
             }
           : {}),
       },
-    );
-    setSaving(false);
+    )
+      .catch((cause) => {
+        toast.error(cause instanceof Error ? cause.message : "Brand save failed.");
+        return false;
+      })
+      .finally(() => setSaving(false));
     if (saved) onClose();
   };
 
@@ -184,6 +215,7 @@ export default function BrandForm({
     }
   };
   const logo = logoPreview || draft.logo || "";
+  const display = brandLogoDisplay(draft);
   const cover = coverPreview || draft.coverImage || "";
 
   return (
@@ -195,7 +227,7 @@ export default function BrandForm({
       saving={saving}
       covered={imageEditor.isEditing}
       overlay={imageEditor.dialog}
-      mark={<BrandMark brand={{ name: draft.name, logo }} size={44} />}
+      mark={<BrandMark brand={{ ...draft, logo }} size={44} />}
       tools={
         <AiAssistPanel
           entity="brand"
@@ -349,7 +381,7 @@ export default function BrandForm({
       <FormSection title={t("Brand identity")}>
         <PictureField
           title={t("Logo")}
-          preview={<BrandMark brand={{ name: draft.name, logo }} size={72} />}
+          preview={<BrandMark brand={{ ...draft, logo }} size={72} />}
           hasPicture={Boolean((draft.logo || pendingLogo) && !removeLogo)}
           uploadLabel={
             pendingLogo
@@ -416,6 +448,65 @@ export default function BrandForm({
                 tolerance: logoBackgroundTolerance,
               }}
             />
+          </div>
+        ) : null}
+        {logo ? (
+          <div className="cb-logo-display" role="group" aria-label={t("Logo display")}>
+            <div className="sc-card-row">
+              <span className="grow">
+                <b>{t("Logo display")}</b>
+                <small className="sc-muted">
+                  {t("Adjust how large and where the logo appears inside its frame.")}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="sc-link"
+                onClick={() => patch({ logoScale: 1, logoOffsetX: 0, logoOffsetY: 0 })}
+              >
+                {t("Reset")}
+              </button>
+            </div>
+            {/* The same wide frame as on the store's home page, so what fits here fits there. */}
+            <div className="cb-logo-frame">
+              <div className="relative grid h-[68px] w-full max-w-[260px] place-items-center overflow-hidden">
+                <img
+                  src={logo}
+                  alt={t("Logo preview")}
+                  className="size-full object-contain"
+                  style={{
+                    transform: `translate(${display.logoOffsetX}%, ${display.logoOffsetY}%) scale(${display.logoScale})`,
+                  }}
+                />
+              </div>
+            </div>
+            <div className="cb-three">
+              {(
+                [
+                  ["logoScale", "Zoom", LOGO_SCALE_MIN, LOGO_SCALE_MAX, 0.05],
+                  ["logoOffsetX", "Horizontal position", LOGO_OFFSET_MIN, LOGO_OFFSET_MAX, 1],
+                  ["logoOffsetY", "Vertical position", LOGO_OFFSET_MIN, LOGO_OFFSET_MAX, 1],
+                ] as const
+              ).map(([key, label, min, max, step]) => (
+                <label key={key} className="cb-field">
+                  <span className="cb-range-label">
+                    {t(label)}{" "}
+                    <b dir="ltr">
+                      {key === "logoScale" ? `${display[key].toFixed(2)}×` : display[key]}
+                    </b>
+                  </span>
+                  <input
+                    type="range"
+                    dir="ltr"
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={display[key]}
+                    onChange={(event) => patch({ [key]: Number(event.target.value) })}
+                  />
+                </label>
+              ))}
+            </div>
           </div>
         ) : null}
         <PictureField

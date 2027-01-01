@@ -84,10 +84,10 @@ test("catalog editors and brand marks stay visually consistent across viewports"
     read("src/dashboard/styles/categories-brands.css"),
   ]);
 
-  assert.match(brandMark, /imageShape/);
-  assert.match(brandMark, /ratio >= 1\.8/);
-  assert.match(brandMark, /max-h-\[52%\] max-w-\[90%\]/);
-  assert.match(brandMark, /setImageFailed\(false\)/);
+  assert.match(brandMark, /className="h-\[96%\] w-\[96%\] object-contain"/);
+  assert.match(brandMark, /failedLogo !== logo/);
+  assert.ok(brandMark.includes(".split(/\\s+/)"), "brand initials must split on whitespace");
+  assert.match(brandMark, /onError=\{\(\) => setFailedLogo\(logo\)\}/);
 
   // One form for both: the body scrolls between a fixed head and the save buttons.
   for (const form of [brandForm, categoryForm]) assert.match(form, /<CatalogFormDialog\s/);

@@ -1,4 +1,5 @@
 import type { CmsBrand } from "@/lib/cms";
+import { brandLogoDisplay } from "@/lib/brandLogoDisplay";
 import type { StoreCollection } from "@/lib/storeTypes";
 import type { CatalogFacet } from "@/lib/taxonomy";
 import { slugify } from "@/lib/taxonomy";
@@ -8,6 +9,9 @@ import { safeStoreHref } from "@/lib/safeUrl";
 
 export interface StoreBrand extends CatalogFacet {
   image?: string;
+  logoScale?: number;
+  logoOffsetX?: number;
+  logoOffsetY?: number;
   imageAlt?: string;
   collectionHandle?: string;
   href?: string;
@@ -116,6 +120,7 @@ export function applyCmsBrands(storeBrands: StoreBrand[], cmsBrands: CmsBrand[])
       ...brand,
       ...(override?.name?.trim() ? { label: override.name.trim() } : {}),
       ...(override?.logo_url?.trim() ? { image: override.logo_url.trim() } : {}),
+      ...(override ? brandLogoDisplay(override) : {}),
       ...(safeStoreHref(override?.href) ? { href: safeStoreHref(override?.href)! } : {}),
       ...(override && typeof override.is_featured === "boolean"
         ? { featured: override.is_featured }
@@ -131,6 +136,7 @@ export function applyCmsBrands(storeBrands: StoreBrand[], cmsBrands: CmsBrand[])
       label: brand.name,
       count: 0,
       ...(brand.logo_url ? { image: brand.logo_url } : {}),
+      ...brandLogoDisplay(brand),
       ...(safeStoreHref(brand.href) ? { href: safeStoreHref(brand.href)! } : {}),
       ...(typeof brand.is_featured === "boolean" ? { featured: brand.is_featured } : {}),
       __cmsOrder: brand.sort_order,

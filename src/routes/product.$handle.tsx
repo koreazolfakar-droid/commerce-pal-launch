@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { CompareButton } from "@/components/CompareButton";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductInformation } from "@/components/product/ProductInformation";
@@ -433,6 +434,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
   const inStock = Boolean(selectedVariant?.availableForSale);
   const brand = resolveBrand(product);
   const category = primaryCategory(product);
+  const managedBrand = brand
+    ? cms?.brands.find((managedBrand) => managedBrand.slug === brand.slug)
+    : undefined;
+  const brandLogoUrl = managedBrand?.logo_url?.trim() || undefined;
   const busy = pending !== null || cartLoading;
   const isPhone = category?.slug === "smartphone" || category?.slug === "smartphones";
   const whatsappOrderUrl = productWhatsAppUrl({
@@ -548,13 +553,6 @@ function ProductDetails({ product }: { product: StoreProduct }) {
       ? Math.max(0, Math.min(99, Math.trunc(selectedVariant.stockQuantity ?? 0)))
       : 99;
 
-  const lowStock =
-    inStock &&
-    Boolean(selectedVariant?.trackInventory) &&
-    !selectedVariant?.allowBackorder &&
-    maxQuantity > 0 &&
-    maxQuantity <= 5;
-
   // On phones the inline buttons often sit below the first screen. A slim bar above
   // the bottom navigation offers the same action whenever they are out of view.
   const purchaseActionsRef = useRef<HTMLDivElement>(null);
@@ -636,9 +634,21 @@ function ProductDetails({ product }: { product: StoreProduct }) {
                 <Link
                   to="/brand/$slug"
                   params={{ slug: brand.slug }}
-                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary hover:underline underline-offset-4"
+                  aria-label={brand.label}
+                  title={brand.label}
+                  data-testid="product-brand-logo"
+                  className="inline-flex size-9 items-center justify-start rounded-md transition-opacity hover:opacity-75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                 >
-                  {brand.label}
+                  <BrandLogo
+                    slug={brand.slug}
+                    label={brand.label}
+                    size={32}
+                    frameless
+                    logoScale={managedBrand?.logo_scale}
+                    logoOffsetX={managedBrand?.logo_offset_x}
+                    logoOffsetY={managedBrand?.logo_offset_y}
+                    {...(brandLogoUrl ? { imageUrl: brandLogoUrl } : {})}
+                  />
                 </Link>
               )}
               <h1 className="mt-1.5 max-w-3xl text-balance break-words text-[1.45rem] font-semibold leading-[1.24] tracking-[-0.025em] text-foreground sm:text-3xl lg:text-[2rem] lg:leading-[1.16]">
@@ -674,19 +684,10 @@ function ProductDetails({ product }: { product: StoreProduct }) {
               </div>
               <p
                 data-testid="product-stock-status"
-                data-stock={!inStock ? "out" : lowStock ? "low" : "in"}
-                className={cn(
-                  "text-sm font-medium",
-                  inStock && !lowStock ? "text-success" : "text-amber-700 dark:text-amber-400",
-                )}
+                data-stock={!inStock ? "out" : "in"}
+                className={cn("text-sm font-medium", inStock ? "text-success" : "text-amber-700 dark:text-amber-400")}
               >
-                {!inStock
-                  ? t("outOfStock")
-                  : lowStock
-                    ? language === "ar"
-                      ? `متبقٍ ${maxQuantity} فقط`
-                      : `Only ${maxQuantity} left`
-                    : t("inStock")}
+                {inStock ? t("inStock") : t("outOfStock")}
               </p>
             </div>
 

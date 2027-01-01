@@ -29,8 +29,8 @@ For Supabase:
 
 - Persistent backend with IPv6: use the Direct connection string.
 - Persistent IPv4-only backend: use the Session pooler connection string.
-- Keep TLS enabled. The service refuses a URL unless it explicitly contains `sslmode=require`, `sslmode=verify-ca`, or `sslmode=verify-full`.
-- Prefer `verify-full` once the Supabase database CA is configured in the deployment environment.
+- The service requires certificate verification: `sslmode=verify-ca` or `sslmode=verify-full`. It rejects `sslmode=require`, which encrypts traffic but does not verify the server certificate.
+- Prefer `verify-full`, which verifies both the CA chain and hostname. Configure a trusted Supabase database CA bundle if required by the deployment environment.
 
 Copy the exact connection string from Supabase Dashboard -> Connect. Do not construct a pooler hostname manually.
 

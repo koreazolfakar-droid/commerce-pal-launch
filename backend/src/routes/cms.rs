@@ -8,7 +8,10 @@ use serde::Serialize;
 use serde_json::Value;
 use tracing::warn;
 
-use crate::state::AppState;
+use crate::{
+    state::AppState,
+    upstream::{MAX_UPSTREAM_RESPONSE_BYTES, read_bounded_json},
+};
 
 pub async fn public_cms(State(state): State<AppState>) -> Result<Json<Value>, CmsError> {
     let url = format!("{}/functions/v1/public-cms", state.supabase_url);
@@ -30,10 +33,13 @@ pub async fn public_cms(State(state): State<AppState>) -> Result<Json<Value>, Cm
         return Err(CmsError::Unavailable);
     }
 
-    response.json::<Value>().await.map(Json).map_err(|error| {
-        warn!(%error, "Supabase public-cms returned invalid JSON");
-        CmsError::Unavailable
-    })
+    read_bounded_json::<Value>(response, MAX_UPSTREAM_RESPONSE_BYTES)
+        .await
+        .map(Json)
+        .map_err(|error| {
+            warn!(%error, "Supabase public-cms returned invalid JSON");
+            CmsError::Unavailable
+        })
 }
 
 #[derive(Debug)]

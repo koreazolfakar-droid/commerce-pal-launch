@@ -22,8 +22,9 @@ test("local and Cloudflare builds use independent framework configuration", asyn
   assert.match(legacyVite, /server: \{ entry: "server" \}/);
   assert.match(
     cloudflareVite,
-    /cloudflare\(\{ configPath: "\.\/wrangler\.jsonc", viteEnvironment: \{ name: "ssr" \} \}\)/,
+    /const isStagingBuild = process\.env\.CLOUDFLARE_STAGING === "1"/,
   );
+  assert.match(cloudflareVite, /configPath: isStagingBuild \? "\.\/wrangler\.staging\.jsonc" : "\.\/wrangler\.jsonc"/);
   assert.match(cloudflareVite, /server: \{ entry: "server" \}/);
 });
 
@@ -61,4 +62,13 @@ test("production Worker exposes only the approved domains and keeps public previ
     server,
     /withSecurityHeaders\(await normalizeCatastrophicSsrResponse/,
   );
+});
+
+test("staging Worker has no production custom routes and uses workers.dev preview only", async () => {
+  const config = JSON.parse(await read("wrangler.staging.jsonc"));
+  assert.equal(config.name, "space-call-staging-preview");
+  assert.equal(config.workers_dev, true);
+  assert.equal(config.preview_urls, true);
+  assert.equal(config.routes, undefined);
+  assert.equal(config.main, "src/server.ts");
 });

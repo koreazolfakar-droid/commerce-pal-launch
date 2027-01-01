@@ -8,7 +8,6 @@ import {
   isNewProduct,
   productCardOptions,
   productCardSummary,
-  productLowStockCount,
 } from "@/lib/productCardOptions";
 import { useWishlistToggle } from "@/hooks/useWishlistToggle";
 import { Link } from "@tanstack/react-router";
@@ -382,7 +381,6 @@ export const CompactProductCard = memo(function CompactProductCard({
 
   if (market) {
     const arabic = language === "ar";
-    const lowStock = inStock ? productLowStockCount(variant) : null;
     // One corner label, and only from data the product carries: a real saving first, then "new".
     const cornerBadge = !inStock
       ? null
@@ -563,20 +561,6 @@ export const CompactProductCard = memo(function CompactProductCard({
               <del className="text-xs leading-none text-muted-foreground sm:text-[0.8125rem]">
                 <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
               </del>
-            )}
-            {lowStock !== null && (
-              <span
-                data-card-low-stock={lowStock}
-                className="ms-auto text-[0.6875rem] font-medium leading-none text-amber-700 dark:text-amber-400"
-              >
-                {lowStock === 1
-                  ? arabic
-                    ? "آخر قطعة"
-                    : "Last one"
-                  : arabic
-                    ? `متبقٍ ${lowStock} فقط`
-                    : `Only ${lowStock} left`}
-              </span>
             )}
           </p>
         </div>

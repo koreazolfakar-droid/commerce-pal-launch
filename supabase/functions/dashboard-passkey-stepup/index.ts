@@ -198,6 +198,18 @@ Deno.serve(async (req) => {
     return json(req, { error: "invalid_session" }, 401);
   }
 
+  const { data: liveSession, error: liveSessionError } = await admin.rpc(
+    "dashboard_session_is_live",
+    { p_user_id: mainUser.id, p_session_id: sessionId },
+  );
+  if (liveSessionError) {
+    console.error("dashboard passkey live session validation failed");
+    return json(req, { error: "session_validation_unavailable" }, 503);
+  }
+  if (liveSession !== true) {
+    return json(req, { error: "invalid_session" }, 401);
+  }
+
   // A user may hold more than one user_roles row (PK is user_id+role). Pick the highest role
   // ("admin" sorts before "editor") so .maybeSingle() never fails with several rows (SEC-04).
   const { data: roleRow, error: roleError } = await admin

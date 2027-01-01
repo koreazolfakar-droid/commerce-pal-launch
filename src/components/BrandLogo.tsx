@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { brandLogoSources, brandMonogram } from "@/lib/brands";
+import { clampLogoOffset, clampLogoScale } from "@/lib/brandLogoDisplay";
 import { cdnImage, cdnSrcSet } from "@/lib/image";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,9 @@ type BrandLogoProps = {
   wordmark?: boolean;
   frameless?: boolean;
   normalizeForRail?: boolean;
+  logoScale?: number;
+  logoOffsetX?: number;
+  logoOffsetY?: number;
 };
 
 const PADDED_SQUARE_WORDMARKS = new Set(["ugreen"]);
@@ -77,6 +81,9 @@ function LogoImage({
   wordmark = false,
   frameless = false,
   normalizeForRail = false,
+  logoScale = 1,
+  logoOffsetX = 0,
+  logoOffsetY = 0,
 }: BrandLogoProps) {
   const merchantSource = safeImageSource(imageUrl);
   const sources = useMemo(() => {
@@ -122,7 +129,9 @@ function LogoImage({
     imageAspectRatio <= 1.15,
   );
   const opticalScale = normalizeForRail ? railOpticalScale(slug, label) : 1;
-  const displayScale = paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale;
+  const displayScale = (paddedSquareMerchantWordmark ? Math.max(opticalScale, 1.08) : opticalScale) * clampLogoScale(logoScale);
+  const displayOffsetX = clampLogoOffset(logoOffsetX);
+  const displayOffsetY = clampLogoOffset(logoOffsetY);
   const compactLabelLength = label.replace(/[^a-z0-9]/gi, "").length;
   const normalizedWordmarkRatio = paddedSquareMerchantWordmark
     ? 2.8
@@ -192,7 +201,7 @@ function LogoImage({
             width: "100%",
             height: "100%",
             opacity: loaded ? 1 : 0,
-            transform: displayScale === 1 ? undefined : `scale(${displayScale})`,
+            transform: `translate(${displayOffsetX}%, ${displayOffsetY}%) scale(${displayScale})`,
             transformOrigin: "center",
           }}
           onLoad={(event) => {

@@ -2,6 +2,7 @@ mod config;
 mod db;
 mod routes;
 mod state;
+mod upstream;
 
 use std::io;
 

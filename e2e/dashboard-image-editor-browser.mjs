@@ -245,9 +245,11 @@ try {
   // 7. The saved logo is arranged, transparent where the background was, turned and mirrored.
   {
     const page = await openLogo();
-    // Subject 300..1100 x 300..700: 80% wide and 40% high, centred.
-    const plain = await save(page, [[20, 50], [80, 50], [50, 20], [2, 2]]);
-    assert.deepEqual([plain.type, plain.size], ["image/png", [1200, 1200]]);
+    // Subject 300..1100 x 300..700: 80% wide and 40% high, centred. The saved
+    // logo is trimmed to that artwork (1200 wide, 638 tall incl. padding),
+    // so the % sample points below still land on the same colours.
+    const plain = await save(page, [[15, 50], [80, 50], [50, 20], [2, 2]]);
+    assert.deepEqual([plain.type, plain.size], ["image/png", [1200, 638]]);
     assert.ok(close(plain.pixels[0], BLUE), `left is blue ${plain.pixels[0]}`);
     assert.ok(close(plain.pixels[1], ORANGE), `right is orange ${plain.pixels[1]}`);
     assert.ok(close(plain.pixels[2], [255, 255, 255, 255]), "white background is kept unless removed");
@@ -260,7 +262,7 @@ try {
     await remove.click();
     await page.locator('canvas[data-testid="image-layer"]').waitFor();
     if (shots) await page.screenshot({ path: `${shots}/background.png` });
-    const cut = await save(page, [[20, 50], [80, 50], [50, 20], [30, 50]]);
+    const cut = await save(page, [[15, 50], [80, 50], [50, 20], [30, 50]]);
     assert.ok(close(cut.pixels[0], BLUE) && close(cut.pixels[1], ORANGE));
     assert.equal(cut.pixels[2][3], 0, "background is transparent");
     assert.ok(close(cut.pixels[3], [255, 255, 255, 255]), "the enclosed white stays");
@@ -298,7 +300,7 @@ try {
     await settle(page);
     const frame = await page.getByTestId("image-frame").boundingBox();
     const png = (await page.screenshot({ clip: frame })).toString("base64");
-    const points = [[20, 50], [80, 50], [50, 20]];
+    const points = [[15, 50], [80, 50], [50, 20]];
     const shown = await page.evaluate(
       async ([data, list]) => {
         const image = new Image();

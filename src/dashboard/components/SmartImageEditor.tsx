@@ -157,7 +157,7 @@ function SmartImageEditorDialog({
   const isProduct = options.previewContext === "product";
   const initialFit = options.defaultFit ?? (preset === "cover" || fillsFrame ? "cover" : "contain");
   // The storefront adds its own spacing around products, so none is baked in.
-  const initialPadding = preset === "logo" ? 10 : preset === "square" && !isProduct ? 5 : 0;
+  const initialPadding = preset === "square" && !isProduct ? 5 : 0;
 
   const [picture, setPicture] = useState<LoadedPicture | null>(null);
   const [history, setHistory] = useState<EditHistory | null>(null);
@@ -313,6 +313,9 @@ function SmartImageEditorDialog({
         state,
         frame: frameFor(picture, state.quarter),
         type,
+        // Logos are fitted into a square frame; crop the transparent bands so
+        // the saved file is the artwork itself, not mostly empty padding.
+        trimToContent: preset === "logo",
       });
       onDone(new File([blob], outputName(source, outputFormat), { type }));
     } catch (cause) {

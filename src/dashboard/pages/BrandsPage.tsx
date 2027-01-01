@@ -45,6 +45,7 @@ import {
   updateDashboardBrand,
   updateDashboardBrandVisibility,
   uploadDashboardBrandImage,
+  removeDashboardBrandImage,
   type BrandBulkPatch,
   type CatalogBrand,
 } from "@/dashboard/data/brands";
@@ -293,12 +294,11 @@ export default function BrandsPage() {
 
     mutationLock.current = true;
     setBusy(true);
+    const newlyUploaded: string[] = [];
     try {
-      let saved =
-        editing?.mode === "create"
-          ? await createDashboardBrand(nextBrand)
-          : await updateDashboardBrand(nextBrand);
-
+      // Pictures go up first and the brand is written once, so a refused upload
+      // cannot leave half a brand behind.
+      let brandToSave = { ...nextBrand };
       const optimized: string[] = [];
 
       if (imageChange.logoFile) {
@@ -307,7 +307,8 @@ export default function BrandsPage() {
           "logo",
           imageChange.logoBackgroundRemoval,
         );
-        saved = await updateDashboardBrand({ ...saved, logo: uploaded.url });
+        newlyUploaded.push(uploaded.url);
+        brandToSave = { ...brandToSave, logo: uploaded.url };
         optimized.push(
           `logo ${Math.round(uploaded.conversion.source.bytes / 1024)} KB → ${Math.round(uploaded.conversion.output.bytes / 1024)} KB`,
         );
@@ -315,11 +316,17 @@ export default function BrandsPage() {
 
       if (imageChange.coverFile) {
         const uploaded = await uploadDashboardBrandImage(imageChange.coverFile, "cover");
-        saved = await updateDashboardBrand({ ...saved, coverImage: uploaded.url });
+        newlyUploaded.push(uploaded.url);
+        brandToSave = { ...brandToSave, coverImage: uploaded.url };
         optimized.push(
           `cover ${Math.round(uploaded.conversion.source.bytes / 1024)} KB → ${Math.round(uploaded.conversion.output.bytes / 1024)} KB`,
         );
       }
+
+      const saved =
+        editing?.mode === "create"
+          ? await createDashboardBrand(brandToSave)
+          : await updateDashboardBrand(brandToSave);
 
       setBrands((current) => {
         const exists = current.some((brand) => brand.id === saved.id);
@@ -346,6 +353,10 @@ export default function BrandsPage() {
       );
       return true;
     } catch (cause) {
+      // Nothing points at the new pictures, so they do not stay in storage.
+      await Promise.all(
+        newlyUploaded.map((url) => removeDashboardBrandImage(url).catch(() => undefined)),
+      );
       toast.error(cause instanceof Error ? cause.message : "Brand save failed.");
       return false;
     } finally {

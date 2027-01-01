@@ -7,6 +7,7 @@ import {
   type DashboardProduct,
 } from "@/dashboard/data/catalog";
 import { broadcastStorefrontRefresh, invalidateNativeStoreCache } from "@/lib/nativeStore";
+import { brandLogoDisplay } from "@/lib/brandLogoDisplay";
 import { safeStoreHref } from "@/lib/safeUrl";
 import {
   convertProductImageToWebp,
@@ -25,6 +26,9 @@ export type CatalogBrand = {
   featured: boolean;
   order: number;
   logo?: string;
+  logoScale?: number;
+  logoOffsetX?: number;
+  logoOffsetY?: number;
   coverImage?: string;
   website?: string;
   seoTitle?: string;
@@ -113,6 +117,7 @@ function mapBrand(row: BrandRow): CatalogBrand {
     featured: row.is_featured,
     order: row.sort_order,
     ...(row.logo_url ? { logo: row.logo_url } : {}),
+    ...brandLogoDisplay(row),
     ...(row.cover_image_url ? { coverImage: row.cover_image_url } : {}),
     ...(safeWebsite ? { website: safeWebsite } : {}),
     ...(row.seo_title ? { seoTitle: row.seo_title } : {}),
@@ -139,6 +144,14 @@ function toBrandPayload(brand: CatalogBrand) {
     is_featured: brand.featured,
     sort_order: Math.max(0, Math.trunc(brand.order)),
     logo_url: brand.logo?.trim() || null,
+    ...(() => {
+      const display = brandLogoDisplay(brand);
+      return {
+        logo_scale: display.logoScale,
+        logo_offset_x: display.logoOffsetX,
+        logo_offset_y: display.logoOffsetY,
+      };
+    })(),
     cover_image_url: brand.coverImage?.trim() || null,
     href: safeWebsite,
     seo_title: brand.seoTitle?.trim() || null,

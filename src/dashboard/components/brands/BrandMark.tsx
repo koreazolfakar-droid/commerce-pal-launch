@@ -1,54 +1,43 @@
 import { Building2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CatalogBrand } from "@/dashboard/data/brands";
+import { brandLogoDisplay } from "@/lib/brandLogoDisplay";
 
-/** A brand's logo on a white tile, its initials when it has none. */
+/** A brand's logo on a white tile at its saved zoom and place, its initials when it has none. */
 export default function BrandMark({
   brand,
   size = 40,
 }: {
-  brand: Pick<CatalogBrand, "name" | "logo">;
+  brand: Pick<CatalogBrand, "name" | "logo" | "logoScale" | "logoOffsetX" | "logoOffsetY">;
   size?: number;
 }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const [imageShape, setImageShape] = useState<"square" | "wide" | "tall">("square");
-
-  useEffect(() => {
-    setImageFailed(false);
-    setImageShape("square");
-  }, [brand.logo]);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const { logoScale, logoOffsetX, logoOffsetY } = brandLogoDisplay(brand);
   const initials = brand.name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
-  const logo = brand.logo && !imageFailed ? brand.logo : "";
+  const logo = brand.logo;
+  const shown = Boolean(logo) && failedLogo !== logo;
 
   return (
     <span
-      className={`cb-mark is-brand${logo ? " has-logo" : ""}`}
+      className={`cb-mark is-brand${shown ? " has-logo" : ""}`}
       style={{ "--mark": `${size}px` } as React.CSSProperties}
     >
-      {logo ? (
+      {logo && failedLogo !== logo ? (
         <img
           src={logo}
           loading="lazy"
           decoding="async"
           alt=""
-          className={
-            imageShape === "wide"
-              ? "max-h-[52%] max-w-[90%]"
-              : imageShape === "tall"
-                ? "max-h-[82%] max-w-[62%]"
-                : "max-h-[76%] max-w-[76%]"
-          }
-          onLoad={(event) => {
-            const image = event.currentTarget;
-            const ratio = image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
-            setImageShape(ratio >= 1.8 ? "wide" : ratio <= 0.78 ? "tall" : "square");
+          className="h-[96%] w-[96%] object-contain"
+          style={{
+            transform: `translate(${logoOffsetX}%, ${logoOffsetY}%) scale(${logoScale})`,
           }}
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedLogo(logo)}
         />
       ) : initials ? (
         <span aria-hidden="true">{initials}</span>

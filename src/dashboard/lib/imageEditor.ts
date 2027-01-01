@@ -65,6 +65,37 @@ export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * The output frame a transparent logo should be cropped to: the visible
+ * artwork's box plus `pad` pixels of air on every side, never larger than the
+ * full frame. A wide wordmark fitted into a square frame otherwise keeps
+ * ~37% empty height, so raising the editor zoom or the storefront scale can
+ * never make the visible letters larger — the padding is baked into the file.
+ * Returns the full frame when the artwork fills it or nothing is visible.
+ */
+export function trimmedLogoFrame(
+  frame: Size,
+  bounds: Bounds,
+  pad = 24,
+): { x: number; y: number; width: number; height: number } {
+  const left = Math.max(0, Math.floor(bounds.left) - pad);
+  const top = Math.max(0, Math.floor(bounds.top) - pad);
+  const right = Math.min(frame.width, Math.ceil(bounds.right) + pad);
+  const bottom = Math.min(frame.height, Math.ceil(bounds.bottom) + pad);
+  const width = right - left;
+  const height = bottom - top;
+  // Degenerate bounds (nothing visible found) keep the whole frame rather
+  // than producing a near-empty image.
+  if (
+    width <= 2 * pad ||
+    height <= 2 * pad ||
+    (width >= frame.width && height >= frame.height)
+  ) {
+    return { x: 0, y: 0, width: frame.width, height: frame.height };
+  }
+  return { x: left, y: top, width, height };
+}
+
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 const angleOf = (state: EditState) => state.quarter * 90 + state.straighten;
 

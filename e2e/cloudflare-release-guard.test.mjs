@@ -83,6 +83,8 @@ test("the staging workflow only builds: pull requests or manual runs, read-only 
   assert.match(text, /\npermissions:\n\s+contents: read\n/);
   assert.doesNotMatch(text, /contents: write|deployments: write|id-token: write/);
   assert.match(text, /bun run build:cloudflare/);
+  assert.match(text, /CLOUDFLARE_STAGING=1 bun run build:cloudflare/);
+  assert.match(text, /CLOUDFLARE_STAGING=1 \.\/node_modules\/\.bin\/vite preview/);
   assert.match(text, /node --test e2e\/cloudflare-release-guard\.test\.mjs/);
 });
 
@@ -97,4 +99,11 @@ test("wrangler.jsonc still routes to the production domains (documented, not a s
   const doc = await read("docs/cloudflare-workers-migration.md");
   assert.match(doc, /## Release safety/);
   assert.match(doc, /wrangler\.jsonc[^\n]*production custom domains/);
+});
+
+test("staging Worker config cannot bind production domains", async () => {
+  const config = JSON.parse(await read("wrangler.staging.jsonc"));
+  assert.equal(config.workers_dev, true);
+  assert.equal(config.routes, undefined);
+  assert.doesNotMatch(JSON.stringify(config), /spacecallapp\.store/);
 });

@@ -2300,4 +2300,9 @@ export const dashboardUiArabic: Record<string, string> = {
   "30D": "30 يوم",
   "90D": "90 يوم",
   "12M": "12 شهر",
+  "Logo display": "ظهور الشعار",
+  "Adjust how large and where the logo appears inside its frame.":
+    "كبّر الشعار أو حرّكه جوّا إطاره، متل ما بيبيّن بالمتجر.",
+  "Logo preview": "معاينة الشعار",
+  "Horizontal position": "الموضع الأفقي",
 };

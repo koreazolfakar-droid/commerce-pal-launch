@@ -966,6 +966,35 @@
   display: flex;
   justify-content: space-between;
 }
+.dashboard-theme-scope .cb-logo-display {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.dashboard-theme-scope .cb-logo-display small {
+  display: block;
+}
+/* Logos are drawn for white paper, also at night. */
+.dashboard-theme-scope .cb-logo-frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.dashboard-theme-scope .cb-three {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .cb-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .dashboard-theme-scope .cb-picture {
   display: flex;
   align-items: center;
