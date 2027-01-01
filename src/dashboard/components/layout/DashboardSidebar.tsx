@@ -105,7 +105,6 @@ const iconMap: Record<string, typeof LayoutDashboard> = {
 /** Sidebar-only names from the approved mockup; page titles keep theirs. */
 const SIDEBAR_LABELS: Record<string, string> = {
   "/dashboard/products": "All products",
-  "/dashboard/categories": "Categories & brands",
   "/dashboard/sales": "Sales & analytics",
   "/dashboard/purchase-orders": "Purchase orders & receiving",
   "/dashboard/homepage": "Homepage & banners",

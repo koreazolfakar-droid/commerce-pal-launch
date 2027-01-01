@@ -65,8 +65,8 @@ const NAVIGATION_GROUPS: {
   { label: "Daily work", untitled: true, items: ["Dashboard", "Orders", "Point of sale", "Messages"] },
   {
     label: "Products & stock",
-    visible: 4,
-    items: ["Products", "Inventory", "Categories", "Collections", "Brands", "Add New Product"],
+    visible: 5,
+    items: ["Products", "Inventory", "Categories", "Brands", "Collections", "Add New Product"],
   },
   { label: "Customers & reports", visible: 3, items: ["Customers", "Invoices", "Sales", "Analytics"] },
   {
