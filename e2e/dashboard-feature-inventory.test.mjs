@@ -148,3 +148,18 @@ test("every navigation label has an Arabic name", () => {
   });
   assert.deepEqual(missing, []);
 });
+
+// The Brands page sat behind the group's "+2" while "Categories & brands" opened
+// only the categories, so it looked deleted.
+test("Brands shows in the menu without opening a group, and no entry borrows its name", () => {
+  const group = routes.match(/label: "Products & stock",\s*visible: (\d+),\s*items: (\[[^\]]*\])/);
+  assert.ok(group, "Products & stock group not found");
+  const shown = JSON.parse(group[2]).slice(0, Number(group[1]));
+  for (const label of ["Products", "Inventory", "Categories", "Brands", "Collections"])
+    assert.ok(shown.includes(label), `${label} is hidden behind the group's "+N"`);
+  const sidebar = readFileSync(
+    new URL("src/dashboard/components/layout/DashboardSidebar.tsx", root),
+    "utf8",
+  );
+  assert.doesNotMatch(sidebar, /"\/dashboard\/categories": "[^"]*brands/i);
+});
