@@ -23,10 +23,10 @@ export function CareFormField({
 }) {
   return (
     <div className={`min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <label htmlFor={id} className="block text-[12px] font-semibold">
+      <label htmlFor={id} className="cr-label">
         {label}
         {required ? (
-          <span className="text-rose-600" aria-hidden="true">
+          <span className="cr-required" aria-hidden="true">
             {" "}
             *
           </span>
@@ -34,15 +34,12 @@ export function CareFormField({
       </label>
       {children}
       {hint ? (
-        <p id={`${id}-hint`} className="mt-1 text-[11px] text-muted-foreground">
+        <p id={`${id}-hint`} className="cr-hint">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p
-          id={`${id}-error`}
-          className="mt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
-        >
+        <p id={`${id}-error`} className="cr-error">
           {error}
         </p>
       ) : null}

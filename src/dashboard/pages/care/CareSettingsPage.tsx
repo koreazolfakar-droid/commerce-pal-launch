@@ -1,4 +1,7 @@
-import { AlertTriangle, Info, Loader2, Pencil, Power, RefreshCw, UserPlus } from "lucide-react";
+import { CareNotice } from "@/dashboard/components/care/CareNotice";
+import Pill from "@/dashboard/components/page/Pill";
+import { dashboardLocale } from "@/dashboard/lib/format";
+import { Info, Loader2, Pencil, Power, RefreshCw, UserPlus } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -121,7 +124,7 @@ function CareSettingsView() {
   }, [refresh]);
 
   return (
-    <div>
+    <div className="sc-page has-late-actions">
       <PageHeader
         eyebrow="Care / Settings"
         title="Repair settings"
@@ -131,17 +134,14 @@ function CareSettingsView() {
           type="button"
           onClick={() => void refresh()}
           disabled={refreshing}
-          className="dashboard-button"
+          className="sc-btn is-ghost"
         >
-          <RefreshCw
-            className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
+          <RefreshCw className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
           {t("Refresh")}
         </button>
       </PageHeader>
 
-      <div className="grid gap-4">
+      <div className="cr-stack">
         <TeamCard
           staff={staff}
           roles={roles}
@@ -153,7 +153,7 @@ function CareSettingsView() {
             if (self) access.refresh();
           }}
         />
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="cr-columns">
           {settings ? (
             <OperationsCard
               key={settings.version}
@@ -195,12 +195,9 @@ function Card({
 }) {
   const headingId = useId();
   return (
-    <section
-      aria-labelledby={headingId}
-      className="dashboard-catalog-panel min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
-    >
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
-        <h2 id={headingId} className="min-w-0 flex-1 text-[13px] font-bold text-foreground">
+    <section aria-labelledby={headingId} className="sc-box cr-card">
+      <div className="cr-bar">
+        <h2 id={headingId} className="sc-side-title grow">
           {title}
         </h2>
         {action}
@@ -222,39 +219,29 @@ function LoadState({
   const { t } = useCareText();
   if (!error) {
     return (
-      <div className="grid place-items-center px-6 py-10 text-muted-foreground">
+      <div className="sc-empty">
         <Loader2 className="size-5 animate-spin" aria-hidden="true" />
         <span className="sr-only">{t("Loading…")}</span>
       </div>
     );
   }
   return (
-    <div
-      role="alert"
-      className="m-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
+    <CareNotice
+      tone="bad"
+      action={
+        <button type="button" onClick={onRetry} className="sc-link">
+          {t("Try again")}
+        </button>
+      }
     >
-      <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1">{careErrorMessage(error, lang)}</span>
-      <button type="button" onClick={onRetry} className="dashboard-button">
-        {t("Try again")}
-      </button>
-    </div>
+      {careErrorMessage(error, lang)}
+    </CareNotice>
   );
 }
 
 function StatusBadge({ active }: { active: boolean }) {
   const { t } = useCareText();
-  return (
-    <span
-      className={`inline-flex w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        active
-          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-          : "bg-muted text-muted-foreground"
-      }`}
-    >
-      {active ? t("Active") : t("Inactive")}
-    </span>
-  );
+  return <Pill tone={active ? "good" : "neutral"}>{active ? t("Active") : t("Inactive")}</Pill>;
 }
 
 function TeamCard({
@@ -311,15 +298,15 @@ function TeamCard({
           type="button"
           onClick={() => setEditing({ member: null })}
           disabled={!staff}
-          className="dashboard-button dashboard-button-primary"
+          className="sc-btn is-primary"
         >
-          <UserPlus className="size-4" aria-hidden="true" />
+          <UserPlus aria-hidden="true" />
           {t("Add staff member")}
         </button>
       }
     >
-      <p className="flex items-start gap-2 border-b border-border px-5 py-3 text-[12px] text-muted-foreground">
-        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <p className="cr-info">
+        <Info aria-hidden="true" />
         <span>
           {t(
             "Care staff must also be dashboard staff in this version. Dashboard administrators are Care administrators automatically.",
@@ -329,44 +316,39 @@ function TeamCard({
       {!staff ? (
         <LoadState error={error} lang={lang} onRetry={onRetry} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="sc-box sc-table-box cr-list">
           <DashboardResponsiveTable>
-            <table className="w-full min-w-[820px] text-start">
-              <thead className="bg-muted/40">
-                <tr className="border-b border-border text-[10px] uppercase tracking-[.12em] text-slate-400">
-                  <th className="px-5 py-3 text-start">{t("Name")}</th>
-                  <th className="px-3 py-3 text-start">{t("Dashboard role")}</th>
-                  <th className="px-3 py-3 text-start">{t("Care role")}</th>
-                  <th className="px-3 py-3 text-start">{t("Permissions")}</th>
-                  <th className="px-3 py-3 text-start">{t("Status")}</th>
-                  <th className="px-5 py-3 text-start">{t("Actions")}</th>
+            <table className="sc-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("Name")}</th>
+                  <th scope="col">{t("Dashboard role")}</th>
+                  <th scope="col">{t("Care role")}</th>
+                  <th scope="col">{t("Permissions")}</th>
+                  <th scope="col">{t("Status")}</th>
+                  <th scope="col">{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr
-                    key={row.userId}
-                    className="border-b border-border text-[12px] last:border-0 max-md:!grid-cols-1"
-                  >
-                    <td className="px-5 py-3">
+                  <tr key={row.userId}>
+                    <td>
                       <div className="min-w-0">
-                        <div className="break-words font-semibold text-foreground">
+                        <div className="sc-strong break-words">
                           {row.displayName ?? t("Dashboard administrator")}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          <span dir="ltr" className="font-mono">
-                            {shortId(row.userId)}
-                          </span>
+                        <div className="sc-sub-line">
+                          <span dir="ltr">{shortId(row.userId)}</span>
                           {you(row.userId)}
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3">{dashboardRole(row.userId)}</td>
-                    <td className="px-3 py-3">
+                    <td>{dashboardRole(row.userId)}</td>
+                    <td>
                       {row.kind === "implicit_admin" ? (
                         <>
                           {t("Administrator")}
-                          <span className="block text-[11px] text-muted-foreground">
+                          <span className="sc-sub-line">
                             {t("Automatic, from the dashboard role")}
                           </span>
                         </>
@@ -374,54 +356,47 @@ function TeamCard({
                         t(CARE_PRESET_LABELS[presetForCapabilities(row.capabilities)])
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td>
                       {row.kind === "implicit_admin" ? (
-                        <span className="text-muted-foreground">{t("All Care permissions")}</span>
+                        <span className="sc-ink2">{t("All Care permissions")}</span>
                       ) : (
-                        <ul className="flex flex-wrap gap-1">
+                        <ul className="cr-tags">
                           {row.capabilities.map((capability) => (
-                            <li
-                              key={capability}
-                              className="rounded-full bg-muted px-2 py-0.5 text-[11px]"
-                            >
-                              {t(CARE_CAPABILITY_LABELS[capability])}
-                            </li>
+                            <li key={capability}>{t(CARE_CAPABILITY_LABELS[capability])}</li>
                           ))}
                         </ul>
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td>
                       <StatusBadge active={row.isActive} />
                     </td>
-                    <td className="px-5 py-3">
+                    <td>
                       {row.member ? (
-                        <div className="flex flex-wrap gap-2">
+                        <div className="cr-row-actions">
                           <button
                             type="button"
                             onClick={() => setEditing({ member: row.member })}
-                            className="dashboard-button"
+                            className="sc-btn"
                           >
-                            <Pencil className="size-3.5" aria-hidden="true" />
+                            <Pencil aria-hidden="true" />
                             {t("Edit")}
                           </button>
                           <button
                             type="button"
                             onClick={() => void toggle(row)}
                             disabled={toggling === row.userId}
-                            className="dashboard-button"
+                            className="sc-btn"
                           >
                             {toggling === row.userId ? (
-                              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                              <Loader2 className="animate-spin" aria-hidden="true" />
                             ) : (
-                              <Power className="size-3.5" aria-hidden="true" />
+                              <Power aria-hidden="true" />
                             )}
                             {row.isActive ? t("Deactivate") : t("Activate")}
                           </button>
                         </div>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">
-                          {t("Managed in dashboard roles")}
-                        </span>
+                        <span className="sc-sub-line">{t("Managed in dashboard roles")}</span>
                       )}
                     </td>
                   </tr>
@@ -515,31 +490,32 @@ function StaffEditor({
   return (
     <CareDialog
       title={editing ? t("Edit staff member") : t("Add staff member")}
-      eyebrow={t("Care team")}
+      subtitle={t("Care team")}
       onClose={onClose}
+      busy={saving}
       size="lg"
       footer={
         <>
-          <button type="button" onClick={onClose} className="dashboard-button">
+          <button type="button" onClick={onClose} disabled={saving} className="sc-btn is-tall">
             {t("Cancel")}
           </button>
           <button
             type="submit"
             form={formId}
             disabled={saving}
-            className="dashboard-button dashboard-button-primary"
+            className="sc-btn is-tall is-primary"
           >
-            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {t("Save")}
           </button>
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id={formId} noValidate onSubmit={submit} className="cr-form">
         {editing ? (
-          <div className="min-w-0 sm:col-span-2">
-            <div className="text-[12px] font-semibold">{t("Account")}</div>
-            <div dir="ltr" className="mt-1 break-all font-mono text-[12px] text-muted-foreground">
+          <div className="cr-wide">
+            <div className="cr-label">{t("Account")}</div>
+            <div dir="ltr" className="sc-muted break-all">
               {member.user_id}
             </div>
           </div>
@@ -600,7 +576,7 @@ function StaffEditor({
                   aria-invalid={errors.account ? true : undefined}
                   aria-describedby={describe(fieldId("manual"), false, errors.account)}
                   onChange={(event) => change({ manualUserId: event.target.value })}
-                  className={`${careInputClass} font-mono`}
+                  className={careInputClass}
                 />
               </CareFormField>
             ) : null}
@@ -656,13 +632,13 @@ function StaffEditor({
 
         {draft.preset === "custom" ? (
           <fieldset
-            className="min-w-0 sm:col-span-2"
+            className="cr-wide"
             aria-describedby={errors.capabilities ? `${fieldId("capabilities")}-error` : undefined}
           >
-            <legend className="text-[12px] font-semibold">{t("Permissions")}</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <legend className="cr-label">{t("Permissions")}</legend>
+            <div className="cr-choices">
               {CARE_CAPABILITIES.map((capability) => (
-                <label key={capability} className="flex items-center gap-2 text-[12px]">
+                <label key={capability} className="cr-check">
                   <input
                     type="checkbox"
                     checked={draft.capabilities.includes(capability)}
@@ -673,35 +649,32 @@ function StaffEditor({
                           : draft.capabilities.filter((item) => item !== capability),
                       })
                     }
-                    className="size-4 rounded border-border"
+                    className="sc-check"
                   />
                   {t(CARE_CAPABILITY_LABELS[capability])}
                 </label>
               ))}
             </div>
             {errors.capabilities ? (
-              <p
-                id={`${fieldId("capabilities")}-error`}
-                className="mt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
-              >
+              <p id={`${fieldId("capabilities")}-error`} className="cr-error">
                 {t(errors.capabilities)}
               </p>
             ) : null}
           </fieldset>
         ) : null}
 
-        <label className="flex min-h-10 items-center gap-2 text-[12px] font-semibold sm:col-span-2">
+        <label className="cr-check cr-wide">
           <input
             type="checkbox"
             checked={draft.isActive}
             onChange={(event) => change({ isActive: event.target.checked })}
-            className="size-4 rounded border-border"
+            className="sc-check"
           />
           {t("Active")}
         </label>
 
         {self ? (
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-[12px] text-amber-900 sm:col-span-2 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="sc-notice cr-wide">
             {t(
               "These are your own permissions. Without Administrator you will lose access to this page.",
             )}
@@ -709,10 +682,7 @@ function StaffEditor({
         ) : null}
 
         {serverError ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-800 sm:col-span-2 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-          >
+          <p role="alert" className="sc-notice cr-wide" data-tone="bad">
             {serverError}
           </p>
         ) : null}
@@ -780,19 +750,16 @@ function OperationsCard({
     }
   }
 
-  const updated = new Date(settings.updated_at).toLocaleString(lang === "ar" ? "ar" : "en", {
+  const updated = new Date(settings.updated_at).toLocaleString(dashboardLocale(lang), {
     dateStyle: "medium",
     timeStyle: "short",
   });
 
   return (
     <Card title={t("Operations")}>
-      <form id={formId} noValidate onSubmit={submit} className="grid gap-4 px-5 py-4">
+      <form id={formId} noValidate onSubmit={submit} className="cr-stack">
         {notice ? (
-          <p
-            role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
-          >
+          <p role="status" className="sc-notice cr-wide">
             {notice}
           </p>
         ) : null}
@@ -805,7 +772,7 @@ function OperationsCard({
           )}
           state={draft.careEnabled ? t("On") : t("Off")}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="cr-form">
           <CareFormField
             id={prefixId}
             label={t("Reference prefix")}
@@ -828,7 +795,7 @@ function OperationsCard({
               onChange={(event) =>
                 update({ referencePrefix: event.target.value.toUpperCase().replace(/\s/g, "") })
               }
-              className={`${careInputClass} font-mono uppercase`}
+              className={`${careInputClass} uppercase`}
             />
           </CareFormField>
           <CareFormField
@@ -855,15 +822,12 @@ function OperationsCard({
           </CareFormField>
         </div>
         {serverError ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-          >
+          <p role="alert" className="sc-notice cr-wide" data-tone="bad">
             {serverError}
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="min-w-0 flex-1 text-[11px] text-muted-foreground">
+        <div className="cr-bar">
+          <span className="grow sc-sub-line">
             {t("Last changed")}: {updated}
           </span>
           {dirty ? (
@@ -874,17 +838,13 @@ function OperationsCard({
                 setErrors({});
                 setServerError(null);
               }}
-              className="dashboard-button"
+              className="sc-btn"
             >
               {t("Discard changes")}
             </button>
           ) : null}
-          <button
-            type="submit"
-            disabled={!dirty || saving}
-            className="dashboard-button dashboard-button-primary"
-          >
-            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+          <button type="submit" disabled={!dirty || saving} className="sc-btn is-primary">
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {t("Save settings")}
           </button>
         </div>
@@ -903,9 +863,9 @@ function CustomerFeaturesCard({ settings }: { settings: CareSettings | null }) {
   ];
   return (
     <Card title={t("Customer features")}>
-      <div className="grid gap-3 px-5 py-4">
-        <p className="flex items-start gap-2 text-[12px] text-muted-foreground">
-          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <div className="cr-stack">
+        <p className="cr-info">
+          <Info aria-hidden="true" />
           <span>
             {t(
               "These open Care to customers. They are released in a later phase and cannot be changed here.",
@@ -922,9 +882,9 @@ function CustomerFeaturesCard({ settings }: { settings: CareSettings | null }) {
             state={feature.on === undefined ? "–" : feature.on ? t("On") : t("Off")}
           />
         ))}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-3 text-[12px]">
-          <span className="font-bold">{t("Terms version")}</span>
-          <span dir="ltr" className="font-mono text-muted-foreground">
+        <div className="cr-switch">
+          <span className="grow cr-switch-title">{t("Terms version")}</span>
+          <span dir="ltr" className="sc-sub-line">
             {settings?.terms_version ?? "–"}
           </span>
         </div>

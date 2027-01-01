@@ -211,6 +211,7 @@ export const careArabic: Record<string, string> = {
   "Preferred contact": "وسيلة التواصل المفضلة",
   "Open store customer": "فتح ملف العميل في المتجر",
   "Not assigned": "غير مُسند",
+  Filters: "فلترة",
   Since: "منذ",
   "Earlier technicians": "الفنيون السابقون",
   "Choose a technician": "اختر فنيًا",

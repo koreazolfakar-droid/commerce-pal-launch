@@ -1,3 +1,4 @@
+import "@/dashboard/styles/tools.css";
 import Dialog from "@/dashboard/components/page/Dialog";
 import { loadDashboardMediaWorkspace, type DashboardMediaAsset } from "@/dashboard/data/media";
 import { useLanguage } from "@/dashboard/i18n";

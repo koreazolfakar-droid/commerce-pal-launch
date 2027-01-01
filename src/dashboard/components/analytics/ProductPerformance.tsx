@@ -4,7 +4,7 @@ import { Eye, Pencil, SlidersHorizontal } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import type { AnalyticsSnapshot, PerformanceProduct } from "@/dashboard/data/analytics";
 import { inventoryHref } from "@/dashboard/lib/analytics";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
 import { AnalyticsEmpty, AnalyticsPanel, ProductThumbnail, Trend } from "./AnalyticsPrimitives";
 import { MONEY_LOCALE, dashboardLocale } from "@/dashboard/lib/format";
 
@@ -29,28 +29,28 @@ export default function ProductPerformance({
     <div className="analytics-row-actions">
       <button
         type="button"
-        className="analytics-icon-button"
+        className="sc-btn is-icon is-ghost"
         title={t("View product")}
         aria-label={`${t("View product")} · ${product.title}`}
         onClick={() => setView(product)}
       >
-        <Eye className="size-4" />
+        <Eye aria-hidden="true" />
       </button>
       <Link
-        className="analytics-icon-button"
+        className="sc-btn is-icon is-ghost"
         title={t("Edit product")}
         aria-label={`${t("Edit product")} · ${product.title}`}
         href={`/dashboard/products/${product.productId}`}
       >
-        <Pencil className="size-4" />
+        <Pencil aria-hidden="true" />
       </Link>
       <Link
-        className="analytics-icon-button"
+        className="sc-btn is-icon is-ghost"
         title={t("Adjust stock")}
         aria-label={`${t("Adjust stock")} · ${product.title}`}
         href={inventoryHref(product.sku || product.title)}
       >
-        <SlidersHorizontal className="size-4" />
+        <SlidersHorizontal aria-hidden="true" />
       </Link>
     </div>
   );
@@ -177,32 +177,40 @@ export default function ProductPerformance({
         )}
       </p>
       {view && (
-        <DashboardModal
-          title="Product performance"
-          subtitle={view.title}
+        <Dialog
+          title={t("Product performance")}
+          subtitle={<bdi>{view.title}</bdi>}
           onClose={() => setView(null)}
-        >
-          <div className="analytics-page analytics-product-preview">
-            <ProductThumbnail src={view.image} />
-            <h3>{view.title}</h3>
-            <p>
-              {t("SKU")}: {view.sku || "—"}
-            </p>
-            {stats(view)}
-            {compare && <Trend current={view.units} previous={view.previousUnits} />}
-            <div className="analytics-row-actions">
-              <Link className="analytics-button" href={`/dashboard/products/${view.productId}`}>
+          footer={
+            <>
+              <Link className="sc-btn is-tall" href={`/dashboard/products/${view.productId}`}>
                 {t("Edit product")}
               </Link>
               <Link
-                className="analytics-button primary"
+                className="sc-btn is-tall is-primary"
                 href={inventoryHref(view.sku || view.title)}
               >
                 {t("Adjust stock")}
               </Link>
+            </>
+          }
+        >
+          <div className="analytics-page analytics-product-preview">
+            <div className="analytics-performance-top">
+              <ProductThumbnail src={view.image} />
+              <div className="analytics-product-name">
+                <strong>
+                  <bdi>{view.title}</bdi>
+                </strong>
+                <small>
+                  {t("SKU")}: <bdi dir="ltr">{view.sku || "—"}</bdi>
+                </small>
+              </div>
+              {compare && <Trend current={view.units} previous={view.previousUnits} />}
             </div>
+            {stats(view)}
           </div>
-        </DashboardModal>
+        </Dialog>
       )}
     </>
   );

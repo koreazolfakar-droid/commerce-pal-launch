@@ -39,13 +39,13 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!selected && !incoming) return null;
   const closeLabel = ar ? "إغلاق" : "Close";
-  const position = "fixed z-[45] end-2 w-[min(24rem,calc(100%-1rem))] rounded-2xl border border-border bg-card text-card-foreground shadow-xl md:end-5";
+  const position = "fixed z-[45] end-2 w-[min(24rem,calc(100%-1rem))] rounded-xl border border-border bg-card text-card-foreground shadow-[0_16px_40px_-20px_rgb(18_20_24/0.4)] md:end-5";
   if (selected) return (
     <section role="dialog" aria-label={ar ? "رد سريع" : "Quick reply"} className={position + " bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5 flex h-[min(32rem,calc(100dvh-6rem))] flex-col overflow-hidden"}>
-      <header className="flex shrink-0 items-center justify-between border-b px-3">
-        <strong className="text-sm">{ar ? "رد سريع" : "Quick reply"}</strong>
-        <button className="min-h-11 px-2 text-sm text-primary" onClick={() => navigate("/dashboard/messages?customer=" + encodeURIComponent(selected))}>{ar ? "فتح المحادثة" : "Open full chat"}</button>
-        <button className="grid size-11 place-items-center" aria-label={closeLabel} onClick={() => setSelected("")}><X size={18} /></button>
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1">
+        <strong className="text-sm font-semibold">{ar ? "رد سريع" : "Quick reply"}</strong>
+        <button className="sc-link min-h-11 px-2" onClick={() => navigate("/dashboard/messages?customer=" + encodeURIComponent(selected))}>{ar ? "فتح المحادثة" : "Open full chat"}</button>
+        <button className="sc-btn is-icon is-ghost" aria-label={closeLabel} onClick={() => setSelected("")}><X aria-hidden="true" /></button>
       </header>
       <Suspense fallback={<p role="status" className="p-3">{ar ? "جارٍ التحميل…" : "Loading…"}</p>}>
         <Thread key={selected} viewerId={viewerId} customerId={selected} sender="support" ar={ar} canDelete={role === "admin"} onUnblocked={() => setSelected("")} />
@@ -57,9 +57,9 @@ function ChatAlerts({ viewerId }: { viewerId: string }) {
   return (
     <aside className={position + " dashboard-chat-alert flex items-center gap-2 px-3 py-1"}>
       <MessageCircle className="size-5 shrink-0 text-primary" />
-      <p role="status" className="flex-1 text-sm font-semibold">{ar ? "رسالة جديدة من زبون" : "New customer message"}</p>
-      <button className="min-h-11 px-2 font-semibold text-primary" onClick={() => { dismiss(); setSelected(incoming.customer_id); }}>{ar ? "ردّ" : "Reply"}</button>
-      <button className="grid size-11 place-items-center" aria-label={closeLabel} onClick={dismiss}><X size={18} /></button>
+      <p role="status" className="flex-1 text-[13.5px] font-medium">{ar ? "رسالة جديدة من زبون" : "New customer message"}</p>
+      <button className="sc-link min-h-11 px-2" onClick={() => { dismiss(); setSelected(incoming.customer_id); }}>{ar ? "ردّ" : "Reply"}</button>
+      <button className="sc-btn is-icon is-ghost" aria-label={closeLabel} onClick={dismiss}><X aria-hidden="true" /></button>
     </aside>
   );
 }

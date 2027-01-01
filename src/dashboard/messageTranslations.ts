@@ -480,6 +480,78 @@ export const messageTranslationsAr: Record<string, string> = {
   "Media load failed.": "تعذّر تحميل الصور.",
   "SEO load failed.": "تعذّر تحميل صفحات SEO.",
   "Navigation load failed.": "تعذّر تحميل الروابط.",
+  "Slug must use lowercase letters, numbers, and single hyphens":
+    "الرابط لازم يكون بأحرف إنكليزية صغيرة وأرقام وشرطات",
+  "This slug is already used by another catalog entry": "هالرابط مستعمل بمكان تاني بالكتالوج",
+  "Unsupported dashboard icon": "هالأيقونة مش موجودة بالداشبورد",
+  "Website must use HTTP(S)": "رابط الموقع لازم يبدأ بـ http أو https",
+  "Website is not a valid URL": "رابط الموقع مش صحيح",
+  "Empty suggestion": "الاقتراح فاضي",
+  "This field changed after research. Run the assistant again to avoid overwriting your edits.":
+    "هالخانة تغيّرت بعد البحث. شغّل المساعد من جديد حتى ما يمحي تعديلك.",
+  "Existing value is protected by fill-empty mode.": "الخانة معبّاية، والمساعد عم يعبّي الفاضي بس.",
+  "Add a reliable source, select a suggestion for review, or enter this value manually.":
+    "أضف مصدر موثوق، أو اختار اقتراح للمراجعة، أو اكتب القيمة بإيدك.",
+  "Not enough reliable information. Add a source or enter this value manually.":
+    "ما في معلومات موثوقة كفاية. أضف مصدر أو اكتب القيمة بإيدك.",
+  "Category slug availability could not be verified": "ما قدرنا نتأكد إذا رابط التصنيف متاح",
+  "Slug is already used by another category": "الرابط مستعمل لتصنيف تاني",
+  "Slug is available in Supabase": "الرابط متاح",
+  "Brand slug availability could not be verified": "ما قدرنا نتأكد إذا رابط العلامة متاح",
+  "Slug is already used by another brand": "الرابط مستعمل لعلامة تانية",
+  "Collection handle availability could not be verified": "ما قدرنا نتأكد إذا رابط المجموعة متاح",
+  "This handle is already used by another collection": "الرابط مستعمل لمجموعة تانية",
+  "Collection handle is available": "رابط المجموعة متاح",
+  "Brand mapping could not be verified": "ما قدرنا نتأكد من العلامة",
+  "Brand does not map to an existing dashboard brand": "العلامة مش موجودة بالداشبورد",
+  "Brand maps to an existing dashboard brand": "العلامة موجودة بالداشبورد",
+  "Category mapping could not be verified": "ما قدرنا نتأكد من التصنيف",
+  "Category does not map to an existing dashboard category": "التصنيف مش موجود بالداشبورد",
+  "Category maps to an existing dashboard category": "التصنيف موجود بالداشبورد",
+  "Barcode uniqueness could not be verified": "ما قدرنا نتأكد إذا الباركود مستعمل",
+  "Barcode is already assigned to another product or variant":
+    "الباركود مستعمل لمنتج أو نسخة تانية",
+  "Barcode is not used by another product or variant": "الباركود مش مستعمل لمنتج تاني",
+  "Supabase validation was temporarily unavailable": "التحقق من بيانات المتجر مش متاح هلق",
+  "No meaningful change from the current value": "ما في فرق عن القيمة الحالية",
+  "Slug format is invalid": "صيغة الرابط غلط",
+  "Barcode / GTIN checksum or length is invalid": "رقم الباركود غلط أو ناقص",
+  "Barcode / GTIN checksum is valid": "رقم الباركود صحيح",
+  "Icon is not in the allowed set": "الأيقونة مش من المسموح",
+  "Exact entity or product variant was not verified": "ما تأكدنا من الموديل أو النسخة بالزبط",
+  "Entity match is not exact": "المطابقة مش كاملة",
+  "Exact entity match reported": "المطابقة كاملة",
+  "Slug does not closely match the entity name": "الرابط بعيد عن الاسم",
+  "Slug is aligned with the entity name": "الرابط بيشبه الاسم",
+  "Conflicting AI values were returned for this field": "المساعد رجّع قيم متضاربة لهالخانة",
+  "Extracted from supplied information; confirm the exact model and value before saving":
+    "مأخوذ من المعلومات اللي عطيتها. تأكد من الموديل والقيمة قبل الحفظ",
+  "Specification requires direct grounded evidence for the exact product":
+    "هالمواصفة بدها مصدر واضح لنفس الموديل",
+  "User-provided information is not independently verified":
+    "المعلومات منك وما تأكدنا منها من مصدر تاني",
+  "Verified claim had no matching grounded source": "ما لقينا مصدر يأكد هالمعلومة",
+  "A different model was rejected. Enter official source information to verify this exact product.":
+    "رفضنا موديل مختلف. أضف معلومات من مصدر رسمي لنفس المنتج.",
+  "Exact model existence cannot be checked without web research.":
+    "ما فينا نتأكد من الموديل بلا بحث بالإنترنت.",
+  "AI reported an exact match without a canonical entity name.":
+    "المساعد قال إن المطابقة كاملة بس ما عطى الاسم الرسمي.",
+  "The AI proposed a different model identifier. The original requested model was preserved.":
+    "المساعد اقترح رقم موديل مختلف، فتركنا الموديل اللي طلبته.",
+  "Copied exactly from the product name entered by the editor; it is not independently web-verified.":
+    "منقول متل ما كتبت اسم المنتج، وما تأكدنا منه من الإنترنت.",
+  "Live verification is unavailable. This does not mean the requested model is nonexistent.":
+    "التحقق من الإنترنت مش متاح. هيدا ما بيعني إن الموديل مش موجود.",
+  "Live web verification is unavailable. Suggestions require manual review.":
+    "التحقق من الإنترنت مش متاح. راجع الاقتراحات بنفسك.",
+  "No empty fields to complete. Choose improve existing fields to review changes.":
+    "ما في خانات فاضية. اختار «حسّن الخانات الموجودة كمان» لتشوف اقتراحات.",
+  "Unable to preview optimization.": "ما قدرنا نعاين ضغط الصورة.",
+  "Could not load this image for editing.": "ما قدرنا نفتح الصورة للتعديل.",
+  "Could not open this image.": "ما قدرنا نفتح هالصورة.",
+  "Image canvas is unavailable.": "المتصفح ما قدر يجهّز الصورة.",
+  "Could not create the edited image.": "ما قدرنا نجهّز الصورة المعدّلة.",
 };
 
 /**
@@ -758,6 +830,16 @@ export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
   [/^(\d+) products assigned to (.+)\.$/, "تم ربط $1 منتج بـ ⁨$2⁩."],
   [/^(.+) moved to (?:Unbranded|Uncategorized)\.$/, "تم فصل ⁨$1⁩."],
   [/^(.+) moved to (.+)\.$/, "تم نقل ⁨$1⁩ إلى ⁨$2⁩."],
+  [/^Exceeds the (\d+)-character field limit$/, "أطول من المسموح ($1 حرف)"],
+  [/^(\d+) grounded sources? bound to this suggestion$/, "عدد المصادر اللي بتأكد هالاقتراح: $1"],
+  [
+    /^Server verification downgraded the match because variant token "(.+)" is missing from the canonical entity\.$/,
+    "خفّضنا المطابقة لأن «$1» مش موجودة بالاسم الرسمي.",
+  ],
+  [
+    /^Server verification downgraded the entity match: (.+)$/,
+    "خفّضنا المطابقة بعد التحقق: ⁨$1⁩",
+  ],
   [/ returned no (?:record|row|id|result|valid result)\.$/, NO_RESULT],
   [/^Product save completed without a valid result\.$/, NO_RESULT],
   [/^Open Graph image must be a valid URL\.$/, "رابط صورة المشاركة غلط."],

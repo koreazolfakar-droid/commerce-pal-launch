@@ -8,9 +8,6 @@ import { CareDialog } from "./CareDialog";
 
 export type CareReasonValues = { reason: string; customerMessage: string; internalNote: string };
 
-const field =
-  "mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-[13px] outline-none focus:border-indigo-400";
-
 /**
  * Confirms an action with a reason and, for status changes, an optional
  * message to the customer and internal note. Errors stay inside the dialog.
@@ -75,72 +72,68 @@ export function CareReasonDialog({
   return (
     <CareDialog
       title={title}
+      busy={busy}
       onClose={close}
       footer={
         <>
-          <button type="button" className="dashboard-button" onClick={close} disabled={busy}>
+          <button type="button" className="sc-btn is-tall" onClick={close} disabled={busy}>
             {t("Back")}
           </button>
           <button
             type="submit"
             form="care-reason-form"
             disabled={busy}
-            className={`dashboard-button ${destructive ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "dashboard-button-primary"}`}
+            className={`sc-btn is-tall ${destructive ? "cr-danger" : "is-primary"}`}
           >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {t("Confirm")}
           </button>
         </>
       }
     >
-      <form id="care-reason-form" onSubmit={submit} className="space-y-4" noValidate>
-        {description ? <p className="text-[13px] text-muted-foreground">{description}</p> : null}
-        <label className="block text-[12px] font-semibold">
+      <form id="care-reason-form" onSubmit={submit} className="cr-stack" noValidate>
+        {description ? <p className="sc-muted">{description}</p> : null}
+        <label className="cr-label">
           {reasonLabel ?? t("Reason")}{" "}
-          <span className="font-normal text-muted-foreground">
-            {requireReason ? t("(required)") : t("(optional)")}
-          </span>
+          <span className="cr-quiet">{requireReason ? t("(required)") : t("(optional)")}</span>
           <textarea
             value={values.reason}
             onChange={set("reason")}
             maxLength={1000}
             rows={3}
             aria-required={requireReason}
-            className={field}
+            className="cr-input"
           />
         </label>
         {withCustomerFields ? (
           <>
-            <label className="block text-[12px] font-semibold">
+            <label className="cr-label">
               {t("Message to the customer (optional)")}
               <textarea
                 value={values.customerMessage}
                 onChange={set("customerMessage")}
                 maxLength={1000}
                 rows={2}
-                className={field}
+                className="cr-input"
               />
-              <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+              <span className="cr-hint">
                 {t("Shown to the customer and to anyone with the tracking link.")}
               </span>
             </label>
-            <label className="block text-[12px] font-semibold">
+            <label className="cr-label">
               {t("Internal note (optional)")}
               <textarea
                 value={values.internalNote}
                 onChange={set("internalNote")}
                 maxLength={4000}
                 rows={2}
-                className={field}
+                className="cr-input"
               />
             </label>
           </>
         ) : null}
         {error ? (
-          <p
-            role="alert"
-            className="rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-200"
-          >
+          <p role="alert" className="sc-notice" data-tone="bad">
             {error}
           </p>
         ) : null}

@@ -45,7 +45,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Orders created in this period": "الطلبات المنشأة خلال هذه الفترة",
   "eligible completed orders": "طلبات مكتملة مؤهلة",
   "Current catalog total": "إجمالي الكتالوج الحالي",
-  "1–10 units": "١–١٠ وحدات",
+  "1–10 units": "1–10 وحدات",
   critical: "حرجة",
   "Analytics filters": "فلاتر التحليلات",
   Custom: "مخصص",
@@ -62,7 +62,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "The end date cannot be in the future.": "لا يمكن أن يكون تاريخ النهاية في المستقبل.",
   "The end date must be on or after the start date.":
     "يجب أن يوافق تاريخ النهاية تاريخ البداية أو يأتي بعده.",
-  "Choose a date range of up to 366 days.": "اختر فترة لا تتجاوز ٣٦٦ يومًا.",
+  "Choose a date range of up to 366 days.": "اختر فترة لا تتجاوز 366 يومًا.",
   "Net merchandise sales · shipping excluded": "صافي مبيعات المنتجات · دون الشحن",
   "Orders by creation date": "الطلبات حسب تاريخ الإنشاء",
   "Inspect date": "استعراض تاريخ",
@@ -71,7 +71,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Try another date range to explore your store performance.": "جرّب فترة أخرى لاستعراض أداء متجرك.",
   "Inventory alert center": "مركز تنبيهات المخزون",
   "Current tracked variants · low ≤10, critical ≤3, out ≤0":
-    "المتغيرات المتتبعة حاليًا · منخفض ≤١٠، حرج ≤٣، نافد ≤٠",
+    "المتغيرات المتتبعة حاليًا · منخفض ≤10، حرج ≤3، نافد ≤0",
   "Search stock alerts": "البحث في تنبيهات المخزون",
   "Search product, SKU or variant": "ابحث بالمنتج أو SKU أو المتغير",
   "Stock status": "حالة المخزون",
@@ -93,7 +93,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Product performance": "أداء المنتجات",
   "Sales follow the selected period. Stock is current. Trends compare units sold.":
     "المبيعات حسب الفترة المحددة. المخزون حالي. الاتجاهات تقارن الوحدات المباعة.",
-  "Up to 8 products per ranking": "حتى ٨ منتجات في كل تصنيف",
+  "Up to 8 products per ranking": "حتى 8 منتجات في كل تصنيف",
   "Ranked by units sold": "مرتبة حسب الوحدات المباعة",
   "Lowest performing products": "المنتجات الأقل أداءً",
   "Active products · includes products with no sales": "المنتجات النشطة · تشمل المنتجات دون مبيعات",
@@ -101,7 +101,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Ranked by merchandise line revenue": "مرتبة حسب إيراد بنود المنتجات",
   "Products needing restock": "منتجات تحتاج إلى إعادة تخزين",
   "Products with a tracked variant at 10 units or fewer":
-    "منتجات بمتغير متتبع يحتوي على ١٠ وحدات أو أقل",
+    "منتجات بمتغير متتبع يحتوي على 10 وحدات أو أقل",
   "Units sold": "الوحدات المباعة",
   Untracked: "غير متتبع",
   "No products need restocking.": "لا توجد منتجات تحتاج إلى إعادة تخزين.",
@@ -156,10 +156,10 @@ export const dashboardUiArabic: Record<string, string> = {
   "Saving alternative text failed.": "تعذّر حفظ النص البديل.",
   "Search engine preview": "معاينة نتائج البحث",
   "Add a description to preview the search listing.": "أضف وصفًا لمعاينة ظهور المنتج في البحث.",
-  "Product type must be 120 characters or fewer": "يجب ألا يتجاوز نوع المنتج ١٢٠ حرفًا",
-  "Arabic description must be 5000 characters or fewer": "يجب ألا يتجاوز الوصف العربي ٥٠٠٠ حرف",
+  "Product type must be 120 characters or fewer": "يجب ألا يتجاوز نوع المنتج 120 حرفًا",
+  "Arabic description must be 5000 characters or fewer": "يجب ألا يتجاوز الوصف العربي 5000 حرف",
   "Use at most 250 tags of 255 characters each":
-    "أدخل ٢٥٠ وسمًا كحد أقصى، وبحد أقصى ٢٥٥ حرفًا لكل وسم",
+    "أدخل 250 وسمًا كحد أقصى، وبحد أقصى 255 حرفًا لكل وسم",
   Commerce: "المبيعات والعمليات",
   Administration: "الإدارة والإعدادات",
   "Open store": "فتح المتجر",
@@ -226,7 +226,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Reference text improves factual accuracy. Live web lookup depends on your AI provider.":
     "النص المرجعي يحسّن دقّة المواصفات، والبحث المباشر يعتمد على مزوّد الذكاء الاصطناعي.",
   "Up to 3 HTTPS links. The Cloudflare model cannot open them; paste relevant product-sheet text above for factual extraction.":
-    "حدّ أقصى ٣ روابط HTTPS. نموذج Cloudflare لا يفتحها تلقائياً؛ الصق نص المواصفات أعلاه للتحقق من القيم.",
+    "حدّ أقصى 3 روابط HTTPS. نموذج Cloudflare لا يفتحها تلقائياً؛ الصق نص المواصفات أعلاه للتحقق من القيم.",
 
   "Source information and specifications": "المعلومات والمواصفات المرجعية",
   "Optional reference text; web research can also be used.":
@@ -261,7 +261,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Not enough reliable information. Add a source or enter this value manually.":
     "لا تتوفر معلومات موثوقة كافية. أضف مصدرًا أو أدخل هذه القيمة يدويًا.",
   "Source information must be 12,000 characters or fewer.":
-    "يجب ألا يتجاوز النص المرجعي ١٢٬٠٠٠ حرف.",
+    "يجب ألا يتجاوز النص المرجعي 12,000 حرف.",
 
   "This section could not be opened.": "تعذر فتح هذا القسم.",
   "Reload this section or return to the dashboard to continue.":
@@ -1313,7 +1313,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "% smaller": "% أصغر",
   ". This suggestion cannot be applied.": ". لا يمكن تطبيق هذا الاقتراح.",
   "A sale appears here only after an order reaches DONE.":
-    "تظهر المبيعات هنا بعد وصول الطلب إلى حالة DONE فقط.",
+    "المبيعات بتظهر هون بعد ما الطلب يصير مكتمل.",
   "Active supplier": "مورد نشط",
   "Active suppliers": "الموردون النشطون",
   "Add one after MFA verification to enable passwordless sign-in.":
@@ -1491,7 +1491,7 @@ export const dashboardUiArabic: Record<string, string> = {
     "تفاصيل أمر الشراء والأصناف المطلوبة. الاستلام عملية منفصلة.",
   "Purchase order filters": "تصفية أوامر الشراء",
   "Read-only sales ledger created when an order reaches DONE.":
-    "سجل مبيعات للقراءة فقط يُنشأ عند وصول الطلب إلى DONE.",
+    "سجل للقراءة بس، بينكتب لما الطلب يصير مكتمل.",
   "Real catalog, inventory, customer and order data. No demo business metrics.":
     "بيانات الكتالوج والمخزون والعملاء والطلبات الفعلية.",
   "Group products into collections for the storefront.": "جمّع المنتجات في مجموعات تظهر بالمتجر.",
@@ -2275,4 +2275,29 @@ export const dashboardUiArabic: Record<string, string> = {
   "Location created.": "تم إنشاء الموقع.",
   "Saving location failed.": "تعذّر حفظ الموقع.",
   Home: "الرئيسية",
+  "Barcode / GTIN": "الباركود",
+  "Brand name": "اسم العلامة",
+  "Category name": "اسم التصنيف",
+  "Official website": "الموقع الرسمي",
+  "low risk": "خطورة خفيفة",
+  "medium risk": "خطورة متوسطة",
+  "high risk": "خطورة عالية",
+  empty: "فارغ",
+  "Light compression · 92% quality": "ضغط خفيف · جودة 92%",
+  "Balanced · 86% quality": "متوازن · جودة 86%",
+  "Strong compression · 76% quality": "ضغط قوي · جودة 76%",
+  "Maximum compression · 65% quality": "أقوى ضغط · جودة 65%",
+  "Best visual quality, larger file.": "أحسن جودة، والملف أكبر.",
+  "Recommended for most storefront images.": "الأنسب لأغلب صور المتجر.",
+  "Smaller files with modest quality loss.": "ملف أصغر مع فرق بسيط بالجودة.",
+  "Smallest file for non-critical artwork.": "أصغر ملف، للصور اللي مش أساسية.",
+  "Transparent output preview": "معاينة الصورة بلا خلفية",
+  "Selected media": "الصورة المختارة",
+  Orders: "الطلبات",
+  "Clear search": "امسح البحث",
+  "3840 px (4K)": "3840 px (4K)",
+  "7D": "7 أيام",
+  "30D": "30 يوم",
+  "90D": "90 يوم",
+  "12M": "12 شهر",
 };

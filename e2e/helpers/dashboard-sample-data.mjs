@@ -1167,6 +1167,116 @@ function filterRows(rows, params) {
   return kept;
 }
 
+// The sales ledger and the analytics report: finished orders of the last month.
+tables.store_sales ??= Array.from({ length: 14 }, (_, index) => ({
+  id: uuid(2701 + index),
+  order_id: orders[index % orders.length].id,
+  order_number: 60336000 + index,
+  customer_name: customers[index % 4].name,
+  customer_phone: index === 3 ? null : customers[index % 4].phone,
+  payment_method: ["whish", "cash_on_delivery", "cash", "card"][index % 4],
+  payment_status: index === 5 ? "partially_refunded" : index === 7 ? "pending" : "paid",
+  currency: "USD",
+  subtotal: [1149, 24.99, 351.99, 329, 1099, 12, 54][index % 7],
+  shipping_total: index % 2 ? 0 : 2,
+  discount_total: 0,
+  total: [1151, 24.99, 353.99, 329, 1101, 12, 56][index % 7],
+  completed_at: iso(index * 2 + 0.3),
+}));
+const analyticsProduct = (index, units, previousUnits) => ({
+  productId: products[index].id,
+  title: products[index].title,
+  sku: variants[index].sku,
+  image: `/__sample-art/${index}.svg`,
+  units,
+  orders: Math.ceil(units * 0.8),
+  revenue: units * products[index].base_price,
+  stock: variants[index].stock_quantity,
+  previousUnits,
+});
+rpcs.get_dashboard_analytics_snapshot ??= (args) => {
+  const day = 86400000;
+  const [start, end] = [Date.parse(args.p_start), Date.parse(args.p_end)];
+  const days = Math.max(1, Math.ceil((end - start) / day));
+  const at = (time) => new Date(time).toISOString();
+  const trend = Array.from({ length: days }, (_, index) => ({
+    date: at(start + index * day),
+    previousDate: at(start - (end - start) + index * day),
+    revenue: [420, 1180, 640, 0, 980, 1510, 730][index % 7] + (index % 5) * 40,
+    orders: [2, 4, 3, 0, 3, 5, 2][index % 7],
+    previousRevenue: args.p_compare ? [380, 900, 700, 120, 640, 1100, 690][index % 7] : null,
+    previousOrders: args.p_compare ? [2, 3, 3, 1, 2, 4, 2][index % 7] : null,
+  }));
+  const sum = (key) => trend.reduce((total, point) => total + (point[key] ?? 0), 0);
+  const metrics = (revenue, count) => ({
+    grossSales: Math.round(revenue * 1.04),
+    netSales: revenue,
+    orders: count,
+    paidOrders: Math.round(count * 0.9),
+    aov: Math.round((revenue / Math.max(1, Math.round(count * 0.9))) * 100) / 100,
+  });
+  return {
+    periodStart: args.p_start,
+    periodEnd: args.p_end,
+    previousStart: args.p_compare ? at(start - (end - start)) : null,
+    previousEnd: args.p_compare ? args.p_start : null,
+    currency: args.p_currency,
+    currencies: ["USD", "LBP"],
+    current: metrics(sum("revenue"), sum("orders")),
+    previous: args.p_compare ? metrics(sum("previousRevenue"), sum("previousOrders")) : null,
+    catalog: {
+      customers: 156,
+      products: products.length,
+      totalUnits: 72,
+      lowStock: 4,
+      criticalStock: 2,
+      outOfStock: 1,
+      visibleBrands: 4,
+    },
+    trend,
+    recentOrders: orders.slice(0, 5).map((order) => ({
+      id: order.id,
+      orderNumber: order.order_number,
+      customer: order.customer_name,
+      total: order.total,
+      currency: "USD",
+      status: order.status,
+      paymentStatus: order.payment_status,
+      createdAt: order.created_at,
+    })),
+    topBrands: [
+      { brandId: "b1", name: "Samsung", revenue: 9800, share: 52.4 },
+      { brandId: "b2", name: "Apple", revenue: 6200, share: 33.2 },
+      { brandId: "b3", name: "Anker", revenue: 1430, share: 7.6 },
+    ],
+    products: {
+      topSelling: [analyticsProduct(3, 24, 20), analyticsProduct(0, 9, 11), analyticsProduct(1, 6, 6)],
+      lowestPerforming: [analyticsProduct(5, 0, 2), analyticsProduct(4, 1, 0)],
+      highestRevenue: [analyticsProduct(0, 9, 11), analyticsProduct(1, 6, 6), analyticsProduct(2, 5, 3)],
+      restock: [analyticsProduct(4, 1, 0), analyticsProduct(1, 6, 6), analyticsProduct(0, 9, 11)],
+    },
+  };
+};
+rpcs.get_dashboard_inventory_alerts ??= (args) => {
+  const status = (stock) => (stock <= 0 ? "out" : stock <= 3 ? "critical" : "low");
+  const rows = variants
+    .map((variant, index) => ({
+      productId: products[index].id,
+      variantId: variant.id,
+      title: products[index].title,
+      sku: variant.sku,
+      variant: "",
+      stock: variant.stock_quantity,
+      threshold: 10,
+      status: status(variant.stock_quantity),
+      image: `/__sample-art/${index}.svg`,
+    }))
+    .filter((row) => row.stock <= 10 && (args.p_status === "all" || row.status === args.p_status))
+    .filter((row) => `${row.title} ${row.sku}`.toLowerCase().includes((args.p_search ?? "").toLowerCase()))
+    .sort((a, b) => a.stock - b.stock);
+  return { items: rows.slice(0, 8), total: rows.length, page: args.p_page, pageSize: 8 };
+};
+
 // What the inventory page reads around the stock: costs, movements and open purchase orders.
 variants.forEach((variant, index) => {
   variant.average_cost = Math.round(products[index].base_price * 78) / 100;
@@ -1458,6 +1568,229 @@ const staffRows = [
   mfa_enrolled_at: enrolled ? iso(days - 1) : null,
   created_at: iso(days),
 }));
+// Repairs: a small workshop with its catalog, its team and eight devices.
+const careId = (number) => uuid(3100 + number);
+const careStatuses = [
+  "received",
+  "in_repair",
+  "awaiting_approval",
+  "requested",
+  "ready_for_pickup",
+  "waiting_parts",
+  "delivered",
+  "on_hold",
+];
+const careTypes = [
+  ["smartphone", "Smartphone", "هاتف ذكي", "required", "optional"],
+  ["laptop", "Laptop", "لابتوب", "hidden", "required"],
+  ["smartwatch", "Smartwatch", "ساعة ذكية", "hidden", "optional"],
+].map(([slug, name_en, name_ar, imei_policy, serial_policy], index) => ({
+  id: careId(20 + index),
+  category_id: careId(10 + Math.min(index, 1)),
+  slug,
+  name_en,
+  name_ar,
+  imei_policy,
+  serial_policy,
+  is_active: true,
+  sort_order: index,
+}));
+tables.repair_device_types ??= careTypes;
+tables.repair_device_categories ??= [
+  ["phones", "Phones", "هواتف"],
+  ["computers", "Computers and wearables", "كمبيوتر وأجهزة ذكية"],
+  ["audio", "Audio", "صوتيات"],
+].map(([slug, name_en, name_ar], index) => ({
+  id: careId(10 + index),
+  parent_id: null,
+  slug,
+  name_en,
+  name_ar,
+  description: null,
+  is_active: index < 2,
+  sort_order: index,
+}));
+tables.repair_device_brands ??= ["Apple", "Samsung", "Lenovo"].map((name, index) => ({
+  id: careId(30 + index),
+  slug: name.toLowerCase(),
+  name,
+  is_active: true,
+}));
+tables.repair_device_models ??= ["iPhone 14", "Galaxy S23", "ThinkPad T14"].map((name, index) => ({
+  id: careId(40 + index),
+  brand_id: careId(30 + index),
+  device_type_id: careTypes[index === 2 ? 1 : 0].id,
+  name,
+  is_active: true,
+}));
+const careFields = [
+  ["storage", "Storage", "التخزين", "select", ["128 GB", "256 GB"], true],
+  ["under_warranty", "Under warranty", "تحت الكفالة", "boolean", [], false],
+  ["damage", "Visible damage", "أضرار ظاهرة", "multiselect", ["Screen", "Back glass", "Frame"], false],
+].map(([key, label_en, label_ar, data_type, options, is_required], index) => ({
+  id: careId(50 + index),
+  category_id: careId(10),
+  device_type_id: null,
+  key,
+  label_en,
+  label_ar,
+  data_type,
+  options,
+  is_required,
+  min_value: null,
+  max_value: null,
+  max_length: null,
+  is_active: true,
+  sort_order: index,
+}));
+tables.repair_field_definitions ??= careFields;
+tables.repair_staff ??= [
+  ["Karim Nassar", ["care.technician"], true],
+  ["Maya Fares", ["care.manage", "care.reception", "care.reports"], true],
+  ["Tony Saab", ["care.technician", "care.reception"], false],
+].map(([display_name, capabilities, is_active], index) => ({
+  user_id: careId(60 + index),
+  display_name,
+  capabilities,
+  is_active,
+  created_at: iso(90),
+  updated_at: iso(3),
+}));
+tables.repair_settings ??= [
+  {
+    care_enabled: true,
+    public_tracking_enabled: false,
+    guest_submissions_enabled: false,
+    customer_portal_enabled: false,
+    pickup_enabled: false,
+    reference_prefix: "SCR",
+    tracking_secret_ttl_days: 180,
+    terms_version: "2026-12",
+    version: 4,
+    updated_at: iso(5),
+  },
+];
+tables.repair_status_transitions ??= [
+  ["received", "inspection", false],
+  ["received", "on_hold", true],
+  ["received", "cancelled", true],
+  ["in_repair", "quality_control", false],
+  ["in_repair", "waiting_parts", false],
+  ["in_repair", "on_hold", true],
+  ["requested", "received", false],
+  ["requested", "cancelled", true],
+  ["ready_for_pickup", "delivered", false],
+].map(([from_status, to_status, requires_reason]) => ({
+  from_status,
+  to_status,
+  required_capability: "care.manage",
+  requires_reason,
+  customer_visible: true,
+  is_active: true,
+}));
+const careLabel = (index) => ({
+  category_en: index % 3 === 2 ? "Computers and wearables" : "Phones",
+  category_ar: index % 3 === 2 ? "كمبيوتر وأجهزة ذكية" : "هواتف",
+  type_en: index % 3 === 2 ? "Laptop" : "Smartphone",
+  type_ar: index % 3 === 2 ? "لابتوب" : "هاتف ذكي",
+  brand: ["Apple", "Samsung", "Lenovo"][index % 3],
+  model: ["iPhone 14", "Galaxy S23", "ThinkPad T14"][index % 3],
+  custom_name: null,
+});
+const careRepairs = careStatuses.map((status, index) => ({
+  id: careId(70 + index),
+  reference: `SCR-2026-00${41 - index}`,
+  status,
+  hold_from_status: status === "on_hold" ? "in_repair" : null,
+  priority: ["high", "normal", "normal", "low", "normal", "urgent", "normal", "normal"][index],
+  source: index === 3 ? "customer_portal" : "in_store",
+  service_mode: "in_store",
+  contact_name: customers[index % 4].name,
+  contact_phone: customers[index % 4].phone,
+  contact_email: customers[index % 4].email,
+  preferred_channel: "whatsapp",
+  device: careLabel(index),
+  assigned_technician_id: index === 0 || index === 3 ? null : careId(60),
+  expected_completion_at: iso(-3),
+  created_at: iso(index * 1.4 + 0.2),
+  updated_at: iso(index),
+  version: 3,
+}));
+rpcs.care_my_access ??= () => ({ capabilities: ["care.admin"] });
+rpcs.care_device_fields ??= (args) => (args.p_category_id === careId(10) ? careFields : []);
+rpcs.care_list_repairs ??= (args) => {
+  const { statuses, priority, search } = args.p_filters ?? {};
+  const rows = careRepairs.filter(
+    (row) =>
+      (!statuses || statuses.includes(row.status)) &&
+      (!priority || row.priority === priority) &&
+      (!search || `${row.reference} ${row.contact_name}`.toLowerCase().includes(search.toLowerCase())),
+  );
+  return { total: rows.length, page: args.p_page, page_size: args.p_page_size, rows: rows.slice(0, args.p_page_size) };
+};
+rpcs.care_get_repair ??= (args) => {
+  const row = careRepairs.find((item) => item.id === args.p_repair_id) ?? careRepairs[1];
+  return {
+    repair: {
+      ...row,
+      device_id: careId(90),
+      customer_user_id: null,
+      store_customer_id: customers[0].id ?? uuid(501),
+      problem_category: "Screen",
+      problem_description: "الشاشة عم تطفي لحالها بعد ما وقع التلفون، واللمس ما بيشتغل من فوق.",
+      symptoms: "خطوط خضرا على الطرف",
+      issue_started_on: "2026-12-10",
+      intake_condition: { notes: "خدوش خفيفة على الظهر" },
+      accessories: ["Charger", "غطاء"],
+      customer_note: null,
+      received_at: iso(1),
+      completed_at: null,
+      delivered_at: null,
+      closed_at: null,
+    },
+    device: {
+      id: careId(90),
+      category_id: careId(10),
+      device_type_id: careTypes[0].id,
+      brand_id: careId(30),
+      model_id: careId(40),
+      custom_name: null,
+      serial_number: "F2LX9K0PQ1",
+      imei: "352099001761481",
+      description: null,
+      attributes: { storage: "128 GB", under_warranty: false },
+      label: row.device,
+    },
+    history: [
+      ["received", "staff", null, null, 1.2],
+      ["inspection", "staff", null, "عم نفحص الشاشة واللمس.", 0.9],
+      ["in_repair", "staff", "وصلت القطعة", "بلّشنا نبدّل الشاشة.", 0.3],
+    ].map(([to_status, actor_kind, reason, customer_message, days], index) => ({
+      id: careId(91 + index),
+      from_status: null,
+      to_status,
+      actor_user_id: careId(61),
+      actor_kind,
+      reason,
+      customer_message,
+      customer_visible: index !== 2,
+      created_at: iso(days),
+    })),
+    assignments: row.assigned_technician_id
+      ? [
+          { id: careId(95), assignee_user_id: careId(60), status: "active", assigned_by: careId(61), reason: null, assigned_at: iso(0.8), ended_at: null, end_reason: null },
+          { id: careId(96), assignee_user_id: careId(62), status: "ended", assigned_by: careId(61), reason: null, assigned_at: iso(1.1), ended_at: iso(0.8), end_reason: "بإجازة" },
+        ]
+      : [],
+    internal_notes: [
+      { id: careId(97), author_user_id: careId(60), body: "القطعة الأصلية موجودة بالمخزن.", created_at: iso(0.5) },
+    ],
+    tracking: { active: true, issued_at: iso(1.2), expires_at: iso(-170), last_used_at: null },
+  };
+};
+rpcs.care_rotate_tracking_credential ??= () => ({ reference: careRepairs[1].reference, tracking_secret: "K7QM-29XD-PL4T" });
+rpcs.care_create_repair_request ??= () => ({ id: careId(70), reference: "SCR-2026-0042", status: "received", tracking_secret: "K7QM-29XD-PL4T", replayed: false });
+
 const chatRpcs = new Set(["support_inbox_v2", "support_customer_profiles", "read_store_support_thread"]);
 
 // The storefront home page: its sections, banners and ad cards.
@@ -1573,6 +1906,8 @@ export function dashboardSampleData(url, request) {
   if (rpc) {
     const answer = rpcs[name];
     if (!answer) return undefined;
+    // Repairs show in the menu only where a test opens them.
+    if (name === "care_my_access" && !request.frame().url().includes("/dashboard/care")) return undefined;
     if (chatRpcs.has(name) && !request.frame().url().includes("/dashboard/messages")) return undefined;
     let args = {};
     try {
@@ -1585,7 +1920,22 @@ export function dashboardSampleData(url, request) {
   const lookedUp = name === "store_products" && request.method() === "GET" ? chatProductLookup(url) : undefined;
   if (lookedUp) return json(lookedUp);
   const rows = storeContentRows(name, url, tables) ?? tables[name];
+  // The accounts an administrator can add to the repairs team.
+  if (name === "user_roles" && url.searchParams.get("select") === "user_id,role,created_at")
+    return json(
+      [careId(61), careId(62), careId(63)].map((user_id, index) => ({
+        user_id,
+        role: index ? "editor" : "admin",
+        created_at: iso(80 - index),
+      })),
+    );
+  const rows = tables[name];
   if (!rows || (request.method() !== "GET" && request.method() !== "HEAD")) return undefined;
+  if (name === "store_sales") {
+    const kept = filterRows(rows, url.searchParams);
+    const [offset, limit] = ["offset", "limit"].map((key) => Number(url.searchParams.get(key) || 0));
+    return json(kept.slice(offset, offset + (limit || kept.length)), kept.length);
+  }
   if (Number(url.searchParams.get("offset") || 0) > 0) return json([], rows.length);
   const single = (request.headers().accept || "").includes("application/vnd.pgrst.object");
   // Honour plain filters so detail pages and filtered lists show the right rows.

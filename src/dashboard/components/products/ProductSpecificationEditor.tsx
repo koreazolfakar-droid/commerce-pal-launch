@@ -23,6 +23,7 @@ function aiField(field: ProductSpecificationField, section?: string, sectionAr?:
   return {
     key: aiSpecificationFieldKey(field.key),
     label: field.label,
+    labelAr: field.labelAr,
     section,
     sectionAr,
     unit: field.unit,
