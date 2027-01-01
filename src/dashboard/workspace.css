@@ -1418,7 +1418,7 @@
   .dashboard-theme-scope .dashboard-header-actions {
     gap: .125rem;
   }
-  .dashboard-theme-scope .dashboard-header :is(.dashboard-theme-toggle, .dashboard-lang-switch, .dashboard-account-trigger) {
+  .dashboard-theme-scope .dashboard-header .dashboard-account-trigger {
     min-inline-size: 2.75rem;
     min-block-size: 2.75rem;
     justify-content: center;

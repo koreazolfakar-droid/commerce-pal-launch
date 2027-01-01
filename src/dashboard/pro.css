@@ -266,14 +266,14 @@ html:not(.dark) .dashboard-theme-scope,
   border-color: var(--color-input);
   box-shadow: none;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger) {
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-menu-trigger) {
   width: 36px;
   height: 36px;
   border-color: transparent;
   border-radius: var(--pro-radius-control);
   background: transparent;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger):hover {
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-menu-trigger):hover {
   background: var(--sc-command-hover);
   border-color: transparent;
 }
@@ -321,6 +321,7 @@ html:not(.dark) .dashboard-theme-scope,
   border: 0;
   border-radius: 10px;
   background: transparent;
+  box-shadow: none;
   color: var(--color-muted-foreground);
 }
 .dashboard-theme-scope .dashboard-header-messages {
@@ -1279,6 +1280,12 @@ html:not(.dark) .dashboard-theme-scope :is(
 }
 .dark .dashboard-theme-scope :where([class~="ring-emerald-100"], [class~="ring-amber-100"], [class~="ring-rose-100"], [class~="ring-sky-100"], [class~="ring-blue-100"]) {
   --tw-ring-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/* The shared sheet and dialog dim the page with the text colour, which is
+   near-white at night: use the shade behind the dashboard's own dialogs. */
+.dark .fixed.inset-0:has(+ .dashboard-theme-scope[role="dialog"]) {
+  background-color: rgb(18 20 24 / 0.45);
 }
 
 /* The invoice is paper: its table keeps ink colours in dark mode, on screen
