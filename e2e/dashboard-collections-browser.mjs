@@ -331,7 +331,13 @@ try {
   assert.equal(calls("move_store_collection_product")[0].p_before_product_id, id(302));
   await button(main, "Undo").click();
   await said("Change undone.");
-  assert.deepEqual(await shown(), [301, 302, 303, 307]);
+  // The list is read again after the message.
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("[data-product]")]
+        .map((entry) => entry.dataset.product.slice(-3))
+        .join() === "301,302,303,307",
+  );
   await menu(item(301), "Move to position…");
   const place = page.getByRole("dialog", { name: "Move to position" });
   await place.getByRole("spinbutton").fill("9");

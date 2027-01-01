@@ -1466,3 +1466,22 @@ html:not(.dark) .dashboard-theme-scope :where([class~="bg-slate-100"][class~="te
     min-height: 44px;
   }
 }
+
+/* --------------------------------------------------------- short messages */
+
+/* Messages keep clear of an open window's buttons: on its other side on wide
+   screens (in Arabic they already are), above the buttons on phones. */
+@media (min-width: 1024px) {
+  html:not([dir="rtl"])
+    body:has([role="dialog"][aria-modal="true"])
+    [data-sonner-toaster][data-y-position="bottom"] {
+    right: auto !important;
+    left: 24px !important;
+  }
+}
+@media (max-width: 1023px) {
+  body:has([role="dialog"][aria-modal="true"]:not(#dashboard-sidebar-navigation))
+    [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
