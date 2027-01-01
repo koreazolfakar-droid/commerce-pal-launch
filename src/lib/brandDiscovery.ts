@@ -9,8 +9,10 @@ interface Member {
   categorySlugs: string[];
 }
 
-const inCategory = (members: Member[] | null, categorySlug: string) =>
-  (members ?? []).filter((member) => member.categorySlugs.includes(categorySlug));
+const inCategory = (members: Member[] | null, categorySlug: string | undefined) =>
+  (members ?? []).filter(
+    (member) => categorySlug !== undefined && member.categorySlugs.includes(categorySlug),
+  );
 
 /** Products of the same category that other brands make, in dashboard order. */
 export function relatedProductIds(
@@ -28,7 +30,7 @@ export function otherBrands(
   navigation: { brands: CatalogFacet[]; members: Member[] | null },
   cmsBrands: CmsBrand[],
   brandSlug: string,
-  categorySlug: string,
+  categorySlug: string | undefined,
 ): StoreBrand[] {
   const sameCategory = new Set(
     inCategory(navigation.members, categorySlug).map((member) => member.brandSlug),

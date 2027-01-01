@@ -20,13 +20,16 @@ const BRAND_LIMIT = 10;
 
 const headingClass = "text-lg font-bold tracking-[-0.01em] sm:text-xl";
 
-/** Where to go after a brand with only a few products: same category, other brands. */
+/** Where to go after a brand: more of its main category when it is small, and other brands. */
 export function BrandDiscovery({
   brandSlug,
   category,
+  showRelated,
 }: {
   brandSlug: string;
-  category: CatalogFacet;
+  /** Main category of the brand, if its products have one. */
+  category: CatalogFacet | undefined;
+  showRelated: boolean;
 }) {
   const { t, language } = useLanguage();
   const ar = language === "ar";
@@ -36,10 +39,13 @@ export function BrandDiscovery({
   const navigation = hydrated ? data : undefined;
   const { data: cms } = useQuery(cmsQueryOptions());
 
-  const relatedIds = relatedProductIds(navigation?.members ?? null, brandSlug, category.slug).slice(
-    0,
-    RELATED_READ_LIMIT,
-  );
+  const relatedIds =
+    showRelated && category
+      ? relatedProductIds(navigation?.members ?? null, brandSlug, category.slug).slice(
+          0,
+          RELATED_READ_LIMIT,
+        )
+      : [];
   const { data: related } = useQuery({
     queryKey: ["supabase", "section-products", relatedIds],
     queryFn: () => fetchSectionProducts(relatedIds),
@@ -48,13 +54,13 @@ export function BrandDiscovery({
   });
   const products = (related ?? []).filter(productInStock);
   const brands = navigation
-    ? otherBrands(navigation, cms?.brands ?? [], brandSlug, category.slug).slice(0, BRAND_LIMIT)
+    ? otherBrands(navigation, cms?.brands ?? [], brandSlug, category?.slug).slice(0, BRAND_LIMIT)
     : [];
-  const label = categoryLabel(category, language);
+  const label = category ? categoryLabel(category, language) : "";
 
   return (
     <>
-      {products.length > 0 ? (
+      {category && products.length > 0 ? (
         <section aria-labelledby="brand-related-title" data-testid="brand-related">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 id="brand-related-title" className={headingClass}>

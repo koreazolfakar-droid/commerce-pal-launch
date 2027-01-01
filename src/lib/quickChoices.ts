@@ -32,9 +32,11 @@ export function quickBrandOptions(
     .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
 }
 
-/** Categories of a brand or of the whole store, most products first. */
-export function quickCategoryOptions(index: CatalogIndex): CatalogFacet[] {
-  return [...index.categories].sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+/** Categories of a brand or of the whole store that have products, most products first. */
+export function quickCategoryOptions(index: Pick<CatalogIndex, "categories">): CatalogFacet[] {
+  return index.categories
+    .filter((category) => category.count > 0)
+    .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
 }
 
 /** One tap shows one choice; tapping a chosen one lets go of it. */

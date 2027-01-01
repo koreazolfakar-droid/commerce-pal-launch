@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
 
 import { useHydrated } from "@/hooks/useHydrated";
+import { useScrollStrip } from "@/hooks/useScrollStrip";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
 import { navigationCatalogQueryOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -42,12 +42,8 @@ export function MobileCategoryRail() {
   const active = activeTabFromPath(pathname);
   const { data: catalog, isLoading } = useQuery(navigationCatalogQueryOptions());
   const list = hydrated ? (catalog?.categories ?? []) : [];
-  const activeRef = useRef<HTMLAnchorElement>(null);
-
-  // Keep the current category visible when the rail is wider than the screen.
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [active, list.length]);
+  // Keeps the current category visible when the rail is wider than the screen.
+  const rail = useScrollStrip<HTMLElement>(active ?? "", list.length);
 
   if (!list.length && !isLoading) return null;
 
@@ -56,9 +52,10 @@ export function MobileCategoryRail() {
 
   return (
     <nav
+      ref={rail}
       aria-label={language === "ar" ? "فئات المنتجات" : "Product categories"}
       data-testid="mobile-category-rail"
-      className="scroll-rail flex border-b border-border px-1"
+      className="scroll-rail scroll-strip flex border-b border-border px-1"
     >
       {isLoading && list.length === 0
         ? Array.from({ length: 5 }).map((_, index) => (
@@ -75,7 +72,6 @@ export function MobileCategoryRail() {
       {hydrated && (catalog?.usedPhoneCount ?? 0) > 0 ? (
         <Link
           to="/used-phones"
-          ref={active === "used-phones" ? activeRef : undefined}
           aria-current={active === "used-phones" ? "page" : undefined}
           className={tab(active === "used-phones")}
         >
@@ -90,7 +86,6 @@ export function MobileCategoryRail() {
             key={category.slug}
             to="/category/$slug"
             params={{ slug: category.slug }}
-            ref={isActive ? activeRef : undefined}
             aria-current={isActive ? "page" : undefined}
             className={tab(isActive)}
           >

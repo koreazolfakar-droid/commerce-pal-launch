@@ -158,9 +158,7 @@ function BrandPage() {
         currency={catalog.currency}
         header={
           <div className="space-y-8">
-            {small && categories[0] ? (
-              <BrandDiscovery brandSlug={slug} category={categories[0]} />
-            ) : null}
+            <BrandDiscovery brandSlug={slug} category={categories[0]} showRelated={small} />
             <div>
               <h2 className="text-base font-bold tracking-tight">
                 {language === "ar"

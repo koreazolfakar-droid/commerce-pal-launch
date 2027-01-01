@@ -33,6 +33,9 @@ test("shop exposes loading and retry states for incomplete catalog", async () =>
   const shop = await read("src/routes/shop.tsx");
   assert.match(shop, /fullCatalog \?\? previewCatalog/);
   assert.match(shop, /shop-catalog-load-state/);
+  assert.match(shop, /shop-catalog-load-error/);
+  // Suspending would take the server's products off the screen until a refetch.
+  assert.doesNotMatch(shop, /useSuspenseQuery/);
   assert.match(shop, /fullCatalogError/);
   assert.match(shop, /refetchFullCatalog\(\)/);
 });

@@ -69,6 +69,11 @@ test("other brands start with those that sell the same category", () => {
   const slugs = (cms = []) =>
     otherBrands({ brands, members }, cms, "hp", "laptops").map(({ slug }) => slug);
   assert.deepEqual(slugs(), ["lenovo", "dell", "samsung"]);
+  // A brand whose products have no category still gets the best stocked ones.
+  assert.deepEqual(
+    otherBrands({ brands, members }, [], "hp", undefined).map(({ slug }) => slug),
+    ["samsung", "lenovo", "dell"],
+  );
   // Brands hidden in the dashboard, and brands without products, are not offered.
   assert.deepEqual(
     slugs([
@@ -175,7 +180,17 @@ test("the next steps of a brand page also wait for the browser", () => {
     members,
   });
   const category = { slug: "laptops", label: "Laptops", count: 1 };
-  assert.equal(render(h(BrandDiscovery, { brandSlug: "hp", category }), client), "");
+  assert.equal(
+    render(h(BrandDiscovery, { brandSlug: "hp", category, showRelated: true }), client),
+    "",
+  );
+});
+
+test("every brand page leads to other brands, whatever its size", async () => {
+  const page = await readFile(new URL("../src/routes/brand.$slug.tsx", import.meta.url), "utf8");
+  // Only the "More in" rail depends on the size of the brand.
+  assert.match(page, /<BrandDiscovery[^>]*showRelated=\{small\}/);
+  assert.doesNotMatch(page, /small &&[^}]*<BrandDiscovery/);
 });
 
 test("a brand page has one category row: its own, not the store rail", async () => {

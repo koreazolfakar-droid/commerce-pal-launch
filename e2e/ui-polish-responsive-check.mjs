@@ -494,11 +494,88 @@ async function checkBrandNavigation(browser) {
   }
 }
 
+// The server already sent the first products: they stay on screen, with the
+// real store count, however long the browser takes to read the catalogue.
+async function checkShopKeepsProducts(browser) {
+  const page = await createStorefrontPage(browser, { viewport: { width: 390, height: 844 } });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  try {
+    await page.route("**/rest/v1/store_products?*", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto(`${baseURL}/shop`, { waitUntil: "domcontentloaded" });
+    const state = () =>
+      page.evaluate(() => ({
+        cards: document.querySelectorAll("main article").length,
+        all: document.querySelector('[data-testid="catalog-quick-bar"] [aria-pressed="true"]')?.getAttribute("aria-label"),
+        top: Math.round(document.querySelector("main article")?.getBoundingClientRect().top ?? -1),
+      }));
+    const first = await state();
+    assert.ok(first.cards > 0, "the server sends the first products");
+    await page.getByTestId("shop-catalog-load-state").waitFor({ state: "visible", timeout: 8000 });
+    for (let i = 0; i < 20; i++) {
+      assert.deepEqual(await state(), first, "products must not vanish or move while loading");
+      await page.waitForTimeout(100);
+    }
+    release();
+    await page.getByTestId("shop-catalog-load-state").waitFor({ state: "detached", timeout: 8000 });
+    const last = await state();
+    assert.equal(last.all, first.all, "the store count is right from the first paint");
+    assert.equal(last.top, first.top, "the list must not jump when loading ends");
+    console.log("PASS shop keeps its products while the catalogue loads");
+  } finally {
+    release();
+    await page.close();
+  }
+}
+
+// A choice outside the strip is scrolled into it, in both directions.
+async function checkQuickStrip(browser) {
+  for (const language of ["en", "ar"]) {
+    const page = await createStorefrontPage(browser, { viewport: { width: 320, height: 700 } });
+    try {
+      await page.addInitScript((value) => localStorage.setItem("space-cell-language", value), language);
+      await page.goto(`${baseURL}/shop`, { waitUntil: "networkidle" });
+      const strip = page.locator('[data-testid="catalog-quick-bar"] [role="group"]');
+      const inside = () =>
+        strip.evaluate((el) => {
+          const item = el.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return item.left >= box.left - 1 && item.right <= box.right + 1;
+        });
+      assert.equal(await strip.evaluate((el) => el.scrollWidth > el.clientWidth), true);
+      const start = language === "ar" ? "right" : "left";
+      const end = language === "ar" ? "left" : "right";
+      assert.equal(await strip.getAttribute(`data-more-${end}`), "");
+      assert.equal(await strip.getAttribute(`data-more-${start}`), null);
+      // Twice each way: the router puts a strip that was moved back in its old place.
+      for (const index of [-1, 1, -1]) {
+        const label = await strip
+          .getByRole("button")
+          .nth(index)
+          .evaluate((el) => (el.click(), el.getAttribute("aria-label")));
+        await page.waitForTimeout(900);
+        assert.equal(await inside(), true, `${language}: the tapped choice ${label} is in view`);
+      }
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await inside(), true, `${language}: a shared link shows its choice`);
+      assert.equal(await strip.getAttribute(`data-more-${start}`), "");
+    } finally {
+      await page.close();
+    }
+  }
+  console.log("PASS quick strip keeps the choice in view, en and ar");
+}
+
 const browser = await launcher.launch({ headless: true });
 try {
   if (suite === "all" && engineName === "chromium" && process.env.SPACE_CALL_VISUAL_FIXTURES !== "0") {
     await checkBrandNavigation(browser);
   }
+  if (suite === "lists" || suite === "all") await checkShopKeepsProducts(browser);
+  if (suite === "lists" || suite === "all") await checkQuickStrip(browser);
   if (suite === "all") await runQuickViewChecks(browser, baseURL);
   if (suite === "all") {
     const loadingPage = await createStorefrontPage(browser, {
