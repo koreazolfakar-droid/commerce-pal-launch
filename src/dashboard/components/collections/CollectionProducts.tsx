@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -6,27 +6,22 @@ import {
   ArrowUpToLine,
   ListOrdered,
   Loader2,
-  MoreHorizontal,
   Plus,
   Search,
   Trash2,
   Undo2,
 } from "lucide-react";
+import CollectionLoadError from "./CollectionLoadError";
 import CollectionPager from "./CollectionPager";
 import CollectionProductPicker from "./CollectionProductPicker";
 import CollectionProductSummary from "./CollectionProductRow";
+import CollectionSkeleton from "./CollectionSkeleton";
+import { focusRowAction } from "./focusRow";
 import { useCollectionProductPage } from "./useCollectionProductPage";
 import { useCollectionText } from "./useCollectionText";
 import { useProductText } from "./useProductText";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
 import {
   addCollectionProducts,
   moveCollectionProduct,
@@ -38,6 +33,7 @@ import {
 } from "@/dashboard/data/collections";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useDebouncedValue } from "@/dashboard/hooks/useDebouncedValue";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
 import { joinChanges, pageFromOrder } from "@/dashboard/lib/collectionEdits";
 import { collectionErrorCode } from "@/dashboard/lib/collectionErrors";
 import { toast } from "@/dashboard/lib/toast";
@@ -47,8 +43,8 @@ type Move = {
   product: CollectionProduct;
   target: CollectionProductTarget;
   place: number;
-  /** The arrow that was pressed, to keep the keyboard focus on it. */
-  action?: "up" | "down";
+  /** What was pressed, to keep the keyboard focus on it. */
+  action: "up" | "down" | "menu";
 };
 
 /**
@@ -85,7 +81,7 @@ export default function CollectionProducts({
   const [moving, setMoving] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const focusAfter = useRef<{ id: string; action: "up" | "down" } | { row: number } | null>(null);
+  const focusAfter = useRef<{ id: string; action: Move["action"] } | { row: number } | null>(null);
   const term = useDebouncedValue(search.trim());
   const { page, showPage, loading, error, reload } = useCollectionProductPage(collectionId, {
     membership: "in",
@@ -119,15 +115,14 @@ export default function CollectionProducts({
     if (!target || (document.activeElement && document.activeElement !== document.body)) return;
     focusAfter.current = null;
     const rows = list.current?.querySelectorAll<HTMLElement>("[data-product]") ?? [];
-    const button =
+    const moved =
       "id" in target
-        ? list.current?.querySelector<HTMLElement>(
-            `[data-product="${target.id}"] [data-action="${target.action}"]`,
+        ? focusRowAction(
+            list.current?.querySelector(`[data-product="${target.id}"]`),
+            target.action,
           )
-        : rows[Math.min(target.row, rows.length - 1)]?.querySelector<HTMLElement>(
-            '[data-action="remove"]',
-          );
-    (button ?? heading.current)?.focus({ preventScroll: true });
+        : focusRowAction(rows[Math.min(target.row, rows.length - 1)], "remove");
+    if (!moved) heading.current?.focus({ preventScroll: true });
   };
   useLayoutEffect(() => {
     // "Remove" is off until the new list is there.
@@ -195,7 +190,7 @@ export default function CollectionProducts({
     if (page && !searching && index >= 0 && index < items.length) {
       const rows = items.filter((item) => item.id !== next.product.id);
       rows.splice(index, 0, next.product);
-      if (next.action) focusAfter.current = { id: next.product.id, action: next.action };
+      focusAfter.current = { id: next.product.id, action: next.action };
       showPage({
         ...page,
         items: rows.map((item, row) => ({ ...item, position: offset + row + 1 })),
@@ -239,7 +234,7 @@ export default function CollectionProducts({
     setMoving(false);
     if (!change) return;
     const settled = searching ? null : pageFromOrder(change.ids, { offset, limit: PAGE }, items);
-    if (last.action) focusAfter.current = { id: last.product.id, action: last.action };
+    focusAfter.current = { id: last.product.id, action: last.action };
     if (!settled || !showPage({ items: settled, total: change.ids.length })) await reload();
   };
 
@@ -294,24 +289,21 @@ export default function CollectionProducts({
     return true;
   };
 
+  /** Phones have no arrows in the row: the same steps are in its menu. */
+  const stepsInMenu = useMediaQuery("(max-width: 1023px)");
   const pageSelected = items.length > 0 && items.every((item) => selected.includes(item.id));
   const reorderHint = searching
     ? tr("Clear the search to move products one step", "امسح البحث لتحريك المنتجات خطوة")
     : "";
 
   return (
-    <section className="sc-list-panel sc-col-products" aria-labelledby="collection-products">
+    <section className="sc-box sc-col-products" aria-labelledby="collection-products">
       <div className="sc-col-products-head">
         <div className="min-w-0">
-          <h2
-            id="collection-products"
-            ref={heading}
-            tabIndex={-1}
-            className="sc-catalog-card-title"
-          >
+          <h2 id="collection-products" ref={heading} tabIndex={-1}>
             {t("Products in collection")}
           </h2>
-          <p className="sc-catalog-card-sub">
+          <p className="sc-muted">
             {tr(
               "The order here is the order in the store. Changes to this list are saved right away.",
               "الترتيب هنا هو الترتيب في المتجر. تُحفظ تعديلات هذه القائمة فوراً.",
@@ -328,29 +320,25 @@ export default function CollectionProducts({
             ) : undo ? (
               <>
                 {tr("Saved", "تم الحفظ")}
-                <button
-                  type="button"
-                  className="sc-catalog-button"
-                  onClick={() => void revert(undo)}
-                >
-                  <Undo2 className="size-3.5 rtl:-scale-x-100" aria-hidden="true" /> {t("Undo")}
+                <button type="button" className="sc-btn" onClick={() => void revert(undo)}>
+                  <Undo2 className="rtl:-scale-x-100" aria-hidden="true" /> {t("Undo")}
                 </button>
               </>
             ) : null}
           </span>
           <button
             type="button"
-            className="dashboard-button dashboard-button-primary"
+            className="sc-btn is-primary dashboard-button-primary"
             disabled={saving}
             onClick={() => onPicking(true)}
           >
-            <Plus className="size-4" aria-hidden="true" /> {t("Add products")}
+            <Plus aria-hidden="true" /> {t("Add products")}
           </button>
         </div>
       </div>
       {count || search ? (
         <div className="sc-col-products-tools">
-          <label className="sc-list-search">
+          <label className="sc-search">
             <span className="sr-only">
               {tr("Search the products of this collection", "البحث في منتجات هذه المجموعة")}
             </span>
@@ -367,12 +355,12 @@ export default function CollectionProducts({
                 "Search the products of this collection",
                 "البحث في منتجات هذه المجموعة",
               )}
-              className="sc-list-control"
             />
           </label>
           <label className="sc-col-check">
             <input
               type="checkbox"
+              className="sc-check"
               checked={pageSelected}
               disabled={!items.length || saving}
               onChange={() => {
@@ -393,16 +381,16 @@ export default function CollectionProducts({
               </span>
               <button
                 type="button"
-                className="sc-catalog-button is-danger"
+                className="sc-btn is-danger"
                 disabled={saving}
                 onClick={() => void remove(selected)}
               >
-                <Trash2 className="size-3.5" aria-hidden="true" />
+                <Trash2 aria-hidden="true" />
                 {tr("Remove from collection", "إزالة من المجموعة")}
               </button>
               <button
                 type="button"
-                className="sc-list-text-button"
+                className="sc-link"
                 disabled={saving}
                 onClick={() => setSelected([])}
               >
@@ -414,25 +402,14 @@ export default function CollectionProducts({
       ) : null}
 
       {error ? (
-        <DashboardLoadError
+        <CollectionLoadError
           message={message(error instanceof Error ? error.message : String(error))}
           busy={loading}
           onRetry={() => void reload()}
         />
       ) : null}
       {!page && !error ? (
-        <div
-          role="status"
-          aria-label={tr("Loading products", "جارٍ تحميل المنتجات")}
-          className="sc-catalog-skeleton"
-        >
-          {[0, 1, 2, 3, 4].map((row) => (
-            <div key={row} className="sc-catalog-skeleton-row">
-              <span className="sc-catalog-skeleton-thumb" />
-              <span className="sc-catalog-skeleton-line" />
-            </div>
-          ))}
-        </div>
+        <CollectionSkeleton label={tr("Loading products", "جارٍ تحميل المنتجات")} rows={5} />
       ) : null}
 
       {items.length ? (
@@ -445,10 +422,15 @@ export default function CollectionProducts({
             const upBlocked = stepBlocked || place === 1;
             const downBlocked = stepBlocked || place === total;
             return (
-              <li key={product.id} data-product={product.id} className="sc-col-row">
+              <li
+                key={product.id}
+                data-product={product.id}
+                className="sc-col-row"
+                data-selected={selected.includes(product.id) || undefined}
+              >
                 <input
                   type="checkbox"
-                  className="sc-col-row-check"
+                  className="sc-check sc-col-row-check"
                   aria-label={tr(`Select ${name}`, `تحديد ${name}`)}
                   checked={selected.includes(product.id)}
                   disabled={saving}
@@ -473,9 +455,9 @@ export default function CollectionProducts({
                     onClick={() => (upBlocked ? undefined : step(product, row, -1))}
                     aria-label={`${t("Move up")}: ${name}`}
                     title={reorderHint || t("Move up")}
-                    className="sc-catalog-icon-button"
+                    className="sc-btn is-icon is-ghost"
                   >
-                    <ArrowUp className="size-4" aria-hidden="true" />
+                    <ArrowUp aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -484,9 +466,9 @@ export default function CollectionProducts({
                     onClick={() => (downBlocked ? undefined : step(product, row, 1))}
                     aria-label={`${t("Move down")}: ${name}`}
                     title={reorderHint || t("Move down")}
-                    className="sc-catalog-icon-button"
+                    className="sc-btn is-icon is-ghost"
                   >
-                    <ArrowDown className="size-4" aria-hidden="true" />
+                    <ArrowDown aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -495,75 +477,97 @@ export default function CollectionProducts({
                     aria-label={`${t("Remove")}: ${name}`}
                     title={tr("Remove from collection", "إزالة من المجموعة")}
                     disabled={blocked}
-                    className="sc-catalog-icon-button is-danger"
+                    className="sc-btn is-icon is-ghost"
                   >
-                    <Trash2 className="size-4" aria-hidden="true" />
+                    <Trash2 aria-hidden="true" />
                   </button>
-                  <DropdownMenu modal={false} dir={tr("ltr", "rtl") as "ltr" | "rtl"}>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        disabled={blocked}
-                        aria-label={`${tr("More actions", "إجراءات أخرى")}: ${name}`}
-                        title={tr("More actions", "إجراءات أخرى")}
-                        className="sc-catalog-icon-button"
-                      >
-                        <MoreHorizontal className="size-4" aria-hidden="true" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="sc-col-menu">
-                      <DropdownMenuItem onSelect={() => setPlacing(product)}>
-                        <ListOrdered aria-hidden="true" />
-                        {tr("Move to position…", "نقل إلى ترتيب…")}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        disabled={place === 1}
-                        onSelect={() => move({ product, target: { position: 1 }, place: 1 })}
-                      >
-                        <ArrowUpToLine aria-hidden="true" />
-                        {tr("Move to the top", "نقل إلى الأول")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={place === count}
-                        onSelect={() =>
-                          move({ product, target: { position: count }, place: count })
-                        }
-                      >
-                        <ArrowDownToLine aria-hidden="true" />
-                        {tr("Move to the end", "نقل إلى الأخير")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <MoreMenu
+                    label={`${tr("More actions", "إجراءات أخرى")}: ${name}`}
+                    triggerClassName="sc-btn is-icon is-ghost"
+                    items={[
+                      stepsInMenu && {
+                        key: "up",
+                        label: t("Move up"),
+                        icon: ArrowUp,
+                        disabled: upBlocked,
+                        title: reorderHint || undefined,
+                        onSelect: () => step(product, row, -1),
+                      },
+                      stepsInMenu && {
+                        key: "down",
+                        label: t("Move down"),
+                        icon: ArrowDown,
+                        disabled: downBlocked,
+                        title: reorderHint || undefined,
+                        onSelect: () => step(product, row, 1),
+                      },
+                      {
+                        key: "place",
+                        label: tr("Move to position…", "نقل إلى ترتيب…"),
+                        icon: ListOrdered,
+                        disabled: blocked,
+                        onSelect: () => setPlacing(product),
+                      },
+                      {
+                        key: "top",
+                        label: tr("Move to the top", "نقل إلى الأول"),
+                        icon: ArrowUpToLine,
+                        disabled: blocked || place === 1,
+                        onSelect: () =>
+                          move({ product, target: { position: 1 }, place: 1, action: "menu" }),
+                      },
+                      {
+                        key: "end",
+                        label: tr("Move to the end", "نقل إلى الأخير"),
+                        icon: ArrowDownToLine,
+                        disabled: blocked || place === count,
+                        onSelect: () =>
+                          move({
+                            product,
+                            target: { position: count },
+                            place: count,
+                            action: "menu",
+                          }),
+                      },
+                      stepsInMenu && {
+                        key: "remove",
+                        label: tr("Remove from collection", "إزالة من المجموعة"),
+                        icon: Trash2,
+                        danger: true,
+                        disabled: blocked,
+                        onSelect: () => void remove([product.id]),
+                      },
+                    ]}
+                  />
                 </span>
               </li>
             );
           })}
         </ol>
       ) : page && !error && !loading ? (
-        <div className="sc-catalog-empty">
+        <div className="sc-empty sc-catalog-empty">
           {searching ? (
             <>
-              <p className="sc-catalog-empty-title">
+              <p>
                 {tr(
                   "No product in this collection matches.",
                   "لا يوجد منتج مطابق في هذه المجموعة.",
                 )}
               </p>
-              <button type="button" className="sc-list-text-button" onClick={() => setSearch("")}>
+              <button type="button" className="sc-btn is-tall" onClick={() => setSearch("")}>
                 {tr("Clear search", "مسح البحث")}
               </button>
             </>
           ) : (
-            <>
-              <p className="sc-catalog-empty-title">{t("No products in this collection.")}</p>
-              <p className="sc-catalog-empty-text">
+            <div>
+              <p className="sc-col-empty-title">{t("No products in this collection.")}</p>
+              <p>
                 {tr(
                   "Shoppers see an empty page until you add products.",
                   "يرى الزبائن صفحة فارغة إلى أن تضيف منتجات.",
                 )}
               </p>
-            </>
+            </div>
           )}
         </div>
       ) : null}
@@ -595,7 +599,7 @@ export default function CollectionProducts({
           onPlace={(place) => {
             setPlacing(null);
             if (place !== placing.position) {
-              move({ product: placing, target: { position: place }, place });
+              move({ product: placing, target: { position: place }, place, action: "menu" });
             }
           }}
         />
@@ -625,44 +629,46 @@ function PlaceDialog({
     event.preventDefault();
     if (valid) onPlace(number);
   };
+  const formId = useId();
   return (
-    <DashboardModal
+    <Dialog
       title={tr("Move to position", "نقل إلى ترتيب")}
-      subtitle={name}
+      subtitle={<bdi>{name}</bdi>}
       onClose={onClose}
-    >
-      <form onSubmit={submit} className="sc-catalog sc-col grid gap-4">
-        <div className="sc-col-field">
-          <label htmlFor="collection-place" className="sc-col-label">
-            {tr(`New position, from 1 to ${count}`, `الترتيب الجديد، من 1 إلى ${count}`)}
-          </label>
-          <input
-            id="collection-place"
-            type="number"
-            inputMode="numeric"
-            autoFocus
-            min={1}
-            max={count}
-            value={value}
-            aria-invalid={!valid}
-            onChange={(event) => setValue(event.target.value)}
-            onFocus={(event) => event.target.select()}
-            className="sc-catalog-input"
-          />
-        </div>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="dashboard-button" onClick={onClose}>
+      footer={
+        <>
+          <button type="button" className="sc-btn is-tall" onClick={onClose}>
             {t("Cancel")}
           </button>
           <button
             type="submit"
-            className="dashboard-button dashboard-button-primary"
+            form={formId}
+            className="sc-btn is-tall is-primary"
             disabled={!valid}
           >
             {tr("Move product", "نقل المنتج")}
           </button>
-        </div>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="sc-col-field">
+        <label htmlFor="collection-place" className="sc-col-label">
+          {tr(`New position, from 1 to ${count}`, `الترتيب الجديد، من 1 إلى ${count}`)}
+        </label>
+        <input
+          id="collection-place"
+          type="number"
+          inputMode="numeric"
+          autoFocus
+          min={1}
+          max={count}
+          value={value}
+          aria-invalid={!valid}
+          onChange={(event) => setValue(event.target.value)}
+          onFocus={(event) => event.target.select()}
+          className="sc-col-input"
+        />
       </form>
-    </DashboardModal>
+    </Dialog>
   );
 }

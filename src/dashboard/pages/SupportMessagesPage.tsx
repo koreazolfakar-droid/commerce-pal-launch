@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { getDashboardOrder, listSupportAccountOrders, nextOrderStatus, updateDashboardOrderStatus, type DashboardOrderStatus, type SupportAccountOrderFilter } from "@/dashboard/data/orders";
+import { getDashboardOrder, listSupportAccountOrders, loadSupportAccountSpend, loadSupportOrderPictures, nextOrderStatus, updateDashboardOrderStatus, type DashboardOrderStatus, type SupportAccountOrderFilter } from "@/dashboard/data/orders";
 import { formatPrice } from "@/lib/productPricing";
 import { fetchProductByHandle } from "@/lib/storefrontData";
 import { productPrimaryVariant } from "@/lib/productPricing";
 import { supportProductPreview } from "@/lib/supportChat";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, MessageCircle, RefreshCw, Search, ChevronDown, ChevronLeft, ChevronRight, Phone, Mail, ShoppingBag, CalendarDays, Copy, Pin, X, MoreVertical, ArrowDownUp, Clock3, Keyboard } from "lucide-react";
-import { SUPPORT_PROFILE_DOCK_QUERY, readSupportInboxSort, sortSupportInbox, supportAvatarHue, supportAwaitsReply, supportInitials, supportProfileDocked, supportWaitLabel, supportWaitTone, supportWaitingMinutes, writeSupportInboxSort, writeSupportProfileDocked, type SupportInboxSort } from "@/components/support/supportInboxPresentation";
+import * as ChatMenu from "@radix-ui/react-dropdown-menu";
+import { Archive, ArrowDownUp, ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Filter, Keyboard, MailOpen, MessageCircle, MoreVertical, Pin, RefreshCw, Search, ShoppingBag, X } from "lucide-react";
+import { SUPPORT_PROFILE_DOCK_QUERY, readSupportInboxSort, sortSupportInbox, supportAwaitsReply, supportProfileDocked, supportWaitLabel, supportWaitTone, supportWaitingMinutes, writeSupportInboxSort, writeSupportProfileDocked, type SupportInboxSort } from "@/components/support/supportInboxPresentation";
 import { useLanguage } from "@/dashboard/i18n";
 import { useCustomerAuth } from "@/components/customer-auth/CustomerAuthProvider";
 import { SupportProductCard } from "@/components/support/SupportProductCard";
@@ -17,7 +18,11 @@ import { SupportAccessLog, SupportChatSecurity } from "@/dashboard/components/su
 import { useSupportInboxSignals } from "@/components/support/useSupportInboxSignals";
 import { useSupportAdditionsForOrders, type SupportOrderAddition } from "@/components/support/SupportOrderAddition";
 import { loadSupportInbox, loadSupportCustomerProfiles, supportInboxAction, type SupportInboxFilter, type SupportInboxCategory, SUPPORT_INBOX_REFRESH_MS, SUPPORT_ERROR_REFRESH_MS } from "@/lib/supportChat";
-import { dashboardLocale } from "@/dashboard/lib/format";
+import { dashboardLocale, formatDate, formatDayMonth, formatMoney } from "@/dashboard/lib/format";
+import { productColorName } from "@/lib/productColorPalette";
+import { phoneLabel } from "@/dashboard/lib/customerProfile";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import "@/dashboard/styles/messages-customer.css";
 
@@ -50,44 +55,58 @@ function SupportAccountOrderDetails({ orderId, viewerId, customerId, ar, additio
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: detailKey, exact: true }),
         queryClient.invalidateQueries({ queryKey: ["support-account-orders", viewerId, customerId] }),
+        queryClient.invalidateQueries({ queryKey: ["support-account-spend", viewerId, customerId] }),
       ]);
     },
   });
   const order = detail.data;
-  if (detail.isPending) return <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل المنتجات…" : "Loading ordered items…"}</p>;
-  if (detail.isError || !order || order.id !== orderId) return <div className="space-y-2"><p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل تفاصيل الطلب." : "Could not load order details."}</p><button type="button" onClick={() => void detail.refetch()} className="min-h-10 text-xs font-medium text-primary">{ar ? "إعادة المحاولة" : "Try again"}</button></div>;
+  if (detail.isPending) return <p role="status" className="scm-quiet">{ar ? "جارٍ تحميل المنتجات…" : "Loading ordered items…"}</p>;
+  if (detail.isError || !order || order.id !== orderId) return <div className="scm-stack">
+    <p role="alert" className="scm-error">{ar ? "تعذّر تحميل تفاصيل الطلب." : "Could not load order details."}</p>
+    <button type="button" onClick={() => void detail.refetch()} className="sc-btn">{ar ? "إعادة المحاولة" : "Try again"}</button>
+  </div>;
   const next = nextOrderStatus(order.status);
   const needsPayment = next === "done" && order.paymentStatus === "unpaid";
   const action = next && advanceLabels[next]?.[ar ? 1 : 0];
-  return <div data-testid="support-order-details" className="space-y-3 border-t border-border/60 pt-3">
-    <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold">{ar ? "المنتجات المطلوبة" : "Ordered items"}</h4><span className="text-xs text-muted-foreground">{order.items.reduce((sum, item) => sum + item.quantity, 0)}</span></div>
-    {!order.items.length && <p className="text-xs text-muted-foreground">{ar ? "لا توجد منتجات." : "No items."}</p>}
-    <ul className="divide-y divide-border/60">
+  const money = (value: number) => <bdi dir="ltr">{formatPrice(String(value), order.currency)}</bdi>;
+  return <div data-testid="support-order-details" className="scm-stack">
+    <div className="scm-line"><h4>{ar ? "المنتجات المطلوبة" : "Ordered items"}</h4><span className="scm-quiet">{order.items.reduce((sum, item) => sum + item.quantity, 0)}</span></div>
+    {!order.items.length && <p className="scm-quiet">{ar ? "لا توجد منتجات." : "No items."}</p>}
+    <ul className="scm-items">
       {order.items.map(item => {
         const added = item.variantId ? additions.filter(row => row.variant_id === item.variantId).reduce((sum,row) => sum + row.quantity,0) : 0;
-        return <li key={item.id} data-testid="support-order-item" className="flex min-w-0 items-start gap-2 py-2">
-        <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted/50">{item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-contain" /> : <ShoppingBag className="size-4 text-muted-foreground" aria-hidden="true"/>}</div>
-        <div className="min-w-0 flex-1"><p className="break-words text-xs font-medium">{item.title}</p>{added > 0 && <span data-testid="support-order-item-added" className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{ar ? "أضيف عبر المحادثة" : "Added via chat"} · +{added}</span>}{item.variantTitle && <p className="break-words text-[11px] text-muted-foreground">{item.variantTitle}</p>}<p className="mt-1 text-[11px] text-muted-foreground"><bdi>{item.quantity} × {formatPrice(String(item.unitPrice), order.currency)}</bdi></p><p className="text-xs font-semibold"><bdi>{formatPrice(String(item.lineTotal), order.currency)}</bdi></p></div>
-      </li>; })}
+        return <li key={item.id} data-testid="support-order-item">
+          <Thumb src={item.imageUrl} size={36} />
+          <div className="grow">
+            <p dir="auto" className="scm-item-name">{item.title}</p>
+            {item.variantTitle && <p className="scm-quiet" dir="auto">{item.variantTitle}</p>}
+            <p className="scm-quiet"><bdi dir="ltr">{item.quantity} × {formatPrice(String(item.unitPrice), order.currency)}</bdi></p>
+            {added > 0 && <span data-testid="support-order-item-added" className="scm-added">{ar ? "أضيف عبر المحادثة" : "Added via chat"} · +{added}</span>}
+          </div>
+          <b>{money(item.lineTotal)}</b>
+        </li>; })}
     </ul>
-    <dl className="space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
-      <div className="flex justify-between gap-2"><dt>{ar ? "المجموع الفرعي" : "Subtotal"}</dt><dd><bdi>{formatPrice(String(order.subtotal), order.currency)}</bdi></dd></div>
-      <div className="flex justify-between gap-2"><dt>{ar ? "التوصيل" : "Delivery"}</dt><dd><bdi>{formatPrice(String(order.shippingTotal), order.currency)}</bdi></dd></div>
-      {order.discountTotal > 0 && <div className="flex justify-between gap-2"><dt>{ar ? "الخصم" : "Discount"}</dt><dd><bdi>−{formatPrice(String(order.discountTotal), order.currency)}</bdi></dd></div>}
-      <div className="flex justify-between gap-2 border-t border-border pt-1 font-semibold"><dt>{ar ? "الإجمالي" : "Total"}</dt><dd><bdi>{formatPrice(String(order.total), order.currency)}</bdi></dd></div>
+    <dl className="scm-facts">
+      <div><dt>{ar ? "المجموع الفرعي" : "Subtotal"}</dt><dd>{money(order.subtotal)}</dd></div>
+      <div><dt>{ar ? "التوصيل" : "Delivery"}</dt><dd>{money(order.shippingTotal)}</dd></div>
+      {order.discountTotal > 0 && <div><dt>{ar ? "الخصم" : "Discount"}</dt><dd><bdi dir="ltr">−{formatPrice(String(order.discountTotal), order.currency)}</bdi></dd></div>}
+      <div className="is-total"><dt>{ar ? "الإجمالي" : "Total"}</dt><dd>{money(order.total)}</dd></div>
     </dl>
-    {next && action && <div className="space-y-2">
+    {next && action && <>
       <button type="button" data-testid="support-order-advance" disabled={changeStatus.isPending || detail.isFetching || needsPayment} onClick={() => {
         if (next === "delivered" && !window.confirm(ar ? "تأكيد تسليم هذا الطلب؟" : "Confirm this order was delivered?")) return;
         changeStatus.mutate({ status: next, version: order.version });
-      }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring">{changeStatus.isPending ? (ar ? "جارٍ الحفظ…" : "Saving…") : action}</button>
-      {needsPayment && <p className="text-xs text-muted-foreground">{ar ? "يجب تسجيل الدفع قبل إكمال الطلب." : "Record payment before completing the order."}</p>}
-    </div>}
-    {changeStatus.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تأكيد تحديث الحالة. تحقّق من الحالة المحدّثة قبل إعادة المحاولة." : "Could not confirm the status update. Check the refreshed status before retrying."}</p>}
-    {changeStatus.isSuccess && <p role="status" className="text-xs font-medium text-primary">{ar ? "تم تحديث حالة الطلب." : "Order status updated."}</p>}
-    {!next && <p className="text-xs text-muted-foreground">{ar ? "لا توجد إجراءات حالة إضافية." : "No further status actions."}</p>}
+      }} className="sc-btn is-primary is-tall">{changeStatus.isPending ? (ar ? "جارٍ الحفظ…" : "Saving…") : action}</button>
+      {needsPayment && <p className="scm-quiet">{ar ? "يجب تسجيل الدفع قبل إكمال الطلب." : "Record payment before completing the order."}</p>}
+    </>}
+    {changeStatus.isError && <p role="alert" className="scm-error">{ar ? "تعذّر تأكيد تحديث الحالة. تحقّق من الحالة المحدّثة قبل إعادة المحاولة." : "Could not confirm the status update. Check the refreshed status before retrying."}</p>}
+    {changeStatus.isSuccess && <p role="status" className="scm-saved">{ar ? "تم تحديث حالة الطلب." : "Order status updated."}</p>}
+    {!next && <p className="scm-quiet">{ar ? "لا توجد إجراءات حالة إضافية." : "No further status actions."}</p>}
   </div>;
 }
+
+/** Brings an opened row menu into view once; the list may refresh behind it. */
+const showRowMenu = (menu: HTMLElement | null) => menu?.scrollIntoView({ block: "nearest" });
 
 export default function SupportMessagesPage() {
   const { user } = useCustomerAuth();
@@ -116,6 +135,11 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [inboxSort, setInboxSort] = useState<SupportInboxSort>(() => readSupportInboxSort());
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersHost, setFiltersHost] = useState<HTMLElement | null>(null);
+  const filtersRoot = useRef<HTMLDivElement | null>(null);
+  const filtersTrigger = useRef<HTMLButtonElement | null>(null);
+  const [allOrders, setAllOrders] = useState(false);
   const searchInput = useRef<HTMLInputElement | null>(null);
   // Waiting times are derived from the latest message time and refreshed locally.
   const [now, setNow] = useState(() => Date.now());
@@ -150,17 +174,33 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const profileDocks = useMediaQuery(SUPPORT_PROFILE_DOCK_QUERY);
   useEffect(() => { setProfileOpen(supportProfileDocked()); }, [profileDocks]);
   const [threadTools, setThreadTools] = useState<HTMLElement | null>(null);
-  const showProfile = (open: boolean) => { setOrdersPage(0); setExpandedOrderId(""); setProfileOpen(open); writeSupportProfileDocked(open); };
+  const showProfile = (open: boolean) => { foldOrders(); setProfileOpen(open); writeSupportProfileDocked(open); };
   const [ordersPage, setOrdersPage] = useState(0);
   const [expandedOrderId, setExpandedOrderId] = useState("");
   const [ordersFilter, setOrdersFilter] = useState<SupportAccountOrderFilter>("all");
+  /** Back to the newest order alone, as the panel starts. */
+  const foldOrders = () => { setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter("all"); setAllOrders(false); };
   const accountOrders = useQuery({
     queryKey: ["support-account-orders", viewerId, selected, ordersPage, ordersFilter],
     queryFn: () => listSupportAccountOrders(selected, ordersPage, ordersFilter),
     enabled: Boolean(viewerId && selected && profileOpen),
     staleTime: 10000, refetchInterval: 15000, refetchOnWindowFocus: true, gcTime: 0, retry: false,
   });
-  const additions = useSupportAdditionsForOrders(viewerId, selected, (accountOrders.data?.orders??[]).map(order=>order.id),profileOpen);
+  const orderIds = (accountOrders.data?.orders ?? []).map(order => order.id);
+  // Pictures and the spend are extras: without them the panel shows grey tiles and a dash.
+  const orderPictures = useQuery({
+    queryKey: ["support-order-pictures", viewerId, selected, orderIds],
+    queryFn: () => loadSupportOrderPictures(orderIds),
+    enabled: Boolean(viewerId && selected && profileOpen && orderIds.length),
+    staleTime: 60000, gcTime: 0, retry: false,
+  });
+  const spend = useQuery({
+    queryKey: ["support-account-spend", viewerId, selected],
+    queryFn: () => loadSupportAccountSpend(selected),
+    enabled: Boolean(viewerId && selected && profileOpen),
+    staleTime: 30000, gcTime: 0, retry: false,
+  });
+  const additions = useSupportAdditionsForOrders(viewerId, selected, orderIds,profileOpen);
   const { data, isPending, isError, fetchStatus, refetch } = useQuery({
     queryKey: ["support-inbox", viewerId, page, inboxFilter, submittedSearch], queryFn: ({ signal }) => loadSupportInbox(page, inboxFilter, submittedSearch, signal),
     enabled: Boolean(viewerId) && !searchPending && !shortSearch,
@@ -211,7 +251,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
   const { data: currentCatalogProduct, isPending: currentCatalogPending, isError: currentCatalogError } = useQuery({
     queryKey: ["support-current-catalog", viewerId, savedProduct?.handle],
     queryFn: () => fetchProductByHandle(savedProduct!.handle),
-    enabled: Boolean(profileOpen && savedProduct?.handle), staleTime: 15000, refetchInterval: 30000, gcTime: 0, retry: false,
+    enabled: Boolean(savedProduct?.handle), staleTime: 15000, refetchInterval: profileOpen ? 30000 : false, gcTime: 0, retry: false,
   });
   const liveVariant = savedProduct?.variant_id ? currentCatalogProduct?.node.variants.edges.find(edge => edge.node.id === savedProduct.variant_id)?.node : currentCatalogProduct ? productPrimaryVariant(currentCatalogProduct) : undefined;
   const liveProduct = currentCatalogProduct && (!savedProduct?.variant_id || liveVariant) ? supportProductPreview(currentCatalogProduct, liveVariant) : null;
@@ -227,7 +267,22 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
     setInboxFilter(value); setPage(0); setActionMenu("");
   };
   const unreadChatCount = (data?.conversations ?? []).filter(row => (row.unread_count ?? 0) > 0).length;
+  const plainInbox = inboxFilter === "all" && page === 0 && !submittedSearch && !search.trim();
   const showPageSummary = enhanced && inboxFilter === "all" && !submittedSearch && !searchPending && !isPending && !isError && Boolean(data);
+  // The tabs count every chat, so another filter or a search keeps reading the whole list on the side.
+  const wholeInbox = useQuery({
+    queryKey: ["support-inbox", viewerId, "tab-counts"],
+    queryFn: ({ signal }) => loadSupportInbox(0, "all", "", signal),
+    enabled: Boolean(viewerId && enhanced && !plainInbox),
+    refetchInterval: 15000, staleTime: 5000, gcTime: 0, retry: false,
+  });
+  const counted = plainInbox ? (isError ? undefined : data) : wholeInbox.data;
+  // One page holds 50 chats: past that only "50+" is known to be true.
+  const tabCounts: Partial<Record<SupportInboxFilter, string>> = !counted ? {} : counted.hasMore ? { all: counted.conversations.length + "+" } : {
+    all: String(counted.conversations.length),
+    needs_reply: String(counted.conversations.filter(supportAwaitsReply).length),
+    ...(counted.enhanced ? { unread: String(counted.conversations.filter(row => (row.unread_count ?? 0) > 0).length) } : {}),
+  };
   const conversations = sortSupportInbox((searchPending || shortSearch ? [] : data?.conversations ?? []).filter((row) => {
     const profile = profileById.get(row.customer_id);
     if (data?.enhanced) return true;
@@ -255,149 +310,279 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
       if (ids[next] === selected) return;
       const row = document.querySelector<HTMLButtonElement>('[data-support-row="' + ids[next] + '"]');
       if (row) { openedConversation.current = row; row.scrollIntoView({ block: "nearest" }); }
-      setCopyState(""); setProfileOpen(supportProfileDocked()); setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter("all"); setNoteDraft(null); setActionMenu("");
+      setCopyState(""); setProfileOpen(supportProfileDocked()); setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter("all"); setAllOrders(false); setNoteDraft(null); setActionMenu("");
       setSelected(ids[next]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [conversationIds, selected]);
+  useEffect(() => {
+    if (!filtersOpen && !actionMenu) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!filtersRoot.current?.contains(target)) setFiltersOpen(false);
+      if (!target.closest?.("[data-support-row-menu]")) setActionMenu("");
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [filtersOpen, actionMenu]);
+  // A long press on a touch screen opens the row's menu, as in other chat apps.
+  const press = useRef<{ timer: number; x: number; y: number; opened: boolean } | null>(null);
+  const endPress = () => { if (press.current) window.clearTimeout(press.current.timer); };
+  useEffect(() => endPress, []);
   const changeSort = () => {
     const next: SupportInboxSort = inboxSort === "waiting" ? "recent" : "waiting";
     setInboxSort(next);
     writeSupportInboxSort(next);
   };
-  const avatar = (id: string, profile: { avatar_url?: string | null; full_name?: string | null; email?: string | null } | null | undefined, size: string) => <span className={"support-avatar grid shrink-0 place-items-center overflow-hidden rounded-full text-xs font-bold " + size} style={{ "--support-avatar-hue": supportAvatarHue(id) } as React.CSSProperties}>{profile?.avatar_url ? <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : supportInitials(profile?.full_name, profile?.email)}</span>;
-  const waitChip = (row: { sender: string; created_at: string; closed?: boolean; blocked?: boolean }) => {
+  const personName = (profile?: { full_name?: string | null; email?: string | null } | null) => profile?.full_name || profile?.email || (ar ? "عميل" : "Customer");
+  const avatar = (profile: { avatar_url?: string | null; full_name?: string | null; email?: string | null } | null | undefined, size: number) => <span aria-hidden="true" className="sc-avatar is-round scm-avatar" style={{ "--avatar": size + "px" } as React.CSSProperties}>{profile?.avatar_url ? <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" /> : personName(profile).trim().charAt(0).toUpperCase()}</span>;
+  /** "2 د", "3 س", "أمس", then the date. */
+  const shortTime = (value: string) => {
+    const minutes = supportWaitingMinutes(value, now);
+    if (minutes < 1) return ar ? "هلق" : "now";
+    if (minutes < 60) return ar ? minutes + " د" : minutes + "m";
+    if (minutes < 1440) return ar ? Math.floor(minutes / 60) + " س" : Math.floor(minutes / 60) + "h";
+    if (minutes < 2880) return ar ? "أمس" : "Yesterday";
+    return formatDayMonth(value, lang);
+  };
+  const waitState = (row: { sender: string; created_at: string; closed?: boolean; blocked?: boolean }) => {
     if (!supportAwaitsReply(row)) return null;
     const minutes = supportWaitingMinutes(row.created_at, now);
-    return <span data-testid="support-wait-time" data-tone={supportWaitTone(minutes)} title={(ar ? "بانتظار الرد منذ " : "Waiting for a reply for ") + supportWaitLabel(minutes, ar)} className="support-wait inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"><Clock3 className="size-3" aria-hidden="true"/><span className="sr-only">{ar ? "بانتظار الرد" : "Needs reply"} · </span>{supportWaitLabel(minutes, ar)}</span>;
+    return { tone: supportWaitTone(minutes), title: (ar ? "بانتظار الرد منذ " : "Waiting for a reply for ") + supportWaitLabel(minutes, ar) };
   };
   const selectedRow = data?.conversations.find(row => row.customer_id === selected);
   const openConversation = (id: string) => {
-    setCopyState(""); setProfileOpen(supportProfileDocked()); setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter("all"); setNoteDraft(null); setActionMenu("");
+    setCopyState(""); setProfileOpen(supportProfileDocked()); setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter("all"); setAllOrders(false); setNoteDraft(null); setActionMenu("");
     setSelected(id);
   };
   const inboxHealthy = !isError && fetchStatus !== "paused";
   const inboxStatus = fetchStatus === "paused" ? (ar ? "غير متصل" : "Offline") : isError ? (ar ? "إعادة الاتصال…" : "Reconnecting…") : isPending ? (ar ? "جارٍ الاتصال…" : "Connecting…") : inboxConnected ? (ar ? "مباشر" : "Live") : (ar ? "متزامن" : "Synced");
   const longestWaiting = selected ? undefined : sortSupportInbox(conversations.filter(supportAwaitsReply), "waiting")[0];
   const longestWaitingProfile = longestWaiting && profileById.get(longestWaiting.customer_id);
-  // The top of a chat says who it is with, where there would otherwise be an empty area.
-  const conversationStart = <div data-testid="support-conversation-start" className="scm-start">
-    {avatar(selected, selectedProfile, "size-14")}
-    <p className="scm-start-name" dir="auto">{selectedProfile?.full_name || selectedProfile?.email || (ar ? "زبون" : "Customer")}</p>
+  // With the panel closed, the top of a chat says who it is with; the panel says it otherwise.
+  const conversationStart = profileOpen ? null : <div data-testid="support-conversation-start" className="scm-start">
+    <p className="scm-start-name" dir="auto">{personName(selectedProfile)}</p>
     {selectedProfile && <p className="scm-start-facts">
-      <span>{ar ? "زبون منذ " : "Customer since "}{new Date(selectedProfile.account_created_at).toLocaleDateString(dateLocale, { month: "short", year: "numeric" })}</span>
+      <span>{ar ? "عميل منذ " : "Customer since "}{new Date(selectedProfile.account_created_at).toLocaleDateString(dateLocale, { month: "short", year: "numeric" })}</span>
       <span>{selectedProfile.order_count ? (ar ? "الطلبات: " : "Orders: ") + selectedProfile.order_count : (ar ? "لا طلبات بعد" : "No orders yet")}</span>
     </p>}
-    {!profileOpen && <button type="button" onClick={() => showProfile(true)} className="scm-start-action">{ar ? "عرض الملف والطلبات" : "View profile and orders"}</button>}
-    <p className="scm-start-note">{ar ? "بداية المحادثة" : "Start of the conversation"}</p>
+    <button type="button" onClick={() => showProfile(true)} className="sc-link">{ar ? "عرض الملف والطلبات" : "View profile and orders"}</button>
   </div>;
+  // What the shop still has of the product the customer asks about.
+  const productVariants = (currentCatalogProduct?.node.variants.edges ?? []).map(edge => edge.node);
+  const counts = (variant: { trackInventory?: boolean; stockQuantity?: number }) => variant.trackInventory !== false && typeof variant.stockQuantity === "number";
+  const pieces = productVariants.length && productVariants.every(counts) ? productVariants.reduce((sum, variant) => sum + Math.max(0, variant.stockQuantity ?? 0), 0) : null;
+  const inStock = productVariants.some(variant => variant.availableForSale);
+  const soldOut = productVariants.length > 1 && inStock ? productVariants.filter(variant => !variant.availableForSale).map(variant => variant.title.split(" / ").map(part => productColorName(part, ar ? "ar" : "en")).join(" / ")) : [];
+  const stockLine = !currentCatalogProduct ? (currentCatalogPending ? (ar ? "جارٍ التحميل…" : "Loading…") : currentCatalogError ? (ar ? "تعذر التحديث" : "Could not refresh") : (ar ? "المنتج لم يعد معروضاً" : "No longer listed"))
+    : [!inStock ? (ar ? "نفد من المخزون" : "Out of stock") : pieces !== null && pieces > 0 ? (ar ? pieces + " بالمخزون" : pieces + " in stock") : (ar ? "متوفر" : "Available"),
+      soldOut.length ? soldOut.slice(0, 2).join(ar ? "، " : ", ") + (soldOut.length > 2 ? " +" + (soldOut.length - 2) : "") + (ar ? " نفد" : " sold out") : ""].filter(Boolean).join(" · ");
+  const stockTone = !currentCatalogProduct ? undefined : !inStock ? "bad" : soldOut.length || (pieces !== null && pieces <= 5) ? "warn" : undefined;
+  // Ready answers, as drawn. Each one only fills the reply box; staff read it and press Send.
+  const suggestedReplies = [
+    ...(savedProduct && currentCatalogProduct && inStock ? [{ label: ar ? "متوفر وبيوصل بكرا" : "In stock, arrives tomorrow", text: ar ? "متوفر وبيوصل بكرا" : "It's in stock and arrives tomorrow." }] : []),
+    ...(savedProduct && currentCatalogProduct ? [{ label: ar ? "بعتلك رابط المنتج" : "Product link", text: (ar ? "بعتلك رابط المنتج: " : "Here is the product link: ") + window.location.origin + supportProductPath(savedProduct.handle) }] : []),
+    { label: ar ? "شو العنوان؟" : "Delivery address?", text: ar ? "شو العنوان؟" : "What is the delivery address?" },
+  ];
+  const lastCustomerMessage = selectedRow?.sender === "customer" ? selectedRow.created_at : [...latestMessages].reverse().find(message => message.sender === "customer")?.created_at;
+  const lastMessageLabel = lastCustomerMessage && (supportWaitingMinutes(lastCustomerMessage, now) < 1440 && supportWaitingMinutes(lastCustomerMessage, now) >= 1 ? (ar ? "آخر رسالة من " + shortTime(lastCustomerMessage) : "last message " + shortTime(lastCustomerMessage) + " ago") : (ar ? "آخر رسالة " : "last message ") + shortTime(lastCustomerMessage));
+  const chatOptions = enhanced && selectedRow && !deletedChat(selectedRow) ? ([
+    ["pin", String(!selectedRow.pinned), selectedRow.pinned ? (ar ? "إلغاء التثبيت" : "Unpin") : (ar ? "تثبيت" : "Pin"), Pin],
+    ["archive", String(!selectedRow.archived), selectedRow.archived ? (ar ? "استعادة" : "Restore") : (ar ? "أرشفة" : "Archive"), Archive],
+    ["mark_unread", undefined, ar ? "تحديد كغير مقروءة" : "Mark unread", MailOpen],
+  ] as const).map(([action, value, text, Icon]) => <ChatMenu.Item key={action} disabled={organization.isPending} onSelect={() => organization.mutate({ id: selectedRow.customer_id, action, value })} className="sc-more-item outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted"><Icon aria-hidden="true"/>{text}</ChatMenu.Item>) : null;
   const orderStatuses: Record<string, [string, string]> = {new: ["New", "جديد"], confirmed: ["Confirmed", "مؤكد"], processing: ["Processing", "قيد التجهيز"], ready: ["Ready", "جاهز"], out_for_delivery: ["Out for delivery", "قيد التوصيل"], delivered: ["Delivered", "تم التوصيل"], done: ["Completed", "مكتمل"], cancelled: ["Cancelled", "ملغى"]};
   const paymentStatuses: Record<string, [string, string]> = {unpaid: ["Unpaid", "غير مدفوع"], paid: ["Paid", "مدفوع"], refunded: ["Refunded", "مسترد"], partially_refunded: ["Partially refunded", "مسترد جزئياً"]};
   const label = (labels: Record<string, [string, string]>, value: string) => labels[value]?.[ar ? 1 : 0] ?? (ar ? "غير معروف" : "Unknown");
+  const orderTones: Record<string, PillTone> = { new: "info", confirmed: "neutral", processing: "warn", ready: "warn", out_for_delivery: "info", delivered: "good", done: "good", cancelled: "bad" };
   const progressStages = ["new", "confirmed", "processing", "ready", "out_for_delivery", "delivered"];
-  return <div data-support-chat-open={selected ? "true" : "false"} dir={ar ? "rtl" : "ltr"} className="scm-page flex h-full min-h-0 min-w-0 flex-col bg-card lg:bg-transparent">
-    <div className={"scm-shell grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-card lg:rounded-xl lg:border lg:border-border lg:grid-cols-[320px_minmax(0,1fr)] " + (selected && profileOpen ? "xl:grid-cols-[330px_minmax(0,1fr)_320px] 2xl:grid-cols-[360px_minmax(0,1fr)_360px]" : "xl:grid-cols-[360px_minmax(0,1fr)]")}>
-      <aside aria-label={ar ? "قائمة المحادثات" : "Conversation list"} className={"scm-list min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-e lg:border-border " + (selected ? "hidden lg:flex" : "flex")}>
-        <div className="scm-list-head shrink-0 space-y-2 border-b border-border px-3 pb-2 pt-2 lg:px-3 lg:pt-3">
-          <header className="scm-head">
-            <h1 className="scm-title">{ar ? "الرسائل" : "Messages"}</h1><span className="scm-count">{data?.conversations.length ?? 0}</span>
-            <div className="scm-head-tools">
-              {role === "admin" && viewerId && <SupportChatSecurity viewerId={viewerId} ar={ar}/>}
-              <span role="status" data-testid="support-inbox-sync" data-healthy={inboxHealthy ? "true" : undefined} title={inboxStatus} className="scm-sync"><span aria-hidden="true" className={"size-2 rounded-full " + (isError || fetchStatus === "paused" ? "bg-amber-500" : "bg-emerald-500")} /><span className="scm-sync-label">{inboxStatus}</span></span>
-              <button type="button" onClick={() => void refetch()} title={ar ? "تحديث" : "Refresh"} aria-label={ar ? "تحديث" : "Refresh"} className="scm-icon-btn"><RefreshCw className="size-4" aria-hidden="true" /></button>
-              <button type="button" data-testid="support-shortcuts-toggle" aria-expanded={shortcutsOpen} aria-controls="support-inbox-shortcuts" onClick={() => setShortcutsOpen(open => !open)} title={ar ? "اختصارات لوحة المفاتيح (?)" : "Keyboard shortcuts (?)"} className="scm-icon-btn scm-shortcuts-toggle"><Keyboard className="size-4" aria-hidden="true"/><span className="sr-only">{ar ? "اختصارات لوحة المفاتيح" : "Keyboard shortcuts"}</span></button>
+  const rowStatus = (row: { blocked?: boolean; archived?: boolean; closed?: boolean }) => row.blocked ? (ar ? "محظورة" : "Blocked") : row.archived ? (ar ? "مؤرشفة" : "Archived") : row.closed ? (ar ? "منتهية" : "Resolved") : "";
+  const moreFilter = quickFilters.includes(inboxFilter) ? undefined : filters.find(([value]) => value === inboxFilter);
+  const shownOrders = allOrders ? accountOrders.data?.orders : accountOrders.data?.orders.slice(0, 1);
+  const refreshInbox = () => { void refetch(); if (!plainInbox) void wholeInbox.refetch(); };
+  const saveLine = (error: string) => organization.isError ? <p role="alert" className="scm-error">{error}</p> : null;
+  return <div data-support-chat-open={selected ? "true" : "false"} dir={ar ? "rtl" : "ltr"} className="scm-page">
+    <div className="scm-shell grid" data-panel={selected && profileOpen ? "open" : undefined}>
+      <aside aria-label={ar ? "قائمة المحادثات" : "Conversation list"} className={"scm-list " + (selected ? "hidden lg:flex" : "flex")}>
+        <header className="scm-head">
+          <h1 className="scm-title">{ar ? "الرسائل" : "Messages"}</h1>
+          <span role="status" data-testid="support-inbox-sync" data-healthy={inboxHealthy ? "true" : undefined} title={inboxStatus} className="scm-sync"><span aria-hidden="true" className="scm-dot" /><span className="scm-sync-label">{inboxStatus}</span></span>
+          <div ref={filtersRoot} className="scm-filters" onKeyDown={event => { if (event.key === "Escape" && filtersOpen) { event.stopPropagation(); setFiltersOpen(false); filtersTrigger.current?.focus(); } }}>
+            <button ref={filtersTrigger} type="button" data-testid="support-filters-toggle" aria-expanded={filtersOpen} aria-controls="support-inbox-filters" aria-label={ar ? "الفلاتر والأدوات" : "Filters and tools"} title={ar ? "الفلاتر والأدوات" : "Filters and tools"} data-set={moreFilter || inboxSort === "waiting" ? "true" : undefined} onClick={() => setFiltersOpen(open => !open)} className="sc-btn is-icon"><Filter aria-hidden="true"/></button>
+            {role === "admin" && viewerId && <SupportChatSecurity viewerId={viewerId} ar={ar} host={filtersHost} onOpen={() => setFiltersOpen(false)}/>}
+            <div ref={setFiltersHost} id="support-inbox-filters" role="group" aria-label={ar ? "الفلاتر والأدوات" : "Filters and tools"} hidden={!filtersOpen} className="scm-filter-menu">
+              {enhanced && <label className="sc-field-line">
+                <span>{ar ? "فلاتر إضافية" : "More filters"}</span>
+                <select data-testid="support-inbox-more-filters" value={moreFilter ? inboxFilter : ""} onChange={e => { changeFilter((e.target.value || "all") as SupportInboxFilter); setFiltersOpen(false); }}>
+                  <option value="">{ar ? "بدون" : "None"}</option>
+                  {filters.filter(([value]) => !quickFilters.includes(value)).map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}
+                </select>
+              </label>}
+              <button type="button" data-testid="support-inbox-sort" aria-pressed={inboxSort === "waiting"} onClick={changeSort} title={inboxSort === "waiting" ? (ar ? "الترتيب: الأطول انتظاراً أولاً" : "Sort: longest waiting first") : (ar ? "الترتيب: الأحدث أولاً" : "Sort: newest first")} className="sc-more-item"><ArrowDownUp aria-hidden="true"/><span className="grow">{ar ? "ترتيب حسب الأطول انتظاراً" : "Sort by longest waiting"}</span>{inboxSort === "waiting" && <Check aria-hidden="true"/>}</button>
+              <button type="button" onClick={() => { refreshInbox(); setFiltersOpen(false); }} className="sc-more-item"><RefreshCw aria-hidden="true"/>{ar ? "تحديث" : "Refresh"}</button>
+              <button type="button" data-testid="support-shortcuts-toggle" aria-expanded={shortcutsOpen} aria-controls="support-inbox-shortcuts" onClick={() => { setShortcutsOpen(open => !open); setFiltersOpen(false); }} className="sc-more-item scm-only-wide"><Keyboard aria-hidden="true"/><span className="grow">{ar ? "اختصارات لوحة المفاتيح" : "Keyboard shortcuts"}</span><kbd dir="ltr">?</kbd></button>
             </div>
-          </header>
-          {shortcutsOpen && <div id="support-inbox-shortcuts" role="region" aria-label={ar ? "اختصارات لوحة المفاتيح" : "Keyboard shortcuts"} className="support-shortcuts scm-shortcuts hidden rounded-lg border border-border p-2 text-xs lg:block"><dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5">{([["/", ar ? "البحث في المحادثات" : "Search conversations"], ["Alt ↓", ar ? "المحادثة التالية" : "Next conversation"], ["Alt ↑", ar ? "المحادثة السابقة" : "Previous conversation"], ["?", ar ? "إظهار أو إخفاء الاختصارات" : "Show or hide shortcuts"]] as const).map(([keys, text]) => <div key={keys} className="contents"><dt><kbd dir="ltr">{keys}</kbd></dt><dd className="text-muted-foreground">{text}</dd></div>)}</dl></div>}
-          <label className="scm-search relative block"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{ar ? "بحث في المحادثات" : "Search conversations"}</span><input ref={searchInput} value={search} onChange={(e) => { setSearch(e.target.value); void queryClient.cancelQueries({queryKey:["support-inbox",viewerId]}); }} maxLength={100} placeholder={ar ? "اسم، طلبية أو رسالة…" : "Name, order or message…"} className="min-h-10 w-full rounded-lg border border-input bg-card ps-9 pe-10 text-base lg:min-h-9 lg:text-[13px] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary" />{search && <button type="button" aria-label={ar ? "مسح البحث" : "Clear search"} onClick={() => setSearch("")} className="absolute end-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="size-4"/></button>}</label>
-          {showPageSummary && <p data-testid="support-inbox-page-summary" className="scm-summary">
-            <span className="sr-only">{ar ? "المحادثات في هذه الصفحة" : "Conversations on this page"}</span><span aria-hidden="true" className="scm-summary-label">{ar ? "هذه الصفحة" : "This page"}</span>
-            <span className="scm-summary-item is-total"><b>{data?.conversations.length ?? 0}</b> {ar ? "محادثة" : "chats"}</span>
-            <span className="scm-summary-item"><b>{needsReplyCount}</b> {ar ? "بانتظار الرد" : "need a reply"}</span>
-            <span className="scm-summary-item is-unread"><b>{unreadChatCount}</b> {ar ? "غير مقروءة" : "unread"}</span>
-          </p>}
-          <div className="scm-filters" role="group" aria-label={ar ? "تصفية المحادثات" : "Filter conversations"}>
-            {filters.filter(([value]) => quickFilters.includes(value)).map(([value,en,arabic]) => <button key={value} type="button" aria-pressed={inboxFilter === value} onClick={() => changeFilter(value)} className="scm-filter">{ar ? arabic : en}</button>)}
-            {enhanced && <label className="scm-more relative">
-              <span className="sr-only">{ar ? "فلاتر إضافية" : "More filters"}</span>
-              <select data-testid="support-inbox-more-filters" value={quickFilters.includes(inboxFilter) ? "" : inboxFilter} onChange={e => { if (e.target.value) changeFilter(e.target.value as SupportInboxFilter); }} data-active={!quickFilters.includes(inboxFilter) ? "true" : undefined} className="scm-select w-full appearance-none truncate ps-2.5 pe-7 focus-visible:ring-2 focus-visible:ring-ring">
-                <option value="" disabled>{ar ? "المزيد" : "More"}</option>
-                {filters.filter(([value]) => !quickFilters.includes(value)).map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}
-              </select><ChevronDown className="pointer-events-none absolute end-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/>
-            </label>}
-            <button type="button" data-testid="support-inbox-sort" aria-pressed={inboxSort === "waiting"} onClick={changeSort} title={inboxSort === "waiting" ? (ar ? "الترتيب: الأطول انتظاراً أولاً" : "Sort: longest waiting first") : (ar ? "الترتيب: الأحدث أولاً" : "Sort: newest first")} aria-label={ar ? "ترتيب حسب الأطول انتظاراً" : "Sort by longest waiting"} className="scm-sort"><ArrowDownUp className="size-4" aria-hidden="true"/></button>
           </div>
+        </header>
+        <div className="scm-list-tools">
+          {shortcutsOpen && <div id="support-inbox-shortcuts" role="region" aria-label={ar ? "اختصارات لوحة المفاتيح" : "Keyboard shortcuts"} className="scm-shortcuts scm-only-wide"><dl>{([["/", ar ? "البحث في المحادثات" : "Search conversations"], ["Alt ↓", ar ? "المحادثة التالية" : "Next conversation"], ["Alt ↑", ar ? "المحادثة السابقة" : "Previous conversation"], ["?", ar ? "إظهار أو إخفاء الاختصارات" : "Show or hide shortcuts"]] as const).map(([keys, text]) => <div key={keys}><dt><kbd dir="ltr">{keys}</kbd></dt><dd>{text}</dd></div>)}</dl></div>}
+          <label className="sc-search scm-search"><Search aria-hidden="true"/><span className="sr-only">{ar ? "بحث في المحادثات" : "Search conversations"}</span><input ref={searchInput} value={search} onChange={(e) => { setSearch(e.target.value); void queryClient.cancelQueries({queryKey:["support-inbox",viewerId]}); }} maxLength={100} placeholder={ar ? "ابحث بالاسم أو الرسالة" : "Search a name or message"} />{search && <button type="button" aria-label={ar ? "مسح البحث" : "Clear search"} onClick={() => { setSearch(""); searchInput.current?.focus(); }} className="scm-search-clear"><X aria-hidden="true"/></button>}</label>
+          {showPageSummary && <p data-testid="support-inbox-page-summary" className="sr-only">{ar ? "المحادثات في هذه الصفحة" : "Conversations on this page"}: {data?.conversations.length ?? 0} · {ar ? "بانتظار الرد" : "Need a reply"}: {needsReplyCount} · {ar ? "غير مقروءة" : "Unread"}: {unreadChatCount}</p>}
+          <div className="sc-tabs-row scm-tabs"><div className="sc-list-tabs" role="group" aria-label={ar ? "تصفية المحادثات" : "Filter conversations"}><div className="sc-list-tabs-track">
+            {filters.filter(([value]) => quickFilters.includes(value)).map(([value,en,arabic]) => <button key={value} type="button" aria-pressed={inboxFilter === value} onClick={() => changeFilter(value)} className={"sc-list-tab" + (inboxFilter === value ? " is-active" : "")}><span>{ar ? arabic : en}</span>{tabCounts[value] !== undefined && <span aria-hidden="true" className="sc-list-tab-count">{tabCounts[value]}</span>}</button>)}
+          </div></div></div>
+          {moreFilter && <div className="scm-set"><span className="sc-chip"><span className="sc-chip-text">{ar ? moreFilter[2] : moreFilter[1]}</span><button type="button" aria-label={ar ? "شيل الفلتر" : "Clear this filter"} onClick={() => changeFilter("all")}><X aria-hidden="true"/></button></span></div>}
           {data && !enhanced && <p data-testid="support-inbox-limited" role="status" className="scm-note">{ar ? "وضع المحادثات الأساسي. أدوات التنظيم المتقدمة غير متاحة حالياً." : "Basic inbox mode. Advanced organization is currently unavailable."}</p>}
-          {submittedSearch.length >= 2 && data?.enhanced && <p className="scm-note-plain">{ar ? "بحث الحسابات والطلبات وآخر 1000 رسالة." : "Accounts, orders and latest 1,000 messages."}</p>}
-          {organization.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save change. Try again."}</p>}
+          {submittedSearch.length >= 2 && data?.enhanced && <p className="scm-note">{ar ? "بحث الحسابات والطلبات وآخر 1000 رسالة." : "Accounts, orders and latest 1,000 messages."}</p>}
+          {saveLine(ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save change. Try again.")}
         </div>
-        {shortSearch ? <p className="p-4 text-sm text-muted-foreground">{ar ? "أدخل حرفين على الأقل للبحث." : "Enter at least two characters to search."}</p> : (isPending || searchPending) && <div role="status" aria-label={ar ? "جارٍ تحميل المحادثات" : "Loading conversations"} className="space-y-3 p-3">{Array.from({length:5},(_,i) => <div key={i} aria-hidden="true" className="flex items-center gap-3 motion-safe:animate-pulse"><span className="size-9 shrink-0 rounded-full bg-muted"/><span className="flex-1 space-y-2"><span className="block h-3 w-2/5 rounded bg-muted"/><span className="block h-3 w-3/4 rounded bg-muted"/></span></div>)}</div>}
-        {isError && <div className="space-y-2 p-4"><p role="alert" className="text-sm text-destructive">{ar ? "تعذّر تحميل المحادثات." : "Could not load conversations."}</p><button type="button" onClick={() => void refetch()} className="min-h-10 text-sm font-medium text-primary underline">{ar ? "إعادة المحاولة" : "Try again"}</button></div>}
-        {!searchPending && !shortSearch && !isPending && !isError && !conversations.length && <div className="scm-empty"><MessageCircle className="size-5 text-muted-foreground" aria-hidden="true"/><p className="text-[13px] font-medium">{search || inboxFilter !== "all" ? (ar ? "لا توجد نتائج مطابقة" : "No matching conversations") : (ar ? "لا توجد محادثات بعد" : "No conversations yet")}</p><p className="text-xs text-muted-foreground">{search ? (ar ? "جرّب اسمًا أو رقم طلب أو كلمة مختلفة." : "Try another name, order number or word.") : inboxFilter !== "all" ? (ar ? "لا توجد محادثات بهذا التصنيف." : "No conversations in this filter.") : (ar ? "ستظهر رسائل الزبائن هنا." : "Customer messages will appear here.")}</p></div>}
-        <div className="scm-rows min-h-0 flex-1 overflow-y-auto overscroll-contain">{conversations.map((row) => { const profile = profileById.get(row.customer_id); return <div key={row.customer_id} onContextMenu={event => { if (data?.enhanced && !deletedChat(row)) { event.preventDefault(); setActionMenu(row.customer_id); } }} onKeyDown={event => { if (event.key === "Escape") setActionMenu(""); }} data-unread={(row.unread_count ?? 0) > 0 ? "true" : undefined} data-selected={selected === row.customer_id ? "true" : undefined} className="scm-row relative flex flex-wrap items-center gap-0"><button type="button" data-support-row={row.customer_id} aria-pressed={selected === row.customer_id} onClick={event => { openedConversation.current = event.currentTarget; openConversation(row.customer_id); }} className="support-inbox-row scm-row-btn block min-h-[64px] flex-1 min-w-0 py-2.5 ps-3 pe-1 text-start transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"><span className="flex min-w-0 items-start gap-2.5">{avatar(row.customer_id, profile, "size-9")}<span className="min-w-0 flex-1"><span className="flex min-w-0 items-start justify-between gap-2"><strong className={"scm-row-name min-w-0 flex-1 truncate " + ((row.unread_count ?? 0) > 0 ? "font-semibold" : "font-medium")}>{profile?.full_name || profile?.email || (ar ? "زبون" : "Customer")}</strong>{row.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/>}<time dateTime={row.created_at} className="scm-row-time shrink-0">{new Date(row.created_at).toDateString() === new Date().toDateString() ? new Date(row.created_at).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" }) : new Date(row.created_at).toLocaleDateString(dateLocale, { day: "numeric", month: "short" })}</time></span><span className="sr-only">{row.customer_id.slice(0, 8)}</span><span className="mt-0.5 flex min-w-0 items-center gap-2"><span className="scm-row-preview min-w-0 flex-1 truncate" dir="auto">{deletedChat(row) ? (ar ? "حُذفت المحادثة" : "Chat deleted") : <>{row.sender === "support" && <span className="font-medium">{ar ? "أنت: " : "You: "}</span>}{row.body}</>}</span>{waitChip(row)}{(row.unread_count ?? 0) > 0 && <span aria-label={(ar ? "غير مقروءة: " : "Unread: ") + row.unread_count} className="scm-unread grid shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">{Number(row.unread_count) > 99 ? "99+" : row.unread_count}</span>}</span>{data?.enhanced && <span className="scm-row-meta mt-1.5 flex flex-wrap items-center gap-1.5">
-          <span data-tone={row.blocked ? "danger" : row.closed || row.archived ? "muted" : row.sender === "customer" ? "attention" : "muted"} className="scm-tag">{row.blocked ? (ar ? "محظورة" : "Blocked") : row.archived ? (ar ? "مؤرشفة" : "Archived") : row.closed ? (ar ? "منتهية" : "Resolved") : row.sender === "customer" ? (ar ? "بانتظار الرد" : "Needs reply") : (ar ? "تم الرد" : "Replied")}</span>
-          {(row.category || row.product_inquiry) && <span className="scm-tag">{row.category ? categoryLabel(row.category) : (ar ? "استفسار عن منتج" : "Product inquiry")}</span>}
-          {Boolean(profile?.order_count) && <span className="scm-row-orders inline-flex items-center gap-1"><ShoppingBag className="size-3" aria-hidden="true"/>{profile?.order_count} {profile?.order_count === 1 ? (ar ? "طلب" : "order") : (ar ? "طلبات" : "orders")}</span>}
-        </span>}</span></span></button>{data?.enhanced && !deletedChat(row) && <div className="scm-row-more shrink-0 self-start pe-1 pt-2"><button type="button" aria-label={ar ? "خيارات المحادثة" : "Conversation options"} aria-expanded={actionMenu === row.customer_id} onClick={() => setActionMenu(value => value === row.customer_id ? "" : row.customer_id)} className="scm-icon-btn"><MoreVertical className="size-4" aria-hidden="true"/></button></div>}{data?.enhanced && actionMenu === row.customer_id && !deletedChat(row) && <div className="scm-row-menu mx-2 mb-2 w-full rounded-lg border border-border bg-card p-1">{([["pin",String(!row.pinned),row.pinned ? (ar ? "إلغاء التثبيت" : "Unpin") : (ar ? "تثبيت" : "Pin")],["archive",String(!row.archived),row.archived ? (ar ? "استعادة" : "Restore") : (ar ? "أرشفة" : "Archive")],["mark_all_read",undefined,ar ? "تحديد كمقروءة" : "Mark read"],["mark_unread",undefined,ar ? "تحديد كغير مقروءة" : "Mark unread"]] as const).map(([action,value,label]) => <button key={action} type="button" disabled={organization.isPending} onClick={() => organization.mutate({id: row.customer_id,action,value})} className="block min-h-10 w-full rounded-md px-3 text-start text-[13px] hover:bg-muted">{label}</button>)}<label className="block border-t border-border px-3 py-2 text-xs font-medium text-muted-foreground">{ar ? "التصنيف" : "Category"}<select aria-label={ar ? "تصنيف المحادثة" : "Conversation category"} value={row.category ?? ""} disabled={organization.isPending} onChange={e => organization.mutate({id:row.customer_id, action:"category", value:e.target.value})} className="mt-1 block min-h-10 w-full rounded-md border border-input bg-card px-2 text-[13px] text-foreground">{categories.map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}</select></label><button type="button" className="block min-h-10 w-full px-3 text-start text-xs text-muted-foreground" onClick={() => setActionMenu("")}>{ar ? "إغلاق" : "Close"}</button></div>}</div>; })}</div>
-        <div className={(page > 0 || data?.hasMore ? "flex" : "hidden") + " scm-pager shrink-0 items-center justify-between gap-2 border-t border-border px-2 py-1 text-xs"}><button type="button" disabled={page === 0} onClick={() => setPage((p) => Math.max(0,p-1))} className="flex min-h-9 items-center gap-1 rounded-lg px-2 font-medium text-muted-foreground hover:bg-muted disabled:opacity-40"><ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true"/>{ar ? "السابق" : "Previous"}</button><span className="tabular-nums text-muted-foreground">{ar ? "صفحة" : "Page"} {page+1}</span><button type="button" disabled={!data?.hasMore} onClick={() => setPage((p) => p+1)} className="flex min-h-9 items-center gap-1 rounded-lg px-2 font-medium text-muted-foreground hover:bg-muted disabled:opacity-40">{ar ? "التالي" : "Next"}<ChevronRight className="size-4 rtl:rotate-180" aria-hidden="true"/></button></div>
+        {shortSearch ? <p className="scm-list-note">{ar ? "أدخل حرفين على الأقل للبحث." : "Enter at least two characters to search."}</p> : (isPending || searchPending) && <div role="status" aria-label={ar ? "جارٍ تحميل المحادثات" : "Loading conversations"} className="scm-skeleton">{Array.from({length:5},(_,i) => <div key={i} aria-hidden="true"><i/><span><b/><b/></span></div>)}</div>}
+        {isError && <div className="scm-empty"><p role="alert" className="scm-error">{ar ? "تعذّر تحميل المحادثات." : "Could not load conversations."}</p><button type="button" onClick={() => void refetch()} className="sc-btn"><RefreshCw aria-hidden="true"/>{ar ? "إعادة المحاولة" : "Try again"}</button></div>}
+        {!searchPending && !shortSearch && !isPending && !isError && !conversations.length && <div className="scm-empty"><MessageCircle aria-hidden="true"/><strong>{search || inboxFilter !== "all" ? (ar ? "لا توجد نتائج مطابقة" : "No matching conversations") : (ar ? "لا توجد محادثات بعد" : "No conversations yet")}</strong><p>{search ? (ar ? "جرّب اسمًا أو رقم طلب أو كلمة مختلفة." : "Try another name, order number or word.") : inboxFilter !== "all" ? (ar ? "لا توجد محادثات بهذا التصنيف." : "No conversations in this filter.") : (ar ? "ستظهر رسائل العملاء هنا." : "Customer messages will appear here.")}</p></div>}
+        <div className="scm-rows">{conversations.map((row) => {
+          const profile = profileById.get(row.customer_id);
+          const wait = waitState(row);
+          const status = rowStatus(row);
+          const unread = Number(row.unread_count ?? 0);
+          const hasMenu = Boolean(data?.enhanced && !deletedChat(row));
+          return <div key={row.customer_id}
+            onContextMenu={event => { if (hasMenu) { event.preventDefault(); setActionMenu(row.customer_id); } }}
+            onKeyDown={event => { if (event.key === "Escape") setActionMenu(""); }}
+            data-unread={unread > 0 ? "true" : undefined} data-selected={selected === row.customer_id ? "true" : undefined} className="scm-row">
+            <button type="button" data-support-row={row.customer_id} aria-pressed={selected === row.customer_id}
+              onTouchStart={event => {
+                endPress();
+                const touch = event.touches[0];
+                if (!hasMenu || event.touches.length !== 1) { press.current = null; return; }
+                const current = { x: touch.clientX, y: touch.clientY, opened: false, timer: window.setTimeout(() => { current.opened = true; setActionMenu(row.customer_id); }, 500) };
+                press.current = current;
+              }}
+              onTouchMove={event => { const touch = event.touches[0]; if (press.current && Math.hypot(touch.clientX - press.current.x, touch.clientY - press.current.y) > 10) endPress(); }}
+              onTouchEnd={event => { endPress(); /* the press opened the menu, so lifting the finger must not open the chat */ if (press.current?.opened) event.preventDefault(); press.current = null; }}
+              onTouchCancel={endPress}
+              onClick={event => { openedConversation.current = event.currentTarget; openConversation(row.customer_id); }} className="scm-row-btn">
+              {avatar(profile, 36)}
+              <span className="scm-row-main">
+                <span className="scm-row-line"><strong className="scm-row-name" dir="auto">{personName(profile)}</strong>{row.pinned && <Pin className="scm-row-pin" aria-hidden="true"/>}<time dateTime={row.created_at} title={new Date(row.created_at).toLocaleString(dateLocale)} data-tone={wait?.tone} className="scm-row-time">{shortTime(row.created_at)}</time></span>
+                <span className="sr-only">{row.customer_id.slice(0, 8)}</span>
+                <span className="scm-row-line"><span className="scm-row-preview" dir="auto">{deletedChat(row) ? (ar ? "حُذفت المحادثة" : "Chat deleted") : <>{row.sender === "support" && <span>{ar ? "أنت: " : "You: "}</span>}{row.body}</>}</span>{unread > 0 && <span aria-label={(ar ? "غير مقروءة: " : "Unread: ") + unread} className="sc-count">{unread > 99 ? "99+" : unread}</span>}</span>
+                {data?.enhanced && <span className="scm-row-meta">
+                  {status && <span data-tone={row.blocked ? "late" : undefined}>{status}</span>}
+                  {(row.category || row.product_inquiry) && <span className={row.category ? undefined : "is-common"}>{row.category ? categoryLabel(row.category) : (ar ? "استفسار عن منتج" : "Product inquiry")}</span>}
+                  {!status && (wait ? <span data-testid="support-wait-time" data-tone={wait.tone} title={wait.title} className="is-common">{ar ? "بانتظار الرد" : "Needs reply"}</span> : <span className="is-common">{ar ? "تم الرد" : "Replied"}</span>)}
+                  {Boolean(profile?.order_count) && <span className="is-common">{profile?.order_count} {profile?.order_count === 1 ? (ar ? "طلب" : "order") : (ar ? "طلبات" : "orders")}</span>}
+                </span>}
+              </span>
+            </button>
+            {hasMenu && <button type="button" data-support-row-menu aria-label={ar ? "خيارات المحادثة" : "Conversation options"} aria-expanded={actionMenu === row.customer_id} onClick={() => setActionMenu(value => value === row.customer_id ? "" : row.customer_id)} className="sc-btn is-icon scm-row-more"><MoreVertical aria-hidden="true"/></button>}
+            {data?.enhanced && actionMenu === row.customer_id && !deletedChat(row) && <div data-support-row-menu ref={showRowMenu} role="group" aria-label={ar ? "خيارات المحادثة" : "Conversation options"} className="scm-row-menu">
+              {([["pin",String(!row.pinned),row.pinned ? (ar ? "إلغاء التثبيت" : "Unpin") : (ar ? "تثبيت" : "Pin")],["archive",String(!row.archived),row.archived ? (ar ? "استعادة" : "Restore") : (ar ? "أرشفة" : "Archive")],["mark_all_read",undefined,ar ? "تحديد كمقروءة" : "Mark read"],["mark_unread",undefined,ar ? "تحديد كغير مقروءة" : "Mark unread"]] as const).map(([action,value,label]) => <button key={action} type="button" disabled={organization.isPending} onClick={() => organization.mutate({id: row.customer_id,action,value})} className="sc-more-item">{label}</button>)}
+              <label className="sc-field-line"><span>{ar ? "التصنيف" : "Category"}</span><select aria-label={ar ? "تصنيف المحادثة" : "Conversation category"} value={row.category ?? ""} disabled={organization.isPending} onChange={e => organization.mutate({id:row.customer_id, action:"category", value:e.target.value})}>{categories.map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}</select></label>
+              <button type="button" className="sc-more-item" onClick={() => setActionMenu("")}>{ar ? "إغلاق" : "Close"}</button>
+            </div>}
+          </div>; })}</div>
+        {(page > 0 || data?.hasMore) && <div className="scm-pager"><button type="button" disabled={page === 0} onClick={() => setPage((p) => Math.max(0,p-1))} className="sc-btn"><ChevronLeft className="rtl:rotate-180" aria-hidden="true"/>{ar ? "السابق" : "Previous"}</button><span>{ar ? "صفحة" : "Page"} {page+1}</span><button type="button" disabled={!data?.hasMore} onClick={() => setPage((p) => p+1)} className="sc-btn">{ar ? "التالي" : "Next"}<ChevronRight className="rtl:rotate-180" aria-hidden="true"/></button></div>}
       </aside>
-      <section className={"scm-thread min-h-0 min-w-0 overflow-hidden bg-card " + (selected ? (profileOpen ? "hidden xl:flex" : "flex") + " h-full max-h-full flex-col" : "hidden lg:flex lg:flex-col")}>
-        {selected && viewerId ? <><header data-testid="support-chat-header" className="support-pane-header scm-chat-head flex shrink-0 items-center border-b border-border bg-card"><div className="flex min-w-0 flex-1 items-center gap-2"><button type="button" data-testid="support-back-to-inbox" onClick={() => { setSelected(""); setExpandedOrderId(""); setProfileOpen(supportProfileDocked()); setOrdersPage(0); requestAnimationFrame(() => openedConversation.current?.focus({ preventScroll: true })); }} aria-label={ar ? "العودة لقائمة المحادثات" : "Back to conversations"} className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" /></button><button type="button" data-testid="support-profile-toggle" aria-expanded={profileOpen} aria-controls="support-customer-profile" aria-label={ar ? "عرض ملف الزبون" : "Open customer profile"} onClick={() => showProfile(!profileOpen)} className="scm-who flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg pe-2 ps-1 text-start hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring">{avatar(selected, selectedProfile, "size-9")}<span className="min-w-0"><span className="block truncate text-sm font-semibold">{selectedProfile?.full_name || selectedProfile?.email || (ar ? "محادثة الزبون" : "Customer conversation")}</span><span className="block truncate text-xs text-muted-foreground">{currentInterest ? (ar ? "استفسار عن منتج" : "Product inquiry") : (ar ? "دعم" : "Support")}</span></span><ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true"/></button></div><div className="flex shrink-0 items-center gap-2">{selectedRow && !selectedRow.blocked && <span data-tone={supportAwaitsReply(selectedRow) ? supportWaitTone(supportWaitingMinutes(selectedRow.created_at, now)) : undefined} className={"support-header-status hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex " + (selectedRow.sender === "customer" ? "bg-amber-500/10 text-foreground" : "bg-muted text-muted-foreground")}>{selectedRow.sender === "customer" ? (ar ? "بانتظار الرد" : "Needs reply") : (ar ? "تم الرد" : "Replied")}{supportAwaitsReply(selectedRow) && <span className="tabular-nums opacity-80">· {supportWaitLabel(supportWaitingMinutes(selectedRow.created_at, now), ar)}</span>}</span>}</div><div ref={setThreadTools} className="scm-chat-tools"/></header><SupportThread key={viewerId + selected} customerId={selected} viewerId={viewerId} sender="support" ar={ar} customerName={selectedProfile?.full_name} canDelete={role === "admin"} headerActionsHost={threadTools} intro={conversationStart} onUnblocked={() => { setSelected(""); setProfileOpen(supportProfileDocked()); }} /></> : <div className="scm-thread-empty">
-          <span className="scm-empty-mark"><MessageCircle className="size-6" aria-hidden="true"/></span>
-          <h2 className="text-base font-semibold">{ar ? "ابدأ من قائمة المحادثات" : "Choose a conversation"}</h2>
-          <p className="max-w-xs text-[13px] text-muted-foreground">{ar ? "اختر رسالة لعرض تفاصيلها والرد على الزبون." : "Select a message to see its details and reply to the customer."}</p>
+      <section className={"scm-thread " + (selected ? (profileOpen ? "hidden xl:flex" : "flex") : "hidden lg:flex")}>
+        {selected && viewerId ? <>
+          <header data-testid="support-chat-header" className="support-pane-header scm-chat-head">
+            <button type="button" data-testid="support-back-to-inbox" onClick={() => { setSelected(""); setProfileOpen(supportProfileDocked()); foldOrders(); requestAnimationFrame(() => openedConversation.current?.focus({ preventScroll: true })); }} aria-label={ar ? "العودة لقائمة المحادثات" : "Back to conversations"} className="sc-btn is-icon is-ghost scm-back"><ArrowLeft className="rtl:rotate-180" aria-hidden="true" /></button>
+            <button type="button" data-testid="support-profile-toggle" aria-expanded={profileOpen} aria-controls="support-customer-profile" aria-label={ar ? "عرض ملف العميل" : "Open customer profile"} title={ar ? "عرض ملف العميل" : "Open customer profile"} onClick={() => showProfile(!profileOpen)} className="scm-who">
+              {avatar(selectedProfile, 34)}
+              <span className="grow"><span className="scm-who-name truncate" dir="auto">{selectedProfile?.full_name || selectedProfile?.email || (ar ? "محادثة العميل" : "Customer conversation")}</span><span className="scm-who-sub truncate"><span className="scm-only-wide-inline">{ar ? "من الموقع" : "From the site"}</span>{selectedRow && !selectedRow.blocked && <span className="scm-only-narrow-inline">{supportAwaitsReply(selectedRow) ? (ar ? "بانتظار الرد" : "Needs reply") : selectedRow.closed ? (ar ? "منتهية" : "Resolved") : (ar ? "تم الرد" : "Replied")}{lastCustomerMessage ? " · " + shortTime(lastCustomerMessage) : ""}</span>}{lastMessageLabel && <span className="scm-only-wide-inline"> · {lastMessageLabel}</span>}</span></span>
+            </button>
+            <div ref={setThreadTools} className="scm-chat-tools"/>
+          </header>
+          <SupportThread key={viewerId + selected} customerId={selected} viewerId={viewerId} sender="support" ar={ar} customerName={selectedProfile?.full_name} canDelete={role === "admin"} headerActionsHost={threadTools} intro={conversationStart} suggestedReplies={suggestedReplies} extraOptions={chatOptions} onUnblocked={() => { setSelected(""); setProfileOpen(supportProfileDocked()); }} />
+        </> : <div className="scm-empty is-thread">
+          <MessageCircle aria-hidden="true"/>
+          <h2>{ar ? "ابدأ من قائمة المحادثات" : "Choose a conversation"}</h2>
+          <p>{ar ? "اختر رسالة لعرض تفاصيلها والرد على العميل." : "Select a message to see its details and reply to the customer."}</p>
           {longestWaiting && <button type="button" data-testid="support-open-longest-waiting" onClick={() => { openedConversation.current = document.querySelector<HTMLButtonElement>('[data-support-row="' + longestWaiting.customer_id + '"]'); openConversation(longestWaiting.customer_id); }} className="scm-next">
-            {avatar(longestWaiting.customer_id, longestWaitingProfile, "size-10")}
-            <span className="min-w-0 flex-1"><span className="scm-next-label">{ar ? "الأطول انتظاراً للرد" : "Waiting longest for a reply"}</span><span className="scm-next-name" dir="auto">{longestWaitingProfile?.full_name || longestWaitingProfile?.email || (ar ? "زبون" : "Customer")}</span></span>
-            <span className="scm-next-time">{supportWaitLabel(supportWaitingMinutes(longestWaiting.created_at, now), ar)}</span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true"/>
+            {avatar(longestWaitingProfile, 36)}
+            <span className="grow"><span className="sc-muted">{ar ? "الأطول انتظاراً للرد" : "Waiting longest for a reply"}</span><strong className="truncate" dir="auto">{personName(longestWaitingProfile)}</strong></span>
+            <span className="sc-muted">{supportWaitLabel(supportWaitingMinutes(longestWaiting.created_at, now), ar)}</span>
+            <ChevronRight className="rtl:rotate-180" aria-hidden="true"/>
           </button>}
         </div>}
       </section>
-      {selected && profileOpen && <aside id="support-customer-profile" data-testid="support-customer-profile" aria-label={ar ? "معلومات الزبون" : "Customer profile"} className="scm-profile flex min-h-0 min-w-0 flex-col overflow-hidden bg-card lg:border-s lg:border-border">
-        <header className="scm-profile-head flex shrink-0 items-center gap-2 border-b border-border px-2 py-1"><button type="button" data-testid="support-profile-close" onClick={() => showProfile(false)} aria-label={ar ? "إغلاق ملف الزبون" : "Close customer profile"} className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring xl:order-last"><ArrowLeft className="size-5 rtl:rotate-180 xl:hidden" aria-hidden="true"/><X className="hidden size-4 xl:block" aria-hidden="true"/></button><h2 className="min-w-0 flex-1 text-sm font-semibold xl:ps-2">{ar ? "معلومات الزبون" : "Customer profile"}</h2></header>
-        <div className="scm-profile-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {!selectedProfile && (profilesError || selectedProfileQuery.isError) ? <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الملف الشخصي." : "Could not load customer profile."}</p> : selectedProfile ? <>
-          <div className="scm-profile-id">{avatar(selected, selectedProfile, "size-10")}<div className="min-w-0"><p className="break-words text-sm font-semibold">{selectedProfile.full_name || (ar ? "زبون" : "Customer")}</p><p className="text-xs text-muted-foreground">{selectedProfile.google_account ? "Google" : (ar ? "حساب مسجّل" : "Registered account")}</p></div></div>
-          <dl className="scm-facts">
-            <div><dt><Phone className="size-4" aria-hidden="true"/>{ar ? "رقم الهاتف" : "Phone"}</dt><dd><bdi dir="ltr" className="tabular-nums">{selectedProfile.phone || "—"}</bdi>{selectedProfile.phone && <span className="scm-fact-note">{selectedProfile.phone_verified ? (ar ? "موثّق" : "Verified") : (ar ? "غير موثّق" : "Unverified")}</span>}</dd></div>
-            <div><dt><Mail className="size-4" aria-hidden="true"/>{ar ? "البريد الإلكتروني" : "Email"}</dt><dd><bdi>{selectedProfile.email || "—"}</bdi></dd></div>
-            <div><dt><CalendarDays className="size-4" aria-hidden="true"/>{ar ? "تاريخ التسجيل" : "Joined"}</dt><dd>{new Date(selectedProfile.account_created_at).toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" })}</dd></div>
-          </dl>
-        </> : <p className="text-sm text-muted-foreground">{ar ? "جارٍ تحميل الملف…" : "Loading profile…"}</p>}
-      <section data-testid="support-account-orders" className="scm-profile-section space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ShoppingBag className="size-4 shrink-0" aria-hidden="true"/>{ar ? "طلبات الزبون" : "Customer orders"}{accountOrders.data && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{accountOrders.data.total}</span>}</h3>
-          <button type="button" aria-label={ar ? "تحديث الطلبات" : "Refresh orders"} onClick={() => void accountOrders.refetch()} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted"><RefreshCw className={"size-4 " + (accountOrders.isFetching ? "animate-spin" : "")} aria-hidden="true"/></button>
-        </div>
-        <div role="group" aria-label={ar ? "تصفية الطلبات" : "Filter orders"} className="flex flex-wrap gap-1.5">{([["all", "All", "الكل"], ["active", "Active", "جارية"], ["delivered", "Delivered", "مسلّمة"], ["cancelled", "Cancelled", "ملغاة"]] as const).map(([filter, en, arabic]) => <button key={filter} type="button" aria-pressed={ordersFilter === filter} onClick={() => { setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter(filter); }} className="scm-chip">{ar ? arabic : en}</button>)}</div>
-        {accountOrders.isPending && <p role="status" className="text-xs text-muted-foreground">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p>}
-        {accountOrders.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر تحميل الطلبات. حاول مجدداً." : "Could not load orders. Try again."}</p>}
-        {additions.isError && <button type="button" onClick={()=>void additions.refetch()} className="min-h-9 text-xs text-destructive underline">{ar?"تعذر تحميل سجل الإضافات. إعادة المحاولة":"Could not load addition history. Retry"}</button>}
-        {accountOrders.data?.total === 0 && <p className="py-3 text-center text-sm text-muted-foreground">{ordersFilter === "all" ? (ar ? "لا توجد طلبات مرتبطة بهذا الحساب." : "No orders linked to this account.") : (ar ? "لا توجد طلبات بهذه الحالة." : "No orders with this status.")}</p>}
-        {accountOrders.data?.orders.map(order => {
-          const approvedAdditions = (additions.data ?? []).filter(row => row.order_id === order.id && row.status === "approved");
-          const delivered = order.status === "delivered" || order.status === "done";
-          const cancelled = order.status === "cancelled";
-          const activeStage = delivered ? 5 : progressStages.indexOf(order.status);
-          return <article key={order.id} data-order-id={order.id} data-testid="support-account-order" className="scm-order space-y-2 rounded-lg border border-border p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span dir="ltr" className="font-semibold text-sm">#{order.public_order_number}</span><span className={"rounded-full px-2 py-1 text-[11px] font-medium " + (delivered ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : cancelled ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>{label(orderStatuses, order.status)}</span></div>
-            {delivered && <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">{ar ? "تم تسليم الطلب بحسب حالة النظام" : "Delivery recorded in the system"}</p>}
-            {!cancelled && activeStage >= 0 && <div className="flex gap-1" aria-label={label(orderStatuses, order.status)}>{progressStages.map((stage, index) => <span key={stage} className={"h-1 flex-1 rounded-full " + (index <= activeStage ? "bg-primary" : "bg-muted")} />)}</div>}
-            <dl className="space-y-1 text-xs"><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "المجموع" : "Total"}</dt><dd className="font-semibold"><bdi>{formatPrice(String(order.total), order.currency)}</bdi></dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "الدفع" : "Payment"}</dt><dd>{label(paymentStatuses, order.payment_status)}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "تاريخ الطلب" : "Ordered"}</dt><dd>{new Date(order.created_at).toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" })}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ar ? "آخر تحديث" : "Updated"}</dt><dd>{new Date(order.updated_at).toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" })}</dd></div></dl>
-            <button type="button" data-testid="support-order-toggle" aria-expanded={expandedOrderId === order.id} onClick={() => setExpandedOrderId(current => current === order.id ? "" : order.id)} className="flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-border px-3 text-start text-[13px] font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">{expandedOrderId === order.id ? (ar ? "إخفاء تفاصيل الطلب" : "Hide order details") : (ar ? "عرض وإدارة الطلب" : "View & manage order")}<ChevronDown className={"size-4 shrink-0 transition-transform " + (expandedOrderId === order.id ? "rotate-180" : "")} aria-hidden="true"/></button>
-            {approvedAdditions.length > 0 && <div data-testid="support-order-added-history" className="space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-2 text-xs"><p className="font-semibold text-primary">{ar ? "منتجات أضيفت عبر المحادثة" : "Items added via chat"}</p>{approvedAdditions.map(row => <div key={row.id} className="flex items-start justify-between gap-2"><span className="min-w-0 break-words">{row.title}{row.variant_title && !/^default( title)?$/i.test(row.variant_title) ? ` · ${row.variant_title}` : ""}</span><bdi className="shrink-0 font-medium">+{row.quantity} · {formatPrice(String(row.quantity * row.unit_price), row.currency)}</bdi></div>)}</div>}
-            {expandedOrderId === order.id && viewerId && <SupportAccountOrderDetails key={viewerId + ":" + selected + ":" + order.id} orderId={order.id} viewerId={viewerId} customerId={selected} ar={ar} additions={approvedAdditions}/>}
-          </article>;
-        })}
-        {(ordersPage > 0 || accountOrders.data?.hasMore) && <div className="flex items-center justify-between gap-2 text-xs"><button type="button" disabled={ordersPage === 0} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => Math.max(0, p - 1)); }} className="min-h-10 rounded-lg px-2 text-primary disabled:opacity-40">{ar ? "السابق" : "Previous"}</button><span>{ordersPage + 1}</span><button type="button" disabled={!accountOrders.data?.hasMore || accountOrders.isFetching} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => p + 1); }} className="min-h-10 rounded-lg px-2 text-primary disabled:opacity-40">{ar ? "التالي" : "Next"}</button></div>}
-      </section>
-      {currentInterest?.product_context && <section className="scm-profile-section space-y-3" data-testid="support-current-product"><h3 className="text-sm font-semibold">{ar ? "الاستفسار الحالي عن منتج" : "Current product inquiry"}</h3><SupportProductCard product={currentInterest.product_context} ar={ar}/><details className="rounded-xl border border-border/60 p-2"><summary className="cursor-pointer text-xs font-semibold">{ar ? "السعر والتوفر الحالي" : "Current price & availability"}</summary><div className="pt-2">{liveProduct ? <SupportProductCard product={liveProduct} ar={ar} preview/> : <p className="text-xs text-muted-foreground">{currentCatalogPending ? (ar ? "جارٍ التحميل…" : "Loading…") : currentCatalogError ? (ar ? "تعذر التحديث" : "Could not refresh") : (ar ? "المنتج أو المتغير لم يعد متاحاً" : "Product or variant no longer listed")}</p>}</div></details><p className="text-xs text-muted-foreground">{new Date(currentInterest.created_at).toLocaleString(dateLocale)}</p><button type="button" onClick={() => { const context = currentInterest.product_context; if (context) void navigator.clipboard.writeText(window.location.origin + supportProductPath(context.handle)).then(() => setCopyState(ar ? "تم النسخ" : "Copied"), () => setCopyState(ar ? "تعذر النسخ" : "Copy failed")); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium"><Copy className="size-4" aria-hidden="true"/>{ar ? "نسخ رابط المنتج" : "Copy product link"}</button><span role="status" className="ms-2 text-xs text-muted-foreground">{copyState}</span>{productInterests.length > 1 && <h3 className="text-xs font-semibold">{ar ? "منتجات أخرى (آخر 50 رسالة)" : "Other products (last 50 messages)"}</h3>}{productInterests.slice(1, 4).map(item => item.product_context && <div key={item.id}><SupportProductCard product={item.product_context} ar={ar}/><p className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString(dateLocale)}</p></div>)}</section>}
-      {prefs.data && <section className="scm-profile-section space-y-3"><h3 className="text-sm font-semibold">{ar ? "تنظيم المحادثة" : "Conversation organization"}</h3>
-        <label className="block space-y-1 text-xs font-medium">{ar ? "التصنيف" : "Category"}<select value={prefs.data.category} disabled={organization.isPending} onChange={e => organization.mutate({id:selected,action:"category",value:e.target.value})} className="block min-h-10 w-full rounded-md border border-input bg-card px-2 text-[13px]">{categories.map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}</select></label>
-        <label className="block space-y-1 text-xs font-medium">{ar ? "ملاحظة داخلية (للإدارة فقط)" : "Internal note (staff only)"}<textarea rows={3} maxLength={1000} value={noteDraft ?? prefs.data.note} onChange={e => setNoteDraft(e.target.value)} className="block w-full rounded-md border border-input bg-card p-2 text-[13px]"/></label><button type="button" disabled={noteDraft === null || organization.isPending} onClick={() => organization.mutate({id:selected,action:"note",value:noteDraft ?? ""})} className="min-h-10 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground disabled:opacity-50">{ar ? "حفظ الملاحظة" : "Save note"}</button>{organization.isError && <p role="alert" className="text-xs text-destructive">{ar ? "تعذّر الحفظ." : "Could not save."}</p>}{organization.isSuccess && <p role="status" className="text-xs text-muted-foreground">{ar ? "تم الحفظ" : "Saved"}</p>}</section>}
-      {role === "admin" && enhanced && <SupportAccessLog key={selected} customerId={selected} viewerId={viewerId} ar={ar}/>}
+      {selected && profileOpen && <aside id="support-customer-profile" data-testid="support-customer-profile" aria-label={ar ? "معلومات العميل" : "Customer profile"} className="scm-profile">
+        <header className="scm-profile-head"><h2>{ar ? "عن العميل" : "About the customer"}</h2><button type="button" data-testid="support-profile-close" onClick={() => showProfile(false)} aria-label={ar ? "إغلاق ملف العميل" : "Close customer profile"} className="sc-btn is-icon is-ghost"><ArrowLeft className="rtl:rotate-180 xl:hidden" aria-hidden="true"/><X className="hidden xl:block" aria-hidden="true"/></button></header>
+        {!selectedProfile && (profilesError || selectedProfileQuery.isError) ? <p role="alert" className="scm-error">{ar ? "تعذّر تحميل الملف الشخصي." : "Could not load customer profile."}</p> : selectedProfile ? <div className="scm-person">
+          {avatar(selectedProfile, 40)}
+          <div className="grow"><p className="scm-person-name" dir="auto">{selectedProfile.full_name || (ar ? "عميل" : "Customer")}</p>
+            <p className="scm-quiet">{selectedProfile.phone ? <bdi dir="ltr">{phoneLabel(selectedProfile.phone)}</bdi> : (ar ? "بدون رقم" : "No phone")}{selectedProfile.phone && !selectedProfile.phone_verified && <> · <span className="scm-unverified">{ar ? "غير موثّق" : "Unverified"}</span></>}</p></div>
+        </div> : <p role="status" className="scm-quiet">{ar ? "جارٍ تحميل الملف…" : "Loading profile…"}</p>}
+        <dl className="scm-facts is-head">
+          <div><dt>{ar ? "الإنفاق" : "Spent"}</dt><dd title={ar ? "مجموع الطلبات المكتملة على هالحساب" : "Completed orders on this account"}><bdi dir="ltr">{spend.data === undefined ? "—" : formatMoney(spend.data)}</bdi></dd></div>
+          <div><dt>{ar ? "الطلبات" : "Orders"}</dt><dd>{selectedProfile?.order_count ?? "—"}</dd></div>
+        </dl>
+        <section data-testid="support-account-orders" className="scm-section">
+          <div className="scm-line">
+            <h3>{allOrders ? (ar ? "طلبات العميل" : "Customer orders") : (ar ? "آخر طلب" : "Latest order")}</h3>
+            {allOrders && <button type="button" aria-label={ar ? "تحديث الطلبات" : "Refresh orders"} title={ar ? "تحديث الطلبات" : "Refresh orders"} onClick={() => { void accountOrders.refetch(); void spend.refetch(); }} className="sc-btn is-icon is-ghost scm-small"><RefreshCw className={accountOrders.isFetching ? "animate-spin" : ""} aria-hidden="true"/></button>}
+            {Boolean(allOrders || accountOrders.data?.total) && <button type="button" data-testid="support-orders-all" aria-expanded={allOrders} onClick={() => { const open = !allOrders; foldOrders(); setAllOrders(open); }} className="sc-link">{allOrders ? (ar ? "آخر طلب بس" : "Latest only") : (ar ? "كل الطلبات" : "All orders")}</button>}
+          </div>
+          {allOrders && <div role="group" aria-label={ar ? "تصفية الطلبات" : "Filter orders"} className="scm-order-filters">{([["all", "All", "الكل"], ["active", "Active", "جارية"], ["delivered", "Delivered", "مسلّمة"], ["cancelled", "Cancelled", "ملغاة"]] as const).map(([filter, en, arabic]) => <button key={filter} type="button" aria-pressed={ordersFilter === filter} onClick={() => { setOrdersPage(0); setExpandedOrderId(""); setOrdersFilter(filter); }}>{ar ? arabic : en}</button>)}</div>}
+          {accountOrders.isPending && <p role="status" className="scm-quiet">{ar ? "جارٍ تحميل الطلبات…" : "Loading orders…"}</p>}
+          {accountOrders.isError && <div className="scm-stack"><p role="alert" className="scm-error">{ar ? "تعذّر تحميل الطلبات. حاول مجدداً." : "Could not load orders. Try again."}</p><button type="button" onClick={() => void accountOrders.refetch()} className="sc-btn">{ar ? "إعادة المحاولة" : "Try again"}</button></div>}
+          {additions.isError && <button type="button" onClick={()=>void additions.refetch()} className="sc-link sc-bad">{ar?"تعذر تحميل سجل الإضافات. إعادة المحاولة":"Could not load addition history. Retry"}</button>}
+          {accountOrders.data?.total === 0 && <p className="scm-quiet">{ordersFilter === "all" ? (ar ? "لا توجد طلبات مرتبطة بهذا الحساب." : "No orders linked to this account.") : (ar ? "لا توجد طلبات بهذه الحالة." : "No orders with this status.")}</p>}
+          {shownOrders?.map(order => {
+            const approvedAdditions = (additions.data ?? []).filter(row => row.order_id === order.id && row.status === "approved");
+            const delivered = order.status === "delivered" || order.status === "done";
+            const cancelled = order.status === "cancelled";
+            const activeStage = delivered ? 5 : progressStages.indexOf(order.status);
+            const expanded = expandedOrderId === order.id;
+            const pictures = orderPictures.data?.[order.id] ?? [];
+            return <article key={order.id} data-order-id={order.id} data-testid="support-account-order" className="sc-box scm-order">
+              <button type="button" data-testid="support-order-toggle" aria-expanded={expanded} title={expanded ? (ar ? "إخفاء تفاصيل الطلب" : "Hide order details") : (ar ? "عرض وإدارة الطلب" : "View & manage order")} onClick={() => setExpandedOrderId(current => current === order.id ? "" : order.id)} className="scm-order-open">
+                <span className="scm-line"><bdi dir="ltr" className="scm-order-number">#{order.public_order_number}</bdi><Pill tone={orderTones[order.status] ?? "neutral"}>{label(orderStatuses, order.status)}</Pill></span>
+                <span className="scm-order-row">{pictures.slice(0, 3).map((src, index) => <Thumb key={index} src={src} size={32} />)}{pictures.length > 3 && <span className="scm-quiet">+{pictures.length - 3}</span>}<bdi dir="ltr" className="scm-order-total">{formatPrice(String(order.total), order.currency)}</bdi></span>
+                <span className="sr-only">{expanded ? (ar ? "إخفاء تفاصيل الطلب" : "Hide order details") : (ar ? "عرض وإدارة الطلب" : "View & manage order")}</span>
+              </button>
+              {approvedAdditions.length > 0 && <div data-testid="support-order-added-history" className="scm-added-list"><p>{ar ? "منتجات أضيفت عبر المحادثة" : "Items added via chat"}</p>{approvedAdditions.map(row => <div key={row.id} className="scm-line"><span className="grow" dir="auto">{row.title}{row.variant_title && !/^default( title)?$/i.test(row.variant_title) ? ` · ${row.variant_title}` : ""}</span><bdi dir="ltr">+{row.quantity} · {formatPrice(String(row.quantity * row.unit_price), row.currency)}</bdi></div>)}</div>}
+              {expanded && <div className="scm-order-more scm-stack">
+                {!cancelled && activeStage >= 0 && <div className="scm-progress" role="img" aria-label={label(orderStatuses, order.status)}>{progressStages.map((stage, index) => <i key={stage} data-done={index <= activeStage ? "true" : undefined} />)}</div>}
+                {delivered && <p className="scm-saved">{ar ? "تم تسليم الطلب بحسب حالة النظام" : "Delivery recorded in the system"}</p>}
+                <dl className="scm-facts"><div><dt>{ar ? "الدفع" : "Payment"}</dt><dd>{label(paymentStatuses, order.payment_status)}</dd></div><div><dt>{ar ? "تاريخ الطلب" : "Ordered"}</dt><dd>{formatDate(order.created_at, lang)}</dd></div><div><dt>{ar ? "آخر تحديث" : "Updated"}</dt><dd>{formatDate(order.updated_at, lang)}</dd></div></dl>
+                {viewerId && <SupportAccountOrderDetails key={viewerId + ":" + selected + ":" + order.id} orderId={order.id} viewerId={viewerId} customerId={selected} ar={ar} additions={approvedAdditions}/>}
+              </div>}
+            </article>;
+          })}
+          {allOrders && (ordersPage > 0 || accountOrders.data?.hasMore) && <div className="scm-pager is-plain"><button type="button" disabled={ordersPage === 0} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => Math.max(0, p - 1)); }} className="sc-btn">{ar ? "السابق" : "Previous"}</button><span>{ordersPage + 1}</span><button type="button" disabled={!accountOrders.data?.hasMore || accountOrders.isFetching} onClick={() => { setExpandedOrderId(""); setOrdersPage(p => p + 1); }} className="sc-btn">{ar ? "التالي" : "Next"}</button></div>}
+        </section>
+        {currentInterest?.product_context && <section className="scm-section" data-testid="support-current-product">
+          <h3>{ar ? "المنتج اللي عم يسأل عنه" : "Product they ask about"}</h3>
+          <div className="scm-product"><Thumb src={currentInterest.product_context.image} size={40} /><div className="grow"><p className="scm-item-name truncate" dir="auto">{(ar && currentInterest.product_context.title_ar) || currentInterest.product_context.title}</p><p className="scm-stock" data-tone={stockTone}>{stockLine}</p></div></div>
+          <details className="scm-fold">
+            <summary>{ar ? "السعر والتفاصيل" : "Price and details"}<ChevronDown aria-hidden="true"/></summary>
+            <div className="scm-stack">
+              <SupportProductCard product={currentInterest.product_context} ar={ar}/>
+              <h4>{ar ? "السعر والتوفر الحالي" : "Current price & availability"}</h4>
+              {liveProduct ? <SupportProductCard product={liveProduct} ar={ar} preview/> : <p className="scm-quiet">{currentCatalogPending ? (ar ? "جارٍ التحميل…" : "Loading…") : currentCatalogError ? (ar ? "تعذر التحديث" : "Could not refresh") : (ar ? "المنتج أو المتغير لم يعد متاحاً" : "Product or variant no longer listed")}</p>}
+              <div className="scm-line"><span className="scm-quiet">{new Date(currentInterest.created_at).toLocaleString(dateLocale)}</span></div>
+              <button type="button" onClick={() => { const context = currentInterest.product_context; if (context) void navigator.clipboard.writeText(window.location.origin + supportProductPath(context.handle)).then(() => setCopyState(ar ? "تم النسخ" : "Copied"), () => setCopyState(ar ? "تعذر النسخ" : "Copy failed")); }} className="sc-btn"><Copy aria-hidden="true"/>{ar ? "نسخ رابط المنتج" : "Copy product link"}</button><span role="status" className="scm-quiet">{copyState}</span>
+              {productInterests.length > 1 && <h4>{ar ? "منتجات أخرى (آخر 50 رسالة)" : "Other products (last 50 messages)"}</h4>}{productInterests.slice(1, 4).map(item => item.product_context && <div key={item.id}><SupportProductCard product={item.product_context} ar={ar}/><p className="scm-quiet">{new Date(item.created_at).toLocaleString(dateLocale)}</p></div>)}
+            </div>
+          </details>
+        </section>}
+        <div className="scm-folds">
+          {prefs.data && <details key={"note" + selected} open={Boolean(prefs.data.note) || undefined} data-testid="support-organization" className="scm-fold"><summary>{ar ? "التصنيف والملاحظة" : "Category and note"}<ChevronDown aria-hidden="true"/></summary><div className="scm-stack">
+            <label className="sc-field-line"><span>{ar ? "التصنيف" : "Category"}</span><select value={prefs.data.category} disabled={organization.isPending} onChange={e => organization.mutate({id:selected,action:"category",value:e.target.value})}>{categories.map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}</select></label>
+            <label className="sc-field-line"><span>{ar ? "ملاحظة داخلية (للإدارة فقط)" : "Internal note (staff only)"}</span><textarea rows={3} maxLength={1000} value={noteDraft ?? prefs.data.note} onChange={e => setNoteDraft(e.target.value)}/></label>
+            <button type="button" disabled={noteDraft === null || organization.isPending} onClick={() => organization.mutate({id:selected,action:"note",value:noteDraft ?? ""})} className="sc-btn">{ar ? "حفظ الملاحظة" : "Save note"}</button>
+            {saveLine(ar ? "تعذّر الحفظ." : "Could not save.")}{organization.isSuccess && <p role="status" className="scm-quiet">{ar ? "تم الحفظ" : "Saved"}</p>}
+          </div></details>}
+          {prefs.isError && <div className="scm-stack"><p role="alert" className="scm-error">{ar ? "تعذّر تحميل الملاحظة." : "Could not load the note."}</p><button type="button" onClick={() => void prefs.refetch()} className="sc-btn">{ar ? "إعادة المحاولة" : "Try again"}</button></div>}
+          {selectedProfile && <details key={"account" + selected} data-testid="support-account-facts" className="scm-fold"><summary>{ar ? "معلومات الحساب" : "Account details"}<ChevronDown aria-hidden="true"/></summary><dl className="scm-facts">
+            <div><dt>{ar ? "رقم الهاتف" : "Phone"}</dt><dd>{selectedProfile.phone ? (selectedProfile.phone_verified ? (ar ? "موثّق" : "Verified") : (ar ? "ما توثّق بعد" : "Not verified yet")) : "—"}</dd></div>
+            <div><dt>{ar ? "البريد الإلكتروني" : "Email"}</dt><dd><bdi dir="ltr">{selectedProfile.email || "—"}</bdi></dd></div>
+            <div><dt>{ar ? "تاريخ التسجيل" : "Joined"}</dt><dd>{formatDate(selectedProfile.account_created_at, lang)}</dd></div>
+            <div><dt>{ar ? "نوع الحساب" : "Account type"}</dt><dd>{selectedProfile.google_account ? "Google" : (ar ? "حساب مسجّل" : "Registered account")}</dd></div>
+          </dl></details>}
+          {role === "admin" && enhanced && <SupportAccessLog key={selected} customerId={selected} viewerId={viewerId} ar={ar}/>}
         </div>
       </aside>}
     </div>

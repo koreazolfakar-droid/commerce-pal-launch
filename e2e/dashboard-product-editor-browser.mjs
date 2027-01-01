@@ -7,6 +7,11 @@ async function openOrganization(page){
   await page.locator("#product-organization").evaluate((el)=>{ if(el instanceof HTMLDetailsElement) el.open=true; });
 }
 
+// So is the description.
+async function openDescription(page){
+  await page.locator("#product-description-panel").evaluate((el)=>{ el.open=true; });
+}
+
 const { browser, context, id: userId } = await createDashboardBrowser();
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
 const productId = "00000000-0000-4000-8000-000000000020";
@@ -117,35 +122,41 @@ try{
     await page.setViewportSize({width,height});
     await page.getByLabel("Title",{exact:true}).waitFor();
     await page.locator('#product-pricing input').first().waitFor();
+    await page.evaluate(()=>scrollTo({top:0,behavior:"instant"}));
     await layoutSettled(page);
     const metrics=await page.evaluate(()=>{
       const price=document.querySelector('#product-pricing input').getBoundingClientRect();
       return {width:innerWidth,documentWidth:document.documentElement.scrollWidth,priceWidth:price.width};
     });
     assert.ok(metrics.documentWidth<=width+1,`page overflow at ${width}px`);
-    assert.ok(metrics.priceWidth>=159,`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
+    assert.ok(metrics.priceWidth>=(width<=600?120:140),`price field too narrow: ${metrics.priceWidth}px at ${width}px`);
     const panes=await page.evaluate(()=>{
       const box=(selector)=>document.querySelector(selector).getBoundingClientRect().toJSON();
       const nav=document.querySelector(".dashboard-mobile-nav").getBoundingClientRect();
-      return {media:box("#product-media"),title:box("#product-information"),pricing:box("#product-pricing"),specs:box("#product-specifications"),
+      return {strip:box("[data-testid=product-review-strip]"),media:box("#product-media"),title:box("#product-information"),pricing:box("#product-pricing"),specs:box("#product-specifications"),
         collections:box("#product-collections"),bar:box(".dashboard-product-footer"),navTop:nav.height?nav.top:innerHeight,height:innerHeight,
         fields:[...document.querySelectorAll("#product-information :is(input,select,button.w-full), #product-pricing :is(input,select), #product-inventory input:not([type=checkbox])")]
           .filter((field)=>field.offsetParent).map((field)=>field.getBoundingClientRect().toJSON())};
     });
-    assert.ok(panes.title.top>panes.media.bottom,`basic information under the photos at ${width}px`);
-    if(width>=900){
-      // Price and stock lead the second column; the detail sections stay in the first.
-      assert.ok(panes.pricing.left>=panes.media.right-1,`two columns at ${width}px`);
-      assert.ok(panes.specs.left<panes.pricing.left&&panes.collections.left>=panes.pricing.left-1,`sections keep their column at ${width}px`);
+    if(width>=1200){
+      // The form leads; the checklist, the store card and the tools stand beside it.
+      assert.ok(panes.media.top>panes.title.bottom,`photos under the basic information at ${width}px`);
+      assert.ok(panes.pricing.top>panes.media.bottom,`price under the photos at ${width}px`);
+      assert.ok(panes.strip.left>=panes.media.right-1&&panes.strip.top<=panes.title.top,`the checklist is beside the form at ${width}px`);
     }else{
-      // One list: basic information, price, then the folded sections.
+      // One list: the checklist, photos, basic information, price, then the folded sections.
+      assert.ok(panes.media.top>panes.strip.bottom&&panes.title.top>panes.media.bottom,`photos before the basic information at ${width}px`);
       assert.ok(panes.pricing.top>panes.title.bottom,`price under the basic information at ${width}px`);
-      assert.ok(panes.specs.top>panes.pricing.bottom&&panes.collections.top>panes.specs.bottom,`folded sections last at ${width}px`);
     }
+    assert.ok(panes.specs.top>panes.pricing.bottom&&panes.collections.top>panes.specs.bottom,`folded sections last at ${width}px`);
     if(width<=600){
-      // Phones never put two fields beside each other.
-      for(const [index,field] of panes.fields.entries())for(const other of panes.fields.slice(index+1))
-        assert.ok(field.bottom<=other.top+1||other.bottom<=field.top+1,`one field per row at ${width}px`);
+      // Fields may share a row on phones, two at most, and never overlap.
+      for(const [index,field] of panes.fields.entries()){
+        const row=panes.fields.filter((other)=>Math.abs(other.top-field.top)<8);
+        assert.ok(row.length<=(width<600?2:3),`fields share a row only where they fit at ${width}px`);
+        for(const other of panes.fields.slice(index+1))
+          assert.ok(field.bottom<=other.top+1||other.bottom<=field.top+1||field.right<=other.left+1||other.right<=field.left+1,`fields never overlap at ${width}px`);
+      }
       assert.ok(panes.fields.every((field)=>field.height>=43),`comfortable touch fields at ${width}px`);
     }
     assert.ok(panes.bar.top>=0&&panes.bar.bottom<=panes.navTop+1,`save bar above the navigation at ${width}px`);
@@ -155,10 +166,15 @@ try{
       const note=document.querySelector(".pf-note").getBoundingClientRect(),bar=document.querySelector(".dashboard-product-footer").getBoundingClientRect();
       const nav=document.querySelector(".dashboard-mobile-nav").getBoundingClientRect();
       const edge=nav.height?nav.top:innerHeight;
-      return {gap:bar.top-note.bottom,under:edge-bar.bottom};
+      return {gap:bar.top-note.bottom,under:edge-bar.bottom,top:bar.bottom<innerHeight/4};
     });
-    assert.ok(end.gap>=0,`save bar covers nothing at the end of the page at ${width}px`);
-    assert.ok(end.under>=-1&&end.under<=40,`no blank space under the editor at ${width}px: ${end.under}px`);
+    // Wide screens keep the save buttons in the page's top row, phones at the bottom.
+    if(end.top){
+      assert.ok(width>=1024&&end.gap<0,`save bar on top only on wide screens at ${width}px`);
+    }else{
+      assert.ok(width<1024&&end.gap>=0,`save bar covers nothing at the end of the page at ${width}px`);
+      assert.ok(end.under>=-1&&end.under<=40,`no blank space under the editor at ${width}px: ${end.under}px`);
+    }
     // A new product has no category yet, so it is General and has no kind panel.
     for(const label of ["General","Media","Condition","Collections","Variants","Warranty","Specifications","SEO","Pricing","Inventory","Product organization"]){
       await jumpToProductSection(page, label);
@@ -207,6 +223,23 @@ try{
   assert.equal(await rail.getByRole("button",{name:/^Image /}).count(),2);
   assert.equal(await stage.getByRole("img").getAttribute("alt"),"front.png");
   results.push({case:"queued photos: select, alternative text, order, main photo, removal",pass:true});
+  // Phones keep SKU, compare-at price and cost behind one row: an error there opens it.
+  await page.goto(`${origin}/dashboard/products/new`);
+  await page.getByLabel("Title",{exact:true}).fill("Phone error check");
+  const moreFields=page.locator(".pf-more-fields"),compareAt=page.getByLabel("Compare-at price",{exact:true});
+  await page.getByLabel("Price",{exact:true}).fill("100");
+  await moreFields.click();await compareAt.fill("50");await moreFields.click();
+  await compareAt.waitFor({state:"hidden"});
+  await page.getByRole("button",{name:"Save as Draft",exact:true}).click();
+  await compareAt.waitFor({state:"visible"});
+  await page.waitForFunction(()=>document.activeElement?.dataset.productField==="compareAt");
+  // The library is one press away on phones too, and Tab reaches what a section holds.
+  await page.getByRole("button",{name:"From library",exact:true}).click();
+  await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();
+  await page.locator("#product-warranty > summary").evaluate((el)=>{el.parentElement.open=true;el.focus();});
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(()=>Boolean(document.activeElement.closest("#product-warranty")&&document.activeElement.tagName!=="SUMMARY")),true,"Tab enters an open section");
+  results.push({case:"phone: hidden field errors, library, keyboard into sections",pass:true});
   // Before the kind migration is applied the editor keeps its previous fields,
   // so nothing typed into kind fields can be lost on save.
   noKindColumns=true;
@@ -229,6 +262,7 @@ try{
   await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
   assert.equal(await page.getByLabel("Title",{exact:true}).getAttribute("aria-invalid"),"true");
   await page.getByLabel("Title",{exact:true}).fill("QA Phone");
+  await openDescription(page);
   await page.getByRole("textbox",{name:"Description",exact:true}).fill("A real product draft description.");
   await page.getByLabel("Price",{exact:true}).fill("-1");
   await page.getByRole("button",{name:"Save as Draft",exact:true}).first().click();
@@ -328,6 +362,7 @@ try{
   await page.getByRole("button",{name:"Save alternative text",exact:true}).click();
   await page.getByText("Alternative text saved.",{exact:true}).first().waitFor();
   assert.equal(images[0].alt_text,"Rear view");
+  await openDescription(page);
   await page.getByRole("textbox",{name:"Description",exact:true}).fill("Updated description");
   // A saved phone shows its publishing, shipping and settings sections again.
   for(const label of ["Publishing","Shipping","Advanced"]) await jumpToProductSection(page, label);
@@ -340,8 +375,8 @@ try{
   await reviewPanel.getByRole("button",{name:"Confirm publish",exact:true}).click();
   await page.getByRole("status").filter({hasText:"Active"}).waitFor();
   assert.equal(product.status,"active");
-  await page.getByText("More Actions",{exact:true}).click();
-  await page.getByRole("button",{name:"Archive",exact:true}).click();
+  await page.getByRole("button",{name:"More Actions",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Archive",exact:true}).click();
   const confirmation=page.getByRole("dialog",{name:"Archive this product?",exact:true});
   await confirmation.waitFor();await confirmation.getByRole("button",{name:"Cancel",exact:true}).click();
   assert.equal(product.status,"active");
@@ -353,8 +388,11 @@ try{
     buffer: Buffer.from("title,slug,price,condition\nFixture Charger,fixture-charger,35,brand_new\n"),
   });
   await page.getByRole("button", {name:"Check against catalog",exact:true}).click();
+  await page.mouse.click(4,4);
+  await page.getByRole("button", {name:"Import as drafts (1)",exact:true}).waitFor();
   await page.getByRole("button", {name:"Import as drafts (1)",exact:true}).click();
   await page.getByText("1 products saved as drafts.", {exact:true}).waitFor();
+  await page.getByRole("dialog",{name:"Import products",exact:true}).getByRole("button",{name:"Close",exact:true}).click();
   await page.getByLabel("Title",{exact:true}).fill("Draft without a price");
   await page.getByText("Draft auto-saved",{exact:true}).waitFor({timeout: 8000});
   assert.equal(requests.at(-1).p_editor.p_price, 0);

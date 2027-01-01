@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ChevronRight,
   History,
-  Link2,
   Loader2,
   Package,
   Pencil,
   Plus,
-  Save,
   Search,
   Star,
   Trash2,
-  X,
 } from "lucide-react";
-import { useLanguage } from "@/dashboard/i18n";
+import Dialog from "@/dashboard/components/page/Dialog";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import { PurchaseInput, PurchaseSelect } from "@/dashboard/components/purchasing/PurchaseField";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
+import { useLanguage } from "@/dashboard/i18n";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import type { ReceivingSupplier } from "@/dashboard/data/receiving";
 import {
   deleteSupplierLink,
@@ -45,13 +49,6 @@ import {
 const FILTERS = ["all", "unmapped", "no-preferred", "mapped"] as const;
 type Filter = (typeof FILTERS)[number];
 const PAGE_SIZE = 40;
-/**
- * One column template for the header and every row. The last column is a fixed
- * width: as "auto" it was 0 in the empty header and button-wide in the rows, so
- * the header labels sat over the wrong values.
- */
-const MAPPING_COLUMNS = "md:grid-cols-[1.6fr_.5fr_1.2fr_.6fr_.5fr_6.5rem]";
-
 function formatMoney(value: number | null, currency = "USD") {
   if (value === null) return "—";
   try {
@@ -65,8 +62,17 @@ function formatMoney(value: number | null, currency = "USD") {
   }
 }
 
-export default function SupplierProductMapping({ suppliers }: { suppliers: ReceivingSupplier[] }) {
-  const { lang } = useLanguage();
+export default function SupplierProductMapping({
+  suppliers,
+  actions,
+}: {
+  suppliers: ReceivingSupplier[];
+  /** The page's own buttons, beside the search on phones. */
+  actions?: ReactNode;
+}) {
+  const { t, lang } = useLanguage();
+  const phone = useMediaQuery("(max-width: 1023px)");
+  const formId = useId();
   const L = (en: string, ar: string) => (lang === "ar" ? ar : en);
   const [filter, setFilter] = useDashboardQueryState<Filter>("mapping", "all", FILTERS);
   const [supplierFilter, setSupplierFilter] = useDashboardQueryState<string>("supplier", "");
@@ -84,7 +90,14 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const lock = useRef(false);
   const mounted = useRef(true);
-  const editorRef = useRef<HTMLDivElement>(null);
+  /** The link form as it opened, to know whether something was typed. */
+  const [openedDraft, setOpenedDraft] = useState("");
+  const draftChanged = draft !== null && JSON.stringify(draft) !== openedDraft;
+  useDashboardUnsavedChanges(draftChanged);
+  const openDraft = (next: SupplierLinkDraft) => {
+    setOpenedDraft(JSON.stringify(next));
+    setDraft(next);
+  };
 
   const supplierById = useMemo(
     () => new Map(suppliers.map((item) => [item.id, item])),
@@ -161,9 +174,6 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
     if (lock.current) return;
     setSelectedKey(product.key);
     setDraft(null);
-    requestAnimationFrame(() =>
-      editorRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
-    );
   };
 
   const startNewLink = (product: MappingProductOption) => {
@@ -172,7 +182,7 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
       (supplierFilter && !used.has(supplierFilter) ? supplierFilter : "") ||
       activeSuppliers.find((supplier) => !used.has(supplier.id))?.id ||
       "";
-    setDraft({
+    openDraft({
       ...blankLinkDraft({ productId: product.productId, variantId: product.variantId, supplierId }),
       isPreferred: !preferredLink(links, product),
     });
@@ -192,6 +202,14 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
       if (mounted.current) setSaving(false);
     }
   };
+
+  // The control that was pressed may be gone after a save: the focus stays in the dialog.
+  useEffect(() => {
+    if (saving || document.activeElement !== document.body) return;
+    const open = document.querySelector<HTMLElement>('[role="dialog"]');
+    const next = open?.querySelector<HTMLElement>(".sc-dialog-foot .is-primary:not([disabled])");
+    (next ?? open)?.focus();
+  }, [saving]);
 
   const saveDraft = () =>
     run(async () => {
@@ -233,10 +251,6 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
   };
 
   const openSuggestions = async () => {
-    if (suggestions) {
-      setSuggestions(null);
-      return;
-    }
     setSuggestionsLoading(true);
     try {
       const next = await loadMappingSuggestions(supplierFilter || undefined);
@@ -265,494 +279,502 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
       toast.success(L(`${count} supplier links added.`, `انضاف ${count} ربط مورّد.`));
     });
 
-  if (loading && !products.length) {
-    return (
-      <div className="grid min-h-[320px] place-items-center rounded-2xl border border-border bg-card">
-        <Loader2 className="size-6 animate-spin text-indigo-600" />
-      </div>
-    );
-  }
-
-  const stat = (
-    label: string,
-    value: number,
-    tone: string,
-    onClick?: () => void,
-    active?: boolean,
-  ) => (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`rounded-2xl border bg-card p-4 text-start transition hover:border-indigo-200 ${active ? "border-indigo-300 ring-2 ring-indigo-100" : "border-border"}`}
-    >
-      <div className="text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">{label}</div>
-      <div className={`mt-1 text-2xl font-bold ${tone}`}>{value}</div>
-    </button>
+  const closeProduct = () => {
+    if (saving || (draftChanged && !window.confirm(t("Discard unsaved changes?")))) return;
+    setSelectedKey(null);
+    setDraft(null);
+  };
+  const closeDraft = () => {
+    if (saving || (draftChanged && !window.confirm(t("Discard unsaved changes?")))) return;
+    setDraft(null);
+  };
+  const marginOf = (product: MappingProductOption, link: SupplierProductLink | null | undefined) =>
+    link && link.currency === "USD" ? marginPercent(product.price, link.unitCost) : null;
+  const marginText = (margin: number | null) => (
+    <bdi dir="ltr" className={margin !== null && margin < 10 ? "sc-bad" : undefined}>
+      {margin === null ? "—" : `${margin}%`}
+    </bdi>
   );
+  const supplierName = (id: string) => supplierById.get(id)?.name ?? "—";
+  const preferredCell = (product: MappingProductOption, linked: number) => {
+    const preferred = preferredLink(links, product);
+    if (preferred)
+      return (
+        <span className="sc-pu-preferred">
+          <Star aria-hidden="true" />
+          <bdi className="sc-one-line">{supplierName(preferred.supplierId)}</bdi>
+          <bdi dir="ltr" className="sc-muted">
+            {formatMoney(preferred.unitCost, preferred.currency)}
+          </bdi>
+        </span>
+      );
+    return linked ? (
+      <Pill tone="warn">{L("Pick a preferred supplier", "اختار مورّد مفضّل")}</Pill>
+    ) : (
+      <Pill tone="plain">{L("No supplier", "بلا مورّد")}</Pill>
+    );
+  };
+  const filters: { value: Filter; label: string; count: number }[] = [
+    {
+      value: "all",
+      label: L("Products and options", "المنتجات وخياراتها"),
+      count: coverage.total,
+    },
+    {
+      value: "mapped",
+      label: L("Linked to a supplier", "مربوطة بمورّد"),
+      count: coverage.mapped,
+    },
+    { value: "unmapped", label: L("No supplier yet", "بلا مورّد"), count: coverage.unmapped },
+    {
+      value: "no-preferred",
+      label: L("No preferred supplier", "بلا مورّد مفضّل"),
+      count: coverage.withoutPreferred,
+    },
+  ];
+  const searchName = L(
+    "Search products, SKUs or supplier codes",
+    "دوّر على منتج أو SKU أو كود مورّد",
+  );
+  const waiting = loading && !products.length;
 
   return (
-    <div data-testid="supplier-product-mapping" aria-busy={loading || saving}>
-      {loadError && (
-        <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
-      )}
-
-      {unavailable && (
-        <div
-          role="status"
-          className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-[12px] text-amber-800"
-        >
-          {L(
-            "Supplier mapping needs its database update before links can be saved. Products are shown so you can plan.",
-            "ربط الموردين بحاجة تحديث قاعدة البيانات قبل ما ينحفظ أي ربط. المنتجات ظاهرة لتقدر تخطط.",
-          )}
+    <div
+      data-testid="supplier-product-mapping"
+      aria-busy={loading || saving}
+      className="sc-pu-mapping"
+    >
+      {loadError ? (
+        <div className="sc-notice" data-tone={products.length ? undefined : "bad"} role="alert">
+          <span className="grow break-words">{localizeMessage(loadError, lang)}</span>
+          <button type="button" className="sc-link" disabled={loading} onClick={() => void load()}>
+            {t("Retry")}
+          </button>
         </div>
-      )}
+      ) : null}
+      {unavailable ? (
+        <div role="status" className="sc-notice">
+          <span className="grow">
+            {L(
+              "Supplier mapping needs its database update before links can be saved. Products are shown so you can plan.",
+              "ربط الموردين بحاجة تحديث قاعدة البيانات قبل ما ينحفظ أي ربط. المنتجات ظاهرة لتقدر تخطط.",
+            )}
+          </span>
+        </div>
+      ) : null}
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {stat(
-          L("Products and options", "المنتجات وخياراتها"),
-          coverage.total,
-          "text-[#14203a]",
-          () => setFilter("all"),
-          filter === "all",
-        )}
-        {stat(
-          L("Linked to a supplier", "مربوطة بمورّد"),
-          coverage.mapped,
-          "text-emerald-600",
-          () => setFilter("mapped"),
-          filter === "mapped",
-        )}
-        {stat(
-          L("No supplier yet", "بلا مورّد"),
-          coverage.unmapped,
-          "text-rose-600",
-          () => setFilter("unmapped"),
-          filter === "unmapped",
-        )}
-        {stat(
-          L("No preferred supplier", "بلا مورّد مفضّل"),
-          coverage.withoutPreferred,
-          "text-amber-600",
-          () => setFilter("no-preferred"),
-          filter === "no-preferred",
-        )}
-      </div>
+      <nav className="sc-stages" aria-label={L("Supplier links", "ربط الموردين")}>
+        {filters.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            className="sc-stage"
+            aria-pressed={filter === item.value}
+            onClick={() => setFilter(item.value)}
+          >
+            <span className="sc-stage-label">{item.label}</span>
+            <span className="sc-stage-count">{waiting ? "—" : item.count}</span>
+          </button>
+        ))}
+      </nav>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-4">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div className="sc-tools sc-pu-mapping-tools">
+        <label className="sc-search">
+          <span className="sr-only">{searchName}</span>
+          <Search aria-hidden="true" />
           <input
             type="search"
-            aria-label={L(
-              "Search products, SKUs or supplier codes",
-              "دوّر على منتج أو SKU أو كود مورّد",
-            )}
-            placeholder={L(
-              "Search products, SKUs or supplier codes",
-              "دوّر على منتج أو SKU أو كود مورّد",
-            )}
+            placeholder={searchName}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-10 w-full rounded-xl border border-slate-200 ps-9 pe-3 text-[11px]"
           />
-        </div>
-        <select
-          aria-label={L("Filter by supplier", "فلترة حسب المورّد")}
+        </label>
+        {actions}
+        <FilterSelect
+          label={L("Filter by supplier", "فلترة حسب المورّد")}
           value={supplierFilter}
-          onChange={(event) => setSupplierFilter(event.target.value)}
-          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-        >
-          <option value="">{L("All suppliers", "كل الموردين")}</option>
-          {suppliers.map((supplier) => (
-            <option key={supplier.id} value={supplier.id}>
-              {supplier.name}
-              {supplier.isActive ? "" : ` (${L("inactive", "موقوف")})`}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: L("All suppliers", "كل الموردين") },
+            ...suppliers.map((supplier) => ({
+              value: supplier.id,
+              label: `${supplier.name}${supplier.isActive ? "" : ` (${L("inactive", "موقوف")})`}`,
+            })),
+          ]}
+          onChange={setSupplierFilter}
+        />
         <button
           type="button"
+          className="sc-btn"
           disabled={unavailable || suggestionsLoading}
           onClick={() => void openSuggestions()}
-          aria-expanded={Boolean(suggestions)}
-          className="dashboard-button"
         >
           {suggestionsLoading ? (
-            <Loader2 className="size-3.5 animate-spin" />
+            <Loader2 className="animate-spin" aria-hidden="true" />
           ) : (
-            <History className="size-3.5" />
+            <History aria-hidden="true" />
           )}
           {L("Suggest from purchase orders", "اقتراحات من أوامر الشراء")}
         </button>
       </div>
 
-      {suggestions && (
-        <section
-          aria-label={L("Suggestions from purchase orders", "اقتراحات من أوامر الشراء")}
-          className="mb-5 overflow-hidden rounded-2xl border border-indigo-100 bg-card"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
-            <div>
-              <div className="text-[13px] font-bold text-[#14203a]">
-                {L("Bought before, not linked yet", "انشرت قبل، ولسّا مش مربوطة")}
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-400">
-                {L(
-                  "From approved and received purchase orders, with the last cost paid.",
-                  "من أوامر الشراء الموافق عليها والمستلمة، مع آخر سعر انفع.",
-                )}
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={saving || !suggestions.length}
-                onClick={() => void acceptSuggestions(suggestions)}
-                className="dashboard-button dashboard-button-primary"
-              >
-                <Link2 className="size-3.5" />{" "}
-                {L(`Link all (${suggestions.length})`, `اربط الكل (${suggestions.length})`)}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSuggestions(null)}
-                aria-label={L("Close suggestions", "سكّر الاقتراحات")}
-                className="grid size-9 place-items-center rounded-lg hover:bg-slate-100"
-              >
-                <X className="size-4 text-slate-500" />
-              </button>
+      <div className="sc-box sc-table-box">
+        {waiting ? (
+          <div role="status">
+            <span className="sr-only">{t("Loading…")}</span>
+            <div className="sc-pu-skeleton animate-pulse" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index}>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ))}
             </div>
           </div>
-          <div className="divide-y divide-slate-100">
-            {!suggestions.length && (
-              <p role="status" className="p-5 text-center text-[12px] text-slate-500">
-                {L(
-                  "Every product bought on a purchase order is already linked.",
-                  "كل منتج انشرى بأمر شراء صار مربوط.",
-                )}
-              </p>
-            )}
-            {suggestions.slice(0, 30).map((item) => {
-              const product = optionFor(item.productId, item.variantId);
+        ) : !rows.length ? (
+          <div role="status" className="sc-empty">
+            <Package className="size-8" aria-hidden="true" />
+            <p className="sc-strong text-foreground">
+              {L(
+                "No products match. Try another filter or search.",
+                "ما في منتجات مطابقة. جرّب فلتر أو بحث تاني.",
+              )}
+            </p>
+          </div>
+        ) : phone ? (
+          <ul className="sc-pu-rows">
+            {rows.slice(0, visible).map((product) => {
+              const linked = linksForTarget(links, product).filter((link) => link.isActive).length;
               return (
-                <div
-                  key={`${item.supplierId}:${item.productId}:${item.variantId ?? ""}`}
-                  className="grid gap-2 p-3 md:grid-cols-[1.4fr_1fr_.8fr_.6fr_auto] md:items-center"
-                >
-                  <div className="text-[12px] font-semibold text-slate-800">
-                    {product?.title ?? L("Product", "منتج")}
-                  </div>
-                  <div className="text-[11px] text-slate-600">
-                    {supplierById.get(item.supplierId)?.name ?? "—"}
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-700">
-                    {formatMoney(item.lastUnitCost, item.currency)}
-                  </div>
-                  <div className="text-[10px] text-slate-400">
-                    {L(`${item.orderCount} POs`, `${item.orderCount} أمر شراء`)}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void acceptSuggestions([item])}
-                    className="dashboard-button"
-                  >
-                    <Link2 className="size-3.5" /> {L("Link", "اربط")}
+                <li key={product.key} data-testid="mapping-row">
+                  <button type="button" onClick={() => openProduct(product)}>
+                    <span className="grow">
+                      <bdi className="sc-strong sc-one-line">
+                        {product.productTitle ?? product.title}
+                      </bdi>
+                      <span className="sc-sub-line">
+                        {product.variantTitle ? (
+                          <>
+                            <bdi>{product.variantTitle}</bdi> ·{" "}
+                          </>
+                        ) : null}
+                        {L("Stock", "المخزون")} {product.stock}
+                      </span>
+                      {preferredCell(product, linked)}
+                    </span>
+                    <ChevronRight className="dashboard-directional" aria-hidden="true" />
                   </button>
-                </div>
+                </li>
               );
             })}
+          </ul>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="sc-table">
+              <thead>
+                <tr>
+                  <th>{L("Product", "المنتج")}</th>
+                  <th>{L("Stock", "المخزون")}</th>
+                  <th>{L("Preferred supplier", "المورّد المفضّل")}</th>
+                  <th>{L("Margin", "الهامش")}</th>
+                  <th>{L("Suppliers", "الموردين")}</th>
+                  <th>
+                    <span className="sr-only">{t("Actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, visible).map((product) => {
+                  const linked = linksForTarget(links, product).filter(
+                    (link) => link.isActive,
+                  ).length;
+                  return (
+                    <tr
+                      key={product.key}
+                      data-testid="mapping-row"
+                      data-open
+                      onClick={() => openProduct(product)}
+                    >
+                      <td className="sc-pu-mapped">
+                        <bdi className="sc-strong sc-one-line">
+                          {product.productTitle ?? product.title}
+                        </bdi>
+                        {/* Options of one product share its name; the option tells the rows apart. */}
+                        <span className="sc-sub-line">
+                          {product.variantTitle ? (
+                            <>
+                              <bdi>{product.variantTitle}</bdi> ·{" "}
+                            </>
+                          ) : null}
+                          {product.sku ? (
+                            <bdi dir="ltr">{product.sku}</bdi>
+                          ) : (
+                            L("No SKU", "بلا SKU")
+                          )}
+                        </span>
+                      </td>
+                      <td>{product.stock}</td>
+                      <td>{preferredCell(product, linked)}</td>
+                      <td>{marginText(marginOf(product, preferredLink(links, product)))}</td>
+                      <td>{linked}</td>
+                      <td className="is-end">
+                        <button
+                          type="button"
+                          className="sc-btn is-small"
+                          disabled={saving}
+                          aria-label={`${L("Manage", "إدارة")} ${product.title}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openProduct(product);
+                          }}
+                        >
+                          {L("Manage", "إدارة")}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </section>
-      )}
+        )}
+      </div>
+      {rows.length ? (
+        <div className="sc-foot">
+          <span>
+            {Math.min(visible, rows.length)} {t("of")} {rows.length}
+          </span>
+          {rows.length > visible ? (
+            <button
+              type="button"
+              className="sc-btn"
+              onClick={() => setVisible((count) => count + PAGE_SIZE)}
+            >
+              {L(
+                `Show more (${rows.length - visible} left)`,
+                `اعرض أكتر (باقي ${rows.length - visible})`,
+              )}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
-      {selected && (
-        <section
-          ref={editorRef}
-          aria-label={L("Suppliers for this product", "موردين هالمنتج")}
-          className="mb-5 scroll-mt-24 rounded-2xl border border-border bg-card p-5 shadow-[0_8px_24px_rgba(33,47,82,.05)]"
+      {suggestions ? (
+        <Dialog
+          wide
+          title={L("Bought before, not linked yet", "انشرت قبل، ولسّا مش مربوطة")}
+          subtitle={L(
+            "From approved and received purchase orders, with the last cost paid.",
+            "من أوامر الشراء الموافق عليها والمستلمة، مع آخر سعر انفع.",
+          )}
+          closeLabel={L("Close suggestions", "سكّر الاقتراحات")}
+          busy={saving}
+          onClose={() => setSuggestions(null)}
+          footer={
+            <button
+              type="button"
+              className="sc-btn is-primary"
+              disabled={saving || !suggestions.length}
+              onClick={() => void acceptSuggestions(suggestions)}
+            >
+              {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+              {L(`Link all (${suggestions.length})`, `اربط الكل (${suggestions.length})`)}
+            </button>
+          }
         >
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-[.08em] text-slate-400">
-                {L("Suppliers for", "موردين")}
-              </div>
-              <div className="text-[15px] font-bold text-[#14203a]">{selected.title}</div>
-              <div className="mt-1 text-[10px] text-slate-400">
-                {selected.sku || L("No SKU", "بلا SKU")} · {L("Price", "السعر")}{" "}
-                {formatMoney(selected.price)} · {L("Avg cost", "متوسط الكلفة")}{" "}
-                {formatMoney(selected.averageCost)} · {L("Stock", "المخزون")} {selected.stock}
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={saving || unavailable || !activeSuppliers.length}
-                onClick={() => startNewLink(selected)}
-                className="dashboard-button dashboard-button-primary"
-              >
-                <Plus className="size-3.5" /> {L("Add supplier", "زيد مورّد")}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedKey(null);
-                  setDraft(null);
-                }}
-                disabled={saving}
-                aria-label={L("Close", "سكّر")}
-                className="grid size-9 place-items-center rounded-lg hover:bg-slate-100"
-              >
-                <X className="size-4 text-slate-500" />
-              </button>
-            </div>
-          </div>
-
-          {!selectedLinks.length && !draft && (
-            <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-[12px] text-slate-500">
-              {L("No supplier is linked to this product yet.", "ما في مورّد مربوط بهالمنتج لسّا.")}
+          {suggestions.length ? (
+            <ul className="sc-pu-links">
+              {suggestions.slice(0, 30).map((item) => (
+                <li key={`${item.supplierId}:${item.productId}:${item.variantId ?? ""}`}>
+                  <span className="grow">
+                    <bdi className="sc-strong">
+                      {optionFor(item.productId, item.variantId)?.title ?? L("Product", "منتج")}
+                    </bdi>
+                    <span className="sc-sub-line">
+                      <bdi>{supplierName(item.supplierId)}</bdi> ·{" "}
+                      <bdi dir="ltr">{formatMoney(item.lastUnitCost, item.currency)}</bdi> ·{" "}
+                      {L(`${item.orderCount} POs`, `${item.orderCount} أمر شراء`)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="sc-btn"
+                    disabled={saving}
+                    onClick={() => void acceptSuggestions([item])}
+                  >
+                    {L("Link", "اربط")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p role="status" className="sc-muted">
+              {L(
+                "Every product bought on a purchase order is already linked.",
+                "كل منتج انشرى بأمر شراء صار مربوط.",
+              )}
             </p>
           )}
+        </Dialog>
+      ) : null}
 
-          {selectedLinks.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-start text-[11px]">
-                <thead>
-                  <tr className="text-[9px] uppercase tracking-[.08em] text-slate-400">
-                    <th className="p-2 text-start">{L("Supplier", "المورّد")}</th>
-                    <th className="p-2 text-start">{L("Supplier code", "كود المورّد")}</th>
-                    <th className="p-2 text-start">{L("Cost", "الكلفة")}</th>
-                    <th className="p-2 text-start">{L("Margin", "الهامش")}</th>
-                    <th className="p-2 text-start">{L("Min order", "أقل طلب")}</th>
-                    <th className="p-2 text-start">{L("Lead time", "مدة التوصيل")}</th>
-                    <th className="p-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedLinks.map((link) => {
-                    const margin =
-                      link.currency === "USD" ? marginPercent(selected.price, link.unitCost) : null;
-                    return (
-                      <tr key={link.id} className={link.isActive ? "" : "opacity-50"}>
-                        <td className="p-2">
-                          <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-                            {link.isPreferred && (
-                              <Star
-                                aria-label={L("Preferred", "مفضّل")}
-                                className="size-3.5 fill-amber-400 text-amber-400"
-                              />
-                            )}
-                            {supplierById.get(link.supplierId)?.name ?? "—"}
-                          </div>
-                          {!link.variantId && selected.variantId && (
-                            <div className="text-[9px] text-slate-400">
-                              {L("Linked for all variants", "مربوط لكل النسخ")}
-                            </div>
-                          )}
-                          {!link.isActive && (
-                            <div className="text-[9px] text-slate-400">{L("Paused", "موقوف")}</div>
-                          )}
-                        </td>
-                        <td className="p-2 font-mono text-[10px] text-indigo-600">
-                          {link.supplierSku ?? "—"}
-                        </td>
-                        <td className="p-2 font-bold text-slate-700">
-                          {formatMoney(link.unitCost, link.currency)}
-                        </td>
-                        <td
-                          className={`p-2 font-semibold ${margin !== null && margin < 10 ? "text-rose-600" : "text-emerald-600"}`}
-                        >
-                          {margin === null ? "—" : `${margin}%`}
-                        </td>
-                        <td className="p-2 text-slate-600">{link.minOrderQuantity}</td>
-                        <td className="p-2 text-slate-600">
-                          {link.leadTimeDays === null
-                            ? "—"
-                            : L(`${link.leadTimeDays} days`, `${link.leadTimeDays} يوم`)}
-                        </td>
-                        <td className="p-2">
-                          <div className="flex justify-end gap-1">
-                            {!link.isPreferred && link.isActive && (
-                              <button
-                                type="button"
-                                disabled={saving || unavailable}
-                                onClick={() => void makePreferred(link)}
-                                className="dashboard-button"
-                                title={L("Make preferred", "خلّيه المفضّل")}
-                              >
-                                <Star className="size-3.5" />{" "}
-                                <span className="sr-only md:not-sr-only">
-                                  {L("Preferred", "مفضّل")}
-                                </span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={saving || unavailable}
-                              onClick={() => setDraft(linkToDraft(link))}
-                              aria-label={L("Edit link", "عدّل الربط")}
-                              className="grid size-8 place-items-center rounded-lg hover:bg-slate-100"
-                            >
-                              <Pencil className="size-3.5 text-slate-500" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={saving || unavailable}
-                              onClick={() => removeLink(link)}
-                              aria-label={L("Remove link", "شيل الربط")}
-                              className="grid size-8 place-items-center rounded-lg text-rose-500 hover:bg-rose-50"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {draft && (
+      {selected ? (
+        <Dialog
+          wide
+          title={selected.title}
+          subtitle={
+            <>
+              {selected.sku ? <bdi dir="ltr">{selected.sku}</bdi> : L("No SKU", "بلا SKU")} ·{" "}
+              {L("Price", "السعر")} <bdi dir="ltr">{formatMoney(selected.price)}</bdi> ·{" "}
+              {L("Avg cost", "متوسط الكلفة")}{" "}
+              <bdi dir="ltr">{formatMoney(selected.averageCost)}</bdi> · {L("Stock", "المخزون")}{" "}
+              {selected.stock}
+            </>
+          }
+          busy={saving}
+          typed={draftChanged}
+          onClose={closeProduct}
+          footer={
+            draft ? (
+              <>
+                <button type="button" className="sc-btn" disabled={saving} onClick={closeDraft}>
+                  {L("Cancel", "إلغاء")}
+                </button>
+                <button
+                  type="submit"
+                  form={formId}
+                  className="sc-btn is-primary"
+                  disabled={saving || !draft.supplierId}
+                >
+                  {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                  {L("Save link", "احفظ الربط")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="sc-btn is-primary"
+                disabled={saving || unavailable || !activeSuppliers.length}
+                onClick={() => startNewLink(selected)}
+              >
+                <Plus aria-hidden="true" />
+                {L("Add supplier", "زيد مورّد")}
+              </button>
+            )
+          }
+        >
+          {draft ? (
             <form
+              id={formId}
               onSubmit={(event) => {
                 event.preventDefault();
                 void saveDraft();
               }}
-              className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/30 p-4"
             >
-              <div className="mb-3 text-[12px] font-bold text-[#14203a]">
-                {draft.id
-                  ? L("Edit supplier link", "عدّل ربط المورّد")
-                  : L("Link a supplier", "اربط مورّد")}
-              </div>
-              <fieldset
-                disabled={saving}
-                className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4"
-              >
-                <label className="text-[10px] font-semibold text-slate-500">
-                  {L("Supplier", "المورّد")}
-                  <select
-                    required
-                    disabled={Boolean(draft.id)}
-                    value={draft.supplierId}
-                    onChange={(event) => setDraft({ ...draft, supplierId: event.target.value })}
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                  >
-                    <option value="">{L("Choose supplier", "اختار مورّد")}</option>
-                    {suppliers
-                      .filter((supplier) => supplier.isActive || supplier.id === draft.supplierId)
-                      .map((supplier) => (
-                        <option
-                          key={supplier.id}
-                          value={supplier.id}
-                          disabled={
-                            !draft.id &&
-                            selectedLinks.some(
-                              (link) =>
-                                link.supplierId === supplier.id &&
-                                link.variantId === draft.variantId,
-                            )
-                          }
-                        >
-                          {supplier.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label className="text-[10px] font-semibold text-slate-500">
-                  {L("Supplier code (their SKU)", "كود المنتج عند المورّد")}
-                  <input
-                    value={draft.supplierSku}
-                    maxLength={120}
-                    onChange={(event) => setDraft({ ...draft, supplierSku: event.target.value })}
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-[12px]"
-                  />
-                </label>
-                <label className="text-[10px] font-semibold text-slate-500">
-                  {L("Unit cost", "سعر الكلفة")}
-                  <div className="mt-1 flex gap-1">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      inputMode="decimal"
-                      value={draft.unitCost}
-                      onChange={(event) => setDraft({ ...draft, unitCost: event.target.value })}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                    />
-                    <select
-                      aria-label={L("Currency", "العملة")}
-                      value={draft.currency}
-                      onChange={(event) => setDraft({ ...draft, currency: event.target.value })}
-                      className="h-10 rounded-xl border border-slate-200 bg-white px-2 text-[11px]"
-                    >
-                      <option value="USD">USD</option>
-                      <option value="LBP">LBP</option>
-                      <option value="EUR">EUR</option>
-                    </select>
-                  </div>
-                </label>
-                <label className="text-[10px] font-semibold text-slate-500">
-                  {L("Name at supplier", "الاسم عند المورّد")}
-                  <input
-                    value={draft.supplierProductName}
-                    maxLength={240}
-                    onChange={(event) =>
-                      setDraft({ ...draft, supplierProductName: event.target.value })
-                    }
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                  />
-                </label>
-                <label className="text-[10px] font-semibold text-slate-500">
-                  {L("Minimum order", "أقل كمية طلب")}
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={draft.minOrderQuantity}
-                    onChange={(event) =>
-                      setDraft({ ...draft, minOrderQuantity: event.target.value })
-                    }
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                  />
-                </label>
-                <label className="text-[10px] font-semibold text-slate-500">
-                  {L("Lead time (days)", "مدة التوصيل (أيام)")}
-                  <input
-                    type="number"
-                    min={0}
-                    max={365}
-                    step={1}
-                    value={draft.leadTimeDays}
-                    onChange={(event) => setDraft({ ...draft, leadTimeDays: event.target.value })}
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                  />
-                </label>
-                <label className="text-[10px] font-semibold text-slate-500 md:col-span-2">
-                  {L("Notes", "ملاحظات")}
-                  <input
-                    value={draft.notes}
-                    maxLength={1000}
-                    onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[12px]"
-                  />
-                </label>
-                <label className="flex h-10 items-center gap-2 self-end rounded-xl border border-slate-200 bg-white px-3 text-[11px] text-slate-600">
+              <fieldset disabled={saving} className="sc-pu-fields">
+                <PurchaseSelect
+                  label={L("Supplier", "المورّد")}
+                  required
+                  disabled={Boolean(draft.id)}
+                  value={draft.supplierId}
+                  onChange={(event) => setDraft({ ...draft, supplierId: event.target.value })}
+                >
+                  <option value="">{L("Choose supplier", "اختار مورّد")}</option>
+                  {suppliers
+                    .filter((supplier) => supplier.isActive || supplier.id === draft.supplierId)
+                    .map((supplier) => (
+                      <option
+                        key={supplier.id}
+                        value={supplier.id}
+                        disabled={
+                          !draft.id &&
+                          selectedLinks.some(
+                            (link) =>
+                              link.supplierId === supplier.id && link.variantId === draft.variantId,
+                          )
+                        }
+                      >
+                        {supplier.name}
+                      </option>
+                    ))}
+                </PurchaseSelect>
+                <PurchaseInput
+                  label={L("Supplier code (their SKU)", "كود المنتج عند المورّد")}
+                  value={draft.supplierSku}
+                  maxLength={120}
+                  dir="ltr"
+                  autoComplete="off"
+                  onChange={(event) => setDraft({ ...draft, supplierSku: event.target.value })}
+                />
+                <PurchaseInput
+                  label={L("Unit cost", "سعر الكلفة")}
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  inputMode="decimal"
+                  value={draft.unitCost}
+                  onChange={(event) => setDraft({ ...draft, unitCost: event.target.value })}
+                />
+                <PurchaseSelect
+                  label={L("Currency", "العملة")}
+                  value={draft.currency}
+                  onChange={(event) => setDraft({ ...draft, currency: event.target.value })}
+                >
+                  <option value="USD">USD</option>
+                  <option value="LBP">LBP</option>
+                  <option value="EUR">EUR</option>
+                </PurchaseSelect>
+                <PurchaseInput
+                  label={L("Minimum order", "أقل كمية طلب")}
+                  type="number"
+                  min={1}
+                  step={1}
+                  inputMode="numeric"
+                  value={draft.minOrderQuantity}
+                  onChange={(event) => setDraft({ ...draft, minOrderQuantity: event.target.value })}
+                />
+                <PurchaseInput
+                  label={L("Lead time (days)", "مدة التوصيل (أيام)")}
+                  type="number"
+                  min={0}
+                  max={365}
+                  step={1}
+                  inputMode="numeric"
+                  value={draft.leadTimeDays}
+                  onChange={(event) => setDraft({ ...draft, leadTimeDays: event.target.value })}
+                />
+                <PurchaseInput
+                  className="is-wide"
+                  label={L("Name at supplier", "الاسم عند المورّد")}
+                  value={draft.supplierProductName}
+                  maxLength={240}
+                  dir="auto"
+                  onChange={(event) =>
+                    setDraft({ ...draft, supplierProductName: event.target.value })
+                  }
+                />
+                <PurchaseInput
+                  className="is-wide"
+                  label={L("Notes", "ملاحظات")}
+                  value={draft.notes}
+                  maxLength={1000}
+                  dir="auto"
+                  onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+                />
+                <label className="sc-pu-tick">
                   <input
                     type="checkbox"
+                    className="sc-check"
                     checked={draft.isPreferred && draft.isActive}
                     disabled={!draft.isActive}
                     onChange={(event) => setDraft({ ...draft, isPreferred: event.target.checked })}
                   />
                   {L("Preferred supplier", "المورّد المفضّل")}
                 </label>
-                <label className="flex h-10 items-center gap-2 self-end rounded-xl border border-slate-200 bg-white px-3 text-[11px] text-slate-600">
+                <label className="sc-pu-tick">
                   <input
                     type="checkbox"
+                    className="sc-check"
                     checked={draft.isActive}
                     onChange={(event) =>
                       setDraft({
@@ -765,155 +787,79 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
                   {L("Active", "فعّال")}
                 </label>
               </fieldset>
-              <div className="mt-4 flex justify-end gap-2">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setDraft(null)}
-                  className="dashboard-button"
-                >
-                  {L("Cancel", "إلغاء")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || !draft.supplierId}
-                  className="dashboard-button dashboard-button-primary"
-                >
-                  {saving ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Save className="size-3.5" />
-                  )}{" "}
-                  {L("Save link", "احفظ الربط")}
-                </button>
-              </div>
             </form>
-          )}
-        </section>
-      )}
-
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="flex items-center justify-between border-b border-slate-100 p-4">
-          <div className="flex items-center gap-2 text-[14px] font-bold text-[#14203a]">
-            <Package className="size-4" />{" "}
-            {L("Product ↔ supplier mapping", "ربط المنتجات بالموردين")}
-          </div>
-          <span className="text-[10px] font-bold text-slate-400">{rows.length}</span>
-        </div>
-        <div
-          className={`hidden gap-3 border-b border-slate-100 px-4 py-2 text-[9px] font-bold uppercase tracking-[.08em] text-slate-400 md:grid ${MAPPING_COLUMNS}`}
-        >
-          <span>{L("Product", "المنتج")}</span>
-          <span>{L("Stock", "المخزون")}</span>
-          <span>{L("Preferred supplier", "المورّد المفضّل")}</span>
-          <span>{L("Margin", "الهامش")}</span>
-          <span>{L("Suppliers", "الموردين")}</span>
-          <span />
-        </div>
-        <div className="divide-y divide-slate-100">
-          {!rows.length && (
-            <div role="status" className="p-6 text-center text-sm text-muted-foreground">
-              {L(
-                "No products match. Try another filter or search.",
-                "ما في منتجات مطابقة. جرّب فلتر أو بحث تاني.",
-              )}
-            </div>
-          )}
-          {rows.slice(0, visible).map((product) => {
-            const productLinks = linksForTarget(links, product).filter((link) => link.isActive);
-            const preferred = preferredLink(links, product);
-            const margin =
-              preferred && preferred.currency === "USD"
-                ? marginPercent(product.price, preferred.unitCost)
-                : null;
-            const isSelected = product.key === selectedKey;
-            return (
-              <div
-                key={product.key}
-                data-testid="mapping-row"
-                className={`grid gap-3 p-4 md:items-center ${MAPPING_COLUMNS} ${isSelected ? "bg-indigo-50/40" : ""}`}
-              >
-                <div className="min-w-0">
-                  <div
-                    dir="auto"
-                    className="truncate text-[12px] font-bold text-slate-800 rtl:text-right"
-                  >
-                    {product.productTitle ?? product.title}
-                  </div>
-                  {/* Options of one product share its name; the option tells the rows apart. */}
-                  {product.variantTitle ? (
-                    <div dir="auto" className="truncate text-[11px] text-slate-600 rtl:text-right">
-                      {product.variantTitle}
-                    </div>
-                  ) : null}
-                  <div className="mt-0.5 font-mono text-[9px] text-slate-400">
-                    {product.sku || L("No SKU", "بلا SKU")}
-                  </div>
-                </div>
-                <div className="text-[11px] text-slate-600">
-                  <span className="md:hidden text-slate-400">{L("Stock", "المخزون")}: </span>
-                  {product.stock}
-                </div>
-                <div className="min-w-0 text-[11px]">
-                  {preferred ? (
-                    <div className="flex items-center gap-1.5">
-                      <Star className="size-3 shrink-0 fill-amber-400 text-amber-400" />
-                      <span className="truncate font-semibold text-slate-700">
-                        {supplierById.get(preferred.supplierId)?.name ?? "—"}
-                      </span>
-                      <span className="shrink-0 text-slate-500">
-                        {formatMoney(preferred.unitCost, preferred.currency)}
-                      </span>
-                    </div>
-                  ) : productLinks.length ? (
-                    <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700">
-                      {L("Pick a preferred supplier", "اختار مورّد مفضّل")}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-600">
-                      {L("No supplier", "بلا مورّد")}
-                    </span>
-                  )}
-                </div>
-                <div
-                  className={`text-[11px] font-semibold ${margin !== null && margin < 10 ? "text-rose-600" : "text-slate-600"}`}
-                >
-                  <span className="md:hidden text-slate-400">{L("Margin", "الهامش")}: </span>
-                  {margin === null ? "—" : `${margin}%`}
-                </div>
-                <div className="text-[11px] font-bold text-slate-700">
-                  <span className="md:hidden font-normal text-slate-400">
-                    {L("Suppliers", "الموردين")}:{" "}
-                  </span>
-                  {productLinks.length}
-                </div>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => openProduct(product)}
-                  className="dashboard-button justify-self-start md:justify-self-end"
-                >
-                  <Link2 className="size-3.5" /> {L("Manage", "إدارة")}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-        {rows.length > visible && (
-          <div className="border-t border-slate-100 p-3 text-center">
-            <button
-              type="button"
-              onClick={() => setVisible((count) => count + PAGE_SIZE)}
-              className="dashboard-button"
+          ) : selectedLinks.length ? (
+            <ul
+              className="sc-pu-links"
+              aria-label={L("Suppliers for this product", "موردين هالمنتج")}
             >
-              {L(
-                `Show more (${rows.length - visible} left)`,
-                `اعرض أكتر (باقي ${rows.length - visible})`,
-              )}
-            </button>
-          </div>
-        )}
-      </div>
+              {selectedLinks.map((link) => (
+                <li key={link.id} data-paused={!link.isActive || undefined}>
+                  <span className="grow">
+                    <span className="sc-pu-preferred">
+                      {link.isPreferred ? <Star aria-label={L("Preferred", "مفضّل")} /> : null}
+                      <bdi className="sc-strong">{supplierName(link.supplierId)}</bdi>
+                      {link.isActive ? null : <Pill tone="neutral">{L("Paused", "موقوف")}</Pill>}
+                    </span>
+                    <span className="sc-sub-line">
+                      {[
+                        link.supplierSku ? `${L("Code", "الكود")} ${link.supplierSku}` : "",
+                        `${L("Min order", "أقل طلب")} ${link.minOrderQuantity}`,
+                        link.leadTimeDays === null
+                          ? ""
+                          : L(`${link.leadTimeDays} days`, `${link.leadTimeDays} يوم`),
+                        !link.variantId && selected.variantId
+                          ? L("Linked for all variants", "مربوط لكل النسخ")
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  <span className="sc-pu-link-cost">
+                    <bdi dir="ltr" className="sc-strong">
+                      {formatMoney(link.unitCost, link.currency)}
+                    </bdi>
+                    <span className="sc-sub-line">
+                      {L("Margin", "الهامش")} {marginText(marginOf(selected, link))}
+                    </span>
+                  </span>
+                  <MoreMenu
+                    label={`${L("Actions for", "إجراءات")} ${supplierName(link.supplierId)}`}
+                    disabled={saving || unavailable}
+                    items={[
+                      !link.isPreferred &&
+                        link.isActive && {
+                          key: "preferred",
+                          label: L("Make preferred", "خلّيه المفضّل"),
+                          icon: Star,
+                          onSelect: () => void makePreferred(link),
+                        },
+                      {
+                        key: "edit",
+                        label: L("Edit link", "عدّل الربط"),
+                        icon: Pencil,
+                        onSelect: () => openDraft(linkToDraft(link)),
+                      },
+                      {
+                        key: "remove",
+                        label: L("Remove link", "شيل الربط"),
+                        icon: Trash2,
+                        danger: true,
+                        onSelect: () => removeLink(link),
+                      },
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sc-muted">
+              {L("No supplier is linked to this product yet.", "ما في مورّد مربوط بهالمنتج لسّا.")}
+            </p>
+          )}
+        </Dialog>
+      ) : null}
     </div>
   );
 }

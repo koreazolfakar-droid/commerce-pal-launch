@@ -1,5 +1,4 @@
 import type { Dispatch, SetStateAction } from "react";
-import { Search } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { EditorInput } from "@/dashboard/components/products/AdvancedProductFields";
 import { Field, OptionalPanel } from "@/dashboard/components/products/ProductEditorFields";
@@ -9,9 +8,11 @@ import { productFormExample } from "@/lib/productFormExamples";
 
 export function ProductSeoPanel({
   id, defaultOpen, ar, form, update, productSlug, setProductSlug, canonicalUrl, setCanonicalUrl,
-  catalogDetails, setCatalogDetails, existing, pendingImages, productTypeId,
+  catalogDetails, setCatalogDetails, existing, pendingImages, productTypeId, subtitle,
 }: {
   id: string;
+  /** Whether customers can see the product. */
+  subtitle: string;
   defaultOpen: boolean;
   ar: boolean;
   form: { title: string; description: string; seoTitle: string; seoDescription: string; imageUrl: string };
@@ -31,9 +32,9 @@ export function ProductSeoPanel({
   return (
     <OptionalPanel
       id={id}
-      icon={Search}
-      title={ar ? "SEO وظهور المنتج" : "SEO & Visibility"}
-      subtitle={t("Product search metadata")}
+      title={ar ? "الظهور بالمتجر والـ SEO" : "SEO & Visibility"}
+      subtitle={subtitle}
+      action={ar ? "تعديل" : "Edit"}
       defaultOpen={defaultOpen}
     >
       <div className="space-y-4 p-5">

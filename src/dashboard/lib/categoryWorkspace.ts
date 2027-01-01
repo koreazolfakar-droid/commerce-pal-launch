@@ -23,7 +23,7 @@ export function filterAndSortCategories(
   const next = categories.filter((category) => {
     const matchesSearch =
       !needle ||
-      (category.name + " " + category.slug + " " + category.description)
+      `${category.name} ${category.nameAr ?? ""} ${category.slug} ${category.description}`
         .toLowerCase()
         .includes(needle);
     const matchesStatus =

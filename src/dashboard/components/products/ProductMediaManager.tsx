@@ -390,7 +390,6 @@ export default function ProductMediaManager({
           onReorder={(from, to) => void reorder(from, to)}
           canReorder={canReorder}
           disabled={uploading || busyId !== null}
-          hint={ar ? "صورة أمامية واضحة أول شي، وبعدها الخلف والجوانب." : "Add a clear front photo first, then the back and sides."}
           onSelectedLoad={(element) => {
             if (!selected) return;
             setStoredMeta((current) => ({

@@ -642,7 +642,9 @@ describe("products of a collection", () => {
     await page.getByText("Showing 26–50 of 50").waitFor();
     assert.equal((await members(id)).length, 50);
 
-    // Several at once, across the page, with Undo from the message.
+    // Several at once, across the page, with Undo from the message. The first
+    // Undo's message must be gone, or it would answer for this one too early.
+    await page.getByText("Change undone.").first().waitFor({ state: "detached" });
     await main(page).getByLabel("Select this page").check();
     await main(page).getByText("25 selected").waitFor();
     await main(page)

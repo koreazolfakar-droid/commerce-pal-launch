@@ -4,27 +4,43 @@ import test from "node:test";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("catalog actions use a mobile bottom sheet instead of covering list rows", async () => {
-  const [actions, brands, categories] = await Promise.all([
-    read("src/dashboard/components/CatalogRowActions.tsx"),
+test("category and brand rows open the dashboard's shared, keyboard-ready menu", async () => {
+  const [menu, menuKeys, row, brands, categories, products, css] = await Promise.all([
+    read("src/dashboard/components/page/MoreMenu.tsx"),
+    read("src/dashboard/hooks/useLayerKeys.ts"),
+    read("src/dashboard/components/catalog/CatalogRow.tsx"),
     read("src/dashboard/components/brands/BrandList.tsx"),
     read("src/dashboard/components/categories/CategoryList.tsx"),
+    read("src/dashboard/components/catalog/CatalogProducts.tsx"),
+    read("src/dashboard/styles/pages.css"),
   ]);
 
-  assert.match(actions, /role="menu"/);
-  assert.match(actions, /fixed inset-x-3 bottom-\[calc\(4\.75rem\+env\(safe-area-inset-bottom\)\)\]/);
-  assert.match(actions, /z-\[60\]/);
-  assert.match(actions, /bg-slate-950\/20/);
-  assert.match(actions, /lg:absolute/);
-  assert.match(actions, /lg:top-11/);
-  // The wider desktop menu fits the new readable action labels; mobile remains a bounded bottom sheet.
-  assert.match(actions, /lg:w-56/);
-  assert.match(actions, /lg:max-w-\[calc\(100vw-2rem\)\]/);
-  assert.match(actions, /max-h-\[70dvh\] overflow-y-auto/);
-  assert.match(actions, /event.key === "Escape"/);
-  assert.match(actions, /event.key === "ArrowDown"/);
-  assert.match(actions, /role="menuitem"/);
+  assert.match(menu, /role="menu"/);
+  assert.match(menu, /role="menuitem"/);
+  assert.match(menu, /aria-haspopup="menu"/);
+  assert.match(menu, /useLayerKeys\(open, root, close/);
+  assert.match(menuKeys, /event.key !== "Escape"[\s\S]*onEscape/);
+  assert.match(menu, /event.key === "ArrowDown"/);
+  // Never wider than the phone, and its entries stay big enough for a finger.
+  assert.match(css, /max-width: min\(20rem, calc\(100vw - 2rem\)\)/);
+  assert.match(css, /:is\(\.sc-btn\.sc-btn\.sc-btn, \.sc-more-item\) \{\s*min-height: 44px/);
 
-  assert.match(brands, /entityType="Brand"/);
-  assert.match(categories, /entityType="Category"/);
+  assert.match(row, /<MoreMenu/);
+  assert.match(products, /<MoreMenu/);
+  assert.match(brands, /<CatalogRow\s/);
+  assert.match(categories, /<CatalogRow\s/);
+});
+
+test("only an admin can delete a category or a brand", async () => {
+  const [row, brands, categories] = await Promise.all([
+    read("src/dashboard/components/catalog/CatalogRow.tsx"),
+    read("src/dashboard/pages/BrandsPage.tsx"),
+    read("src/dashboard/pages/CategoriesPage.tsx"),
+  ]);
+  assert.match(row, /disabled: !canDelete/);
+  assert.match(row, /Only an admin can delete this\./);
+  for (const page of [brands, categories]) {
+    assert.match(page, /const canDelete = role === "admin"/);
+    assert.match(page, /!canDelete\) return/);
+  }
 });

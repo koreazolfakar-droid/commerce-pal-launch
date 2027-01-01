@@ -1,0 +1,114 @@
+/* The search window (Ctrl K). */
+
+/* The theme scope on a portal brings the page's two-column grid with it. */
+.dashboard-theme-scope.dashboard-command-dialog {
+  display: flex;
+  width: 100%;
+  max-width: 620px;
+  max-height: min(640px, 80dvh);
+  border-radius: 14px;
+  background: var(--color-card);
+  box-shadow: 0 24px 60px -20px rgb(18 20 24 / 0.4);
+}
+.dashboard-command-overlay:has(> .dashboard-theme-scope) {
+  background: rgb(18 20 24 / 0.45);
+  backdrop-filter: none;
+}
+.dashboard-theme-scope .dashboard-command-search {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 8px;
+  border-block-end: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .dashboard-command-search > svg {
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .dashboard-command-search > input[role="combobox"] {
+  height: 48px;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--color-foreground);
+  font-size: 15px;
+}
+.dashboard-theme-scope .dashboard-command-list {
+  min-height: 96px;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px 10px;
+}
+.dashboard-theme-scope .dashboard-command-group {
+  padding: 10px 10px 4px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .dashboard-command-result {
+  min-height: 38px;
+  gap: 12px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+}
+.dashboard-theme-scope .dashboard-command-result.is-active {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .dashboard-command-result > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-muted-foreground);
+  visibility: hidden;
+}
+.dashboard-theme-scope .dashboard-command-result.is-active > svg {
+  visibility: visible;
+}
+.dashboard-theme-scope :is(.dashboard-command-title, .dashboard-command-detail) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .dashboard-command-title {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .dashboard-command-detail {
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+}
+.dashboard-theme-scope .dashboard-command-none {
+  padding: 36px 16px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  text-align: center;
+}
+.dashboard-theme-scope .dashboard-command-failed {
+  margin: 0 12px 12px;
+}
+.dashboard-theme-scope .dashboard-command-foot {
+  flex: none;
+  padding: 10px 18px;
+  border-block-start: 1px solid var(--ds-line-soft);
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+@media (max-width: 767px) {
+  .dashboard-theme-scope .dashboard-command-search > input[role="combobox"] {
+    font-size: 16px;
+  }
+  .dashboard-theme-scope .dashboard-command-result {
+    min-height: 44px;
+  }
+  /* A phone has no arrow keys to explain. */
+  .dashboard-theme-scope .dashboard-command-foot {
+    display: none;
+  }
+}

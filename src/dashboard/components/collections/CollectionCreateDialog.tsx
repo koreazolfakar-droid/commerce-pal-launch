@@ -4,7 +4,7 @@ import CollectionImageField from "./CollectionImageField";
 import CollectionSwitch from "./CollectionSwitch";
 import CollectionTextField from "./CollectionTextField";
 import { useCollectionText } from "./useCollectionText";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
 import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
 import { createDashboardCollection, type DashboardCollection } from "@/dashboard/data/collections";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
@@ -45,7 +45,7 @@ export default function CollectionCreateDialog({
   const [visited, setVisited] = useState<FieldName[]>([]);
   const [refused, setRefused] = useState<{ field: FieldName; value: string; message: string }>();
   const [notice, setNotice] = useState("");
-  const { close, markSaved } = useDashboardFormGuard(true, draft, saving, onClose);
+  const { close, dirty, markSaved } = useDashboardFormGuard(true, draft, saving, onClose);
 
   const errors = useMemo<CollectionFieldErrors>(() => {
     const next = collectionFieldErrors(draft);
@@ -120,59 +120,118 @@ export default function CollectionCreateDialog({
   };
 
   return (
-    <DashboardModal
-      title="Create collection"
+    <Dialog
+      wide
+      title={t("Create collection")}
       subtitle={tr(
         "The collection opens after it's created, so you can add products.",
         "ستفتح صفحة المجموعة بعد الإنشاء لإضافة المنتجات.",
       )}
-      size="lg"
+      busy={saving}
+      typed={dirty}
       onClose={() => void close()}
+      footer={
+        <>
+          <span className="sc-col-ai">
+            <ContentAiAssist
+              disabled={saving}
+              entity="collection"
+              query={draft.title}
+              values={draft}
+              onApply={edit}
+            />
+          </span>
+          <button
+            type="button"
+            onClick={() => void close()}
+            disabled={saving}
+            className="sc-btn is-tall"
+          >
+            {t("Cancel")}
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            disabled={saving}
+            aria-busy={saving}
+            className="sc-btn is-tall is-primary"
+          >
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {saving ? t("Creating…") : t("Create collection")}
+          </button>
+        </>
+      }
     >
       <form
         ref={form}
         id={formId}
         noValidate
         onSubmit={(event) => void create(event)}
-        className="sc-catalog sc-col sc-col-create"
+        className="sc-col-create"
       >
+        {notice ? (
+          <p role="alert" className="sc-notice" data-tone="bad">
+            <span className="grow">{message(notice)}</span>
+          </p>
+        ) : null}
         <fieldset disabled={saving} className="sc-col-create-fields">
-          <div className="sc-col-pair">
+          <div className="sc-col-create-main">
+            <div className="sc-col-pair">
+              <CollectionTextField
+                {...field("title")}
+                label={t("Title")}
+                required
+                autoFocus
+                textLang="en"
+              />
+              <CollectionTextField
+                {...field("titleAr")}
+                label={t("Arabic title")}
+                textLang="ar"
+                dir="rtl"
+              />
+            </div>
             <CollectionTextField
-              {...field("title")}
-              label={t("Title")}
+              {...field("handle")}
+              label={t("Handle")}
+              dir="ltr"
               required
-              autoFocus
-              textLang="en"
+              prefix="/collections/"
+              placeholder="summer-offers"
+              hint={tr(
+                "The page address. It follows the English title until you write your own.",
+                "عنوان الصفحة. يتبع العنوان الإنكليزي إلى أن تكتبه بنفسك.",
+              )}
             />
-            <CollectionTextField
-              {...field("titleAr")}
-              label={t("Arabic title")}
-              textLang="ar"
-              dir="rtl"
-            />
+            <CollectionTextField {...field("description")} label={t("Description")} multiline />
+            <details className="sc-col-more">
+              <summary>
+                {tr("Search engine listing", "الظهور في محركات البحث")}
+                <ChevronDown aria-hidden="true" />
+              </summary>
+              <div>
+                <CollectionTextField
+                  {...field("seoTitle")}
+                  label={t("SEO title")}
+                  visibleLength={SEO_VISIBLE_LENGTH.seoTitle}
+                />
+                <CollectionTextField
+                  {...field("seoDescription")}
+                  label={t("SEO description")}
+                  visibleLength={SEO_VISIBLE_LENGTH.seoDescription}
+                  multiline
+                />
+              </div>
+            </details>
           </div>
-          <CollectionTextField
-            {...field("handle")}
-            label={t("Handle")}
-            dir="ltr"
-            required
-            prefix="/collections/"
-            placeholder="summer-offers"
-            hint={tr(
-              "The page address. It follows the English title until you write your own.",
-              "عنوان الصفحة. يتبع العنوان الإنكليزي إلى أن تكتبه بنفسك.",
-            )}
-          />
-          <CollectionTextField {...field("description")} label={t("Description")} multiline />
-          <CollectionImageField
-            value={draft.imageUrl}
-            title={tr(draft.title, draft.titleAr || draft.title)}
-            error={field("imageUrl").error}
-            onChange={field("imageUrl").onChange}
-            onBlur={field("imageUrl").onBlur}
-          />
-          <div className="sc-col-create-switches">
+          <div className="sc-col-create-side">
+            <CollectionImageField
+              value={draft.imageUrl}
+              title={tr(draft.title, draft.titleAr || draft.title)}
+              error={field("imageUrl").error}
+              onChange={field("imageUrl").onChange}
+              onBlur={field("imageUrl").onBlur}
+            />
             <CollectionSwitch
               label={t("Active")}
               checked={draft.isActive}
@@ -193,60 +252,8 @@ export default function CollectionCreateDialog({
               )}
             />
           </div>
-          <details className="sc-col-more">
-            <summary>
-              {tr("Search engine listing", "الظهور في محركات البحث")}
-              <ChevronDown aria-hidden="true" />
-            </summary>
-            <div>
-              <CollectionTextField
-                {...field("seoTitle")}
-                label={t("SEO title")}
-                visibleLength={SEO_VISIBLE_LENGTH.seoTitle}
-              />
-              <CollectionTextField
-                {...field("seoDescription")}
-                label={t("SEO description")}
-                visibleLength={SEO_VISIBLE_LENGTH.seoDescription}
-                multiline
-              />
-            </div>
-          </details>
         </fieldset>
-        {notice ? (
-          <p role="alert" className="sc-col-error">
-            {message(notice)}
-          </p>
-        ) : null}
-        <div className="sc-col-create-foot">
-          <ContentAiAssist
-            disabled={saving}
-            entity="collection"
-            query={draft.title}
-            values={draft}
-            onApply={edit}
-          />
-          <span className="sc-col-create-buttons">
-            <button
-              type="button"
-              onClick={() => void close()}
-              disabled={saving}
-              className="dashboard-button"
-            >
-              {t("Cancel")}
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              aria-busy={saving}
-              className="dashboard-button dashboard-button-primary"
-            >
-              {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              {saving ? t("Creating…") : t("Create collection")}
-            </button>
-          </span>
-        </div>
       </form>
-    </DashboardModal>
+    </Dialog>
   );
 }

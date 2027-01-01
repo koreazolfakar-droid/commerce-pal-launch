@@ -33,14 +33,24 @@ async function assertLogo(src, selector = "#dashboard-sidebar-navigation .dashbo
   assert.equal(await logo.evaluate((image) => getComputedStyle(image).objectFit), "contain");
 }
 
-const headerLogo = ".dashboard-header .dashboard-brand-image";
+// Wide screens have no top bar: the brand and search sit at the top of the
+// sidebar. Below 1024px the top bar shows the logo, the page and search.
 async function assertHeaderBrand(src) {
-  await assertLogo(src, headerLogo);
+  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+  if (wide) {
+    await assertLogo(src, "#dashboard-sidebar-navigation .dashboard-brand-row .dashboard-brand-image");
+    const search = page.locator(".dashboard-sidebar-search");
+    assert.ok(await search.isVisible(), "search stays visible");
+    assert.ok((await search.boundingBox()).width >= 40, "search stays touchable");
+    return;
+  }
+  await assertLogo(src, ".dashboard-header .dashboard-brand-image");
   const header = page.locator(".dashboard-header");
   assert.ok(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "header overflows");
   const search = header.locator('button[aria-label="Search workspace"]');
   assert.ok(await search.isVisible(), "search stays visible");
-  assert.ok((await search.boundingBox()).width >= 40, "search stays touchable");
+  const box = await search.boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44, "search stays touchable (44px)");
 }
 
 try {
@@ -130,8 +140,8 @@ try {
     await page.goto(origin + "/dashboard");
     const sidebar = page.locator("#dashboard-sidebar-navigation.sidebar-polished");
     await assertHeaderBrand(firstLogo);
-    const menu = page.getByRole("button", { name: "Open dashboard menu", exact: true });
-    await menu.click();
+    // The drawer opens from "More" in the bottom bar.
+    await page.getByRole("button", { name: "More", exact: true }).click();
     assert.equal(await sidebar.getAttribute("role"), "dialog");
     await assertLogo(firstLogo);
     const metrics = await sidebar.evaluate(el => ({
@@ -143,7 +153,8 @@ try {
     assert.ok(metrics.width <= Math.min(width * 0.88 + 2, 322), "drawer too wide at " + width);
     assert.ok(metrics.left >= -1 && metrics.right <= width + 1);
     assert.equal(metrics.scrollOverflow, false, "mobile sidebar overflows at " + width);
-    const groups = sidebar.locator(".dashboard-sidebar-section");
+    // Groups show their first items; "+N" opens the rest.
+    const groups = sidebar.locator(".dashboard-sidebar-more");
     const expanded = await groups.first().getAttribute("aria-expanded");
     await groups.first().click();
     assert.notEqual(await groups.first().getAttribute("aria-expanded"), expanded);
@@ -154,7 +165,7 @@ try {
     await page.waitForURL(url => url.pathname === "/dashboard/messages");
     await page.goto(origin + "/dashboard");
     await page.getByRole("button", { name: "More", exact: true }).click();
-    await sidebar.getByRole("button", { name: "Products", exact: true }).click();
+    await sidebar.getByRole("button", { name: "All products", exact: true }).click();
     await page.waitForURL(url => url.pathname === "/dashboard/products");
     assert.equal(await sidebar.getAttribute("role"), null, "drawer should close");
   }

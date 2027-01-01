@@ -1,24 +1,16 @@
-import "@/dashboard/styles/storefront.css";
+import "@/dashboard/styles/store-content.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
-import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
-import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
-import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
+import { Field, Switch } from "@/dashboard/components/campaignFormFields";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import { RowsSkeleton, StoreLoadError } from "@/dashboard/components/store-content/StoreParts";
+import { useConfirm } from "@/dashboard/components/store-content/useConfirm";
+import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
+import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
-import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Save,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Loader2, Pencil, Plus, RefreshCw, Search, SearchCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { localizeMessage, toast } from "@/dashboard/lib/toast";
 
@@ -66,7 +58,7 @@ export default function SeoPage() {
   const formGuard = useDashboardFormGuard(modalOpen, { draft, jsonText }, saving, () =>
     setModalOpen(false),
   );
-  const modalRef = useDashboardModal(formGuard.close, modalOpen);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
     if (operationLock.current) return;
@@ -171,8 +163,16 @@ export default function SeoPage() {
   const remove = async (page: DashboardSeoPage) => {
     if (operationLock.current || loading || loadError) return;
     if (!canDelete) return toast.error("Only admins can delete SEO pages.");
-    if (!window.confirm(localizeMessage(`Delete SEO configuration for "${page.pageSlug}"?`)))
-      return;
+    const sure = await confirm({
+      title: localizeMessage(`Delete SEO configuration for "${page.pageSlug}"?`),
+      description:
+        lang === "ar"
+          ? "العناوين والأوصاف المحفوظة لهالصفحة بتنحذف نهائياً."
+          : "The titles and descriptions saved for this page are removed for good.",
+      confirmLabel: t("Delete"),
+      destructive: true,
+    });
+    if (!sure || operationLock.current) return;
     operationLock.current = true;
     setSaving(true);
     try {
@@ -181,7 +181,8 @@ export default function SeoPage() {
       setPages((current) => current.filter((row) => row.pageSlug !== page.pageSlug));
       toast.success("SEO row deleted.");
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "SEO delete failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "SEO delete failed.");
     } finally {
       operationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -190,216 +191,236 @@ export default function SeoPage() {
 
   const ar = lang === "ar";
   const connectedCount = pages.filter((page) => LIVE_ROUTES.has(page.pageSlug)).length;
+  const locked = loading || saving || Boolean(loadError);
+  const set = (patch: Partial<DashboardSeoInput>) =>
+    setDraft((current) => ({ ...current, ...patch }));
 
   return (
-    <div className="sc-list-page sc-sf" aria-busy={loading || saving}>
-      {saving && <p role="status" className="mb-3 text-xs text-muted-foreground">{ar ? "جارٍ حفظ التغييرات…" : "Saving changes…"}</p>}
-      {loadError && (
-        <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
-      )}
+    <div className="sc-page st-page has-late-actions" aria-busy={loading || saving}>
+      {confirmDialog}
       <PageHeader
         eyebrow="Marketing / Live CMS"
         title="SEO"
-        description={lang === "ar" ? "عناوين وأوصاف الصفحات بالعربية والإنجليزية، والروابط الأساسية وتعليمات محركات البحث وبيانات JSON-LD." : "Manage bilingual metadata, canonical URLs, robots and JSON-LD stored in cms_seo_pages."}
+        description={
+          ar
+            ? "عناوين وأوصاف الصفحات يلي بتظهر بنتائج البحث ولما حدا يشارك الرابط."
+            : "Page titles and descriptions shown in search results and shared links."
+        }
+        count={loading ? null : pages.length}
       >
         <button
+          type="button"
           onClick={() => void load()}
           disabled={loading || saving}
-          className="dashboard-button"
+          className="sc-btn is-ghost"
         >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+          <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+          {t("Refresh")}
         </button>
-        <button
-          onClick={openCreate}
-          disabled={loading || saving || Boolean(loadError)}
-          className="dashboard-button dashboard-button-primary"
-        >
-          <Plus className="size-4" /> {t("Add SEO page")}
+        <button type="button" onClick={openCreate} disabled={locked} className="sc-btn is-primary">
+          <Plus aria-hidden="true" />
+          {t("Add SEO page")}
         </button>
       </PageHeader>
 
-      <div className="sc-sf-note">
-        <p>
-          <strong>{t("Live now:")}</strong>{" "}
-          {ar
-            ? "صفحتا الرئيسية والماركات تقرآن هذه البيانات مباشرة. يمكنك تجهيز صفحات أخرى هنا، لكنها لا تظهر إلا في الصفحات المربوطة بها."
-            : t(
-                "The Home and Brands pages read this data directly. You can prepare other pages here, but it only appears on pages connected to it.",
-              )}
-        </p>
+      {loadError ? (
+        <StoreLoadError
+          title={ar ? "ما قدرنا نحمّل صفحات البحث." : "SEO pages could not be loaded."}
+          error={loadError}
+          busy={loading}
+          onRetry={() => void load()}
+        />
+      ) : null}
+
+      <div className="sc-tools">
+        <label className="sc-search">
+          <span className="sr-only">{t("Search SEO pages...")}</span>
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("Search SEO pages...")}
+          />
+        </label>
+      </div>
+      <div className="sc-chips">
+        {query.trim() ? (
+          <button type="button" onClick={() => setQuery("")} className="sc-link">
+            {ar ? "مسح البحث" : "Clear search"}
+          </button>
+        ) : null}
+        <span role="status" className="sc-muted">
+          {loading
+            ? ar
+              ? "عم نحمّل الصفحات…"
+              : "Loading pages…"
+            : query.trim()
+              ? ar
+                ? `${filtered.length} من ${pages.length} صفحة`
+                : `${filtered.length} of ${pages.length} pages`
+              : ar
+                ? `${pages.length} صفحة، ${connectedCount} مرتبطة بالمتجر`
+                : `${pages.length} pages, ${connectedCount} connected to the storefront`}
+        </span>
       </div>
 
-      <div className="sc-list-panel">
-        <div className="sc-list-toolbar">
-          <label className="sc-list-search">
-            <span className="sr-only">{t("Search SEO pages...")}</span>
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("Search SEO pages...")}
-              aria-label={t("Search SEO pages...")}
-              className="sc-list-control"
-            />
-          </label>
-        </div>
-        <div className="sc-list-statusbar">
-          <span role="status" className="tabular-nums">
-            {loading
-              ? ar ? "جارٍ تحميل الصفحات…" : "Loading pages…"
-              : query.trim()
-                ? ar ? `${filtered.length} من ${pages.length} صفحة` : `${filtered.length} of ${pages.length} pages`
-                : ar ? `${pages.length} صفحة، ${connectedCount} مرتبطة بالمتجر` : `${pages.length} pages, ${connectedCount} connected to the storefront`}
-          </span>
-          {query.trim() ? (
-            <button type="button" onClick={() => setQuery("")} className="sc-list-text-button">
-              {ar ? "مسح البحث" : "Clear search"}
-            </button>
-          ) : null}
-        </div>
-        {loading ? (
-          <div role="status" aria-label={ar ? "جارٍ تحميل صفحات SEO" : "Loading SEO pages"} className="grid min-h-64 place-items-center border-t border-border">
-            <Loader2 className="size-5 animate-spin text-primary" />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <DashboardResponsiveTable>
-              <table className="w-full min-w-[900px] text-start">
-                <thead>
-                  <tr className="sc-list-thead-row">
-                    <th className="px-5 py-3">{t("Page")}</th>
-                    <th className="px-3 py-3">{t("English title")}</th>
-                    <th className="px-3 py-3">{t("Arabic title")}</th>
-                    <th className="px-3 py-3">{t("Robots")}</th>
-                    <th className="px-3 py-3">{t("Public")}</th>
-                    <th className="px-3 py-3">{t("Route use")}</th>
-                    <th className="px-5 py-3">{t("Actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((page) => (
-                    <tr key={page.pageSlug}>
-                      <td className="px-5 py-3">
-                        <span className="sc-sf-cell-strong" dir="ltr">{page.pageSlug || "—"}</span>
-                      </td>
-                      <td className="max-w-[260px] truncate px-3 py-3 text-[13px] text-foreground">
-                        <span dir="auto">{page.titleEn || "—"}</span>
-                      </td>
-                      <td className="max-w-[260px] truncate px-3 py-3 text-[13px] text-foreground">
-                        <span dir="rtl">{page.titleAr || "—"}</span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="sc-sf-code" dir="ltr">{page.robots || "—"}</span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                          {page.isPublic ? (
-                            <Eye aria-hidden="true" className="size-3.5 text-emerald-600" />
-                          ) : (
-                            <EyeOff aria-hidden="true" className="size-3.5" />
-                          )}
-                          {page.isPublic ? t("Public") : ar ? "خاص" : t("Private")}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span
-                          className="sc-sf-pill"
-                          data-tone={LIVE_ROUTES.has(page.pageSlug) ? "success" : undefined}
-                        >
-                          {LIVE_ROUTES.has(page.pageSlug) ? t("Connected") : t("Prepared")}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex gap-1">
-                          <button
-                            onClick={() => openEdit(page)}
-                            disabled={saving || Boolean(loadError)}
-                            aria-label={`${t("Edit SEO page")}: ${page.pageSlug}`}
-                            title={t("Edit SEO page")}
-                            className="sc-sf-icon-button"
-                          >
-                            <Pencil />
-                          </button>
-                          {canDelete && page.pageSlug !== "home" ? (
-                            <button
-                              onClick={() => void remove(page)}
-                              disabled={saving || Boolean(loadError)}
-                              aria-label={`${t("Delete")}: ${page.pageSlug}`}
-                              title={t("Delete")}
-                              data-tone="danger"
-                              className="sc-sf-icon-button"
-                            >
-                              <Trash2 />
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </DashboardResponsiveTable>
-            {!filtered.length ? (
-              <div className="sc-sf-empty border-t border-border">
-                <div>
-                  <div className="sc-sf-empty-title">
-                    {query.trim() || pages.length ? t("No SEO pages found.") : ar ? "لا توجد صفحات SEO بعد" : "No SEO pages yet"}
+      {loading && !pages.length ? (
+        <RowsSkeleton label={ar ? "عم نحمّل صفحات SEO" : "Loading SEO pages"} rows={3} />
+      ) : filtered.length ? (
+        <ul className="st-rows has-tools is-tight st-seo">
+          {filtered.map((page) => {
+            const connected = LIVE_ROUTES.has(page.pageSlug);
+            const titles = [
+              { text: page.titleEn, dir: "ltr" },
+              { text: page.titleAr, dir: "rtl" },
+            ].filter((title) => title.text);
+            if (ar) titles.reverse();
+            return (
+              <li key={page.pageSlug} data-seo-page={page.pageSlug}>
+                <div className="st-row-text">
+                  <div className="st-row-name">
+                    <bdi dir="ltr">{page.pageSlug || "—"}</bdi>
+                    <bdi dir="ltr" className="sc-muted" title={t("Robots")}>
+                      {page.robots || "—"}
+                    </bdi>
                   </div>
-                  <p className="sc-sf-empty-text">
-                    {query.trim()
-                      ? ar ? "جرّب كلمة أخرى أو امسح البحث." : "Try another word or clear the search."
-                      : ar ? "أضف عنوان ووصف الصفحة الرئيسية أولاً، فهي مرتبطة بالمتجر مباشرة." : "Start with the home page title and description; it is connected to the storefront."}
-                  </p>
-                  {query.trim() ? (
-                    <button type="button" onClick={() => setQuery("")} className="dashboard-button">
-                      {ar ? "مسح البحث" : "Clear search"}
-                    </button>
-                  ) : loadError ? null : (
-                    <button type="button" onClick={openCreate} disabled={saving} className="dashboard-button dashboard-button-primary">
-                      <Plus className="size-4" /> {ar ? "أضف أول صفحة" : "Add the first page"}
-                    </button>
+                  {titles.length ? (
+                    titles.map((title) => (
+                      <span key={title.dir} className="sc-one-line st-seo-title">
+                        <bdi dir={title.dir}>{title.text}</bdi>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="sc-muted">{ar ? "بلا عنوان" : "No title"}</span>
                   )}
                 </div>
-              </div>
-            ) : null}
-          </div>
-        )}
-      </div>
+                <div className="st-seo-state">
+                  <Pill tone={connected ? "good" : "plain"}>
+                    {connected ? t("Connected") : t("Prepared")}
+                  </Pill>
+                  <Pill tone={page.isPublic ? "info" : "neutral"}>
+                    {page.isPublic ? t("Public") : t("Private")}
+                  </Pill>
+                </div>
+                <div className="st-row-tools">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(page)}
+                    disabled={locked}
+                    aria-label={`${t("Edit SEO page")}: ${page.pageSlug}`}
+                    className="sc-link"
+                  >
+                    {t("Edit")}
+                  </button>
+                  <MoreMenu
+                    label={`${ar ? "إجراءات" : "Actions"}: ${page.pageSlug}`}
+                    triggerClassName="sc-btn is-icon is-ghost"
+                    disabled={locked}
+                    items={[
+                      {
+                        key: "edit",
+                        label: t("Edit"),
+                        icon: Pencil,
+                        onSelect: () => openEdit(page),
+                      },
+                      canDelete &&
+                        page.pageSlug !== "home" && {
+                          key: "delete",
+                          label: t("Delete"),
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => void remove(page),
+                        },
+                    ]}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : loadError && !pages.length ? null : (
+        <div className="sc-box sc-empty">
+          <SearchCheck className="size-8" aria-hidden="true" />
+          <p className="sc-strong">
+            {query.trim() || pages.length
+              ? t("No SEO pages found.")
+              : ar
+                ? "ما في صفحات SEO بعد"
+                : "No SEO pages yet"}
+          </p>
+          <p>
+            {query.trim()
+              ? ar
+                ? "جرّب كلمة تانية أو امسح البحث."
+                : "Try another word or clear the search."
+              : ar
+                ? "بلّش بعنوان ووصف الصفحة الرئيسية، لأنها مرتبطة بالمتجر مباشرة."
+                : "Start with the home page title and description; it is connected to the storefront."}
+          </p>
+          {query.trim() ? (
+            <button type="button" onClick={() => setQuery("")} className="sc-btn is-tall">
+              {ar ? "مسح البحث" : "Clear search"}
+            </button>
+          ) : loadError ? null : (
+            <button
+              type="button"
+              onClick={openCreate}
+              disabled={locked}
+              className="sc-btn is-tall is-primary"
+            >
+              <Plus aria-hidden="true" />
+              {ar ? "ضيف أول صفحة" : "Add the first page"}
+            </button>
+          )}
+        </div>
+      )}
+
+      <p className="st-note">
+        {ar
+          ? "صفحتا الرئيسية والماركات بتقرا هالبيانات مباشرة. فيك تجهّز صفحات تانية هون، بس ما بتظهر إلا بالصفحات المرتبطة فيها."
+          : t(
+              "The Home and Brands pages read this data directly. You can prepare other pages here, but it only appears on pages connected to it.",
+            )}
+      </p>
+      {saving && !modalOpen ? (
+        <p role="status" className="sr-only">
+          {ar ? "عم نحفظ التغييرات…" : "Saving changes…"}
+        </p>
+      ) : null}
 
       {modalOpen ? (
-        <div
-          className="fixed inset-0 z-[80] overflow-y-auto bg-slate-950/40 p-4 sm:p-8"
-          onClick={formGuard.close}
-        >
-          <div
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={editing ? t("Edit SEO page") : t("Add SEO page")}
-            tabIndex={-1}
-            className="mx-auto w-full max-w-4xl rounded-2xl border border-border bg-card p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="sc-sf-dialog-title">
-                  {editing ? t("Edit SEO page") : t("Add SEO page")}
-                </div>
-                <div className="sc-sf-dialog-text">
-                  {t("Search titles and descriptions in both languages.")}
-                </div>
-              </div>
+        <Dialog
+          wide
+          title={editing ? t("Edit SEO page") : t("Add SEO page")}
+          subtitle={t("Search titles and descriptions in both languages.")}
+          busy={saving}
+          typed={formGuard.dirty}
+          onClose={formGuard.close}
+          footer={
+            <>
               <button
+                type="button"
                 onClick={formGuard.close}
                 disabled={saving}
-                aria-label={t("Close")}
-                className="sc-sf-icon-button"
+                className="sc-btn is-tall"
               >
-                <X />
+                {t("Cancel")}
               </button>
-            </div>
-            <div className="mb-4">
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={saving}
+                className="sc-btn is-tall is-primary"
+              >
+                {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {t("Save SEO")}
+              </button>
+            </>
+          }
+        >
+          <div className="st-campaign">
+            <div className="st-stack">
               <ContentAiAssist
                 disabled={saving}
                 entity="seo_page"
@@ -418,164 +439,122 @@ export default function SeoPage() {
                   }))
                 }
               />
+              <fieldset disabled={saving} className="st-fields is-two">
+                <Field label={t("Page slug")}>
+                  <input
+                    dir="ltr"
+                    value={draft.pageSlug}
+                    disabled={Boolean(editing)}
+                    placeholder={t("home / brands")}
+                    onChange={(event) => set({ pageSlug: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("Robots")}>
+                  <input
+                    dir="ltr"
+                    value={draft.robots}
+                    placeholder={t("index,follow")}
+                    onChange={(event) => set({ robots: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("Title — Arabic")}>
+                  <input
+                    dir="rtl"
+                    value={draft.titleAr}
+                    onChange={(event) => set({ titleAr: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("Title — English")}>
+                  <input
+                    dir="ltr"
+                    value={draft.titleEn}
+                    onChange={(event) => {
+                      const titleEn = event.target.value;
+                      setDraft((d) => ({ ...d, titleEn, title: d.title || titleEn }));
+                    }}
+                  />
+                </Field>
+                <Field label={t("Description — Arabic")}>
+                  <textarea
+                    dir="rtl"
+                    rows={4}
+                    value={draft.descriptionAr}
+                    onChange={(event) => set({ descriptionAr: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("Description — English")}>
+                  <textarea
+                    dir="ltr"
+                    rows={4}
+                    value={draft.descriptionEn}
+                    onChange={(event) => {
+                      const descriptionEn = event.target.value;
+                      setDraft((d) => ({
+                        ...d,
+                        descriptionEn,
+                        description: d.description || descriptionEn,
+                      }));
+                    }}
+                  />
+                </Field>
+                <Field wide label={t("Canonical URL")}>
+                  <input
+                    dir="ltr"
+                    value={draft.canonicalUrl}
+                    onChange={(event) => set({ canonicalUrl: event.target.value })}
+                  />
+                </Field>
+                <Field wide label={t("Open Graph image URL")}>
+                  <input
+                    dir="ltr"
+                    value={draft.ogImageUrl}
+                    onChange={(event) => set({ ogImageUrl: event.target.value })}
+                  />
+                </Field>
+                <div className="is-full">
+                  <Switch
+                    label={t("Public / active SEO configuration")}
+                    checked={draft.isPublic}
+                    onChange={(isPublic) => set({ isPublic })}
+                  />
+                </div>
+                <Field wide label={t("JSON-LD object")}>
+                  <textarea
+                    dir="ltr"
+                    rows={8}
+                    spellCheck={false}
+                    className="is-code"
+                    value={jsonText}
+                    onChange={(event) => setJsonText(event.target.value)}
+                  />
+                </Field>
+              </fieldset>
             </div>
-            <div className="mb-4 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground" role="status">
-              <p className="font-semibold text-foreground">{ar ? "معاينة عنوان البحث" : "Search title preview"}</p>
-              <p className="mt-1 break-words text-[13px] text-foreground">{(ar ? draft.titleAr : draft.titleEn) || draft.title || "Space Call"}</p>
-              <p className="mt-2 tabular-nums">{ar ? "حروف العنوان والوصف الإنجليزي" : "English title and description characters"}: {draft.titleEn.length} / {draft.descriptionEn.length}</p>
-            </div>
-            <fieldset disabled={saving} className="min-w-0 grid gap-4 sm:grid-cols-2">
-              <Field
-                label={t("Page slug")}
-                value={draft.pageSlug}
-                onChange={(value) => setDraft((d) => ({ ...d, pageSlug: value }))}
-                disabled={Boolean(editing)}
-                placeholder={t("home / brands")}
-              />
-              <Field
-                label={t("Robots")}
-                value={draft.robots}
-                onChange={(value) => setDraft((d) => ({ ...d, robots: value }))}
-                placeholder={t("index,follow")}
-              />
-              <Field
-                label={t("Title — English")}
-                value={draft.titleEn}
-                onChange={(value) =>
-                  setDraft((d) => ({ ...d, titleEn: value, title: d.title || value }))
-                }
-              />
-              <Field
-                label={t("Title — Arabic")}
-                value={draft.titleAr}
-                onChange={(value) => setDraft((d) => ({ ...d, titleAr: value }))}
-                dir="rtl"
-              />
-              <TextArea
-                label={t("Description — English")}
-                value={draft.descriptionEn}
-                onChange={(value) =>
-                  setDraft((d) => ({
-                    ...d,
-                    descriptionEn: value,
-                    description: d.description || value,
-                  }))
-                }
-              />
-              <TextArea
-                label={t("Description — Arabic")}
-                value={draft.descriptionAr}
-                onChange={(value) => setDraft((d) => ({ ...d, descriptionAr: value }))}
-                dir="rtl"
-              />
-              <Field
-                label={t("Open Graph image URL")}
-                value={draft.ogImageUrl}
-                onChange={(value) => setDraft((d) => ({ ...d, ogImageUrl: value }))}
-                dir="ltr"
-              />
-              <Field
-                label={t("Canonical URL")}
-                value={draft.canonicalUrl}
-                onChange={(value) => setDraft((d) => ({ ...d, canonicalUrl: value }))}
-                dir="ltr"
-              />
-              <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px] text-foreground sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={draft.isPublic}
-                  onChange={(e) => setDraft((d) => ({ ...d, isPublic: e.target.checked }))}
-                />{" "}
-                {t("Public / active SEO configuration")}
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="sc-sf-label">{t("JSON-LD object")}</span>
-                <textarea
-                  value={jsonText}
-                  onChange={(e) => setJsonText(e.target.value)}
-                  rows={8}
-                  spellCheck={false}
-                  dir="ltr"
-                  className="sc-sf-input font-mono text-xs"
-                />
-              </label>
-            </fieldset>
-            <div className="sc-sf-dialog-actions">
-              <button
-                onClick={formGuard.close}
-                disabled={saving}
-                className="dashboard-button"
-              >
-                {t("Cancel")}
-              </button>
-              <button
-                onClick={() => void save()}
-                disabled={saving}
-                className="dashboard-button dashboard-button-primary"
-              >
-                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
-                {t("Save SEO")}
-              </button>
-            </div>
+            <section className="st-preview-panel st-stack st-campaign-side">
+              <h2 className="st-label">{ar ? "معاينة نتيجة البحث" : "Search result preview"}</h2>
+              {(ar ? (["ar", "en"] as const) : (["en", "ar"] as const)).map((language) => {
+                const arabic = language === "ar";
+                const title = arabic ? draft.titleAr : draft.titleEn;
+                const description = arabic ? draft.descriptionAr : draft.descriptionEn;
+                return (
+                  <figure key={language} className="st-figure" data-seo-preview={language}>
+                    <div className="st-result" dir={arabic ? "rtl" : "ltr"} lang={language}>
+                      <bdi dir="ltr">{draft.canonicalUrl || draft.pageSlug || "—"}</bdi>
+                      <b>{title || draft.title || "Space Call"}</b>
+                      <p>{description || draft.description}</p>
+                    </div>
+                    <figcaption className="sc-muted" role="status">
+                      {ar
+                        ? `${arabic ? "العربية" : "الإنجليزية"}: العنوان ${title.length} حرف، الوصف ${description.length} حرف`
+                        : `${arabic ? "Arabic" : "English"}: title ${title.length} characters, description ${description.length} characters`}
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </section>
           </div>
-        </div>
+        </Dialog>
       ) : null}
     </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  dir,
-  placeholder,
-  disabled = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  dir?: "ltr" | "rtl";
-  placeholder?: string;
-  disabled?: boolean;
-}) {
-  const { t } = useLanguage();
-  return (
-    <label className="block">
-      <span className="sc-sf-label">{t(label)}</span>
-      <input
-        value={value}
-        disabled={disabled}
-        dir={dir}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="sc-sf-input"
-      />
-    </label>
-  );
-}
-function TextArea({
-  label,
-  value,
-  onChange,
-  dir,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  dir?: "ltr" | "rtl";
-}) {
-  const { t } = useLanguage();
-  return (
-    <label className="block">
-      <span className="sc-sf-label">{t(label)}</span>
-      <textarea
-        value={value}
-        dir={dir}
-        onChange={(e) => onChange(e.target.value)}
-        rows={4}
-        className="sc-sf-input"
-      />
-    </label>
   );
 }

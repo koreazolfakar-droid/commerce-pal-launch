@@ -1,24 +1,11 @@
-import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
-import "@/dashboard/styles/purchase-orders.css";
-import { dashboardListHref } from "@/dashboard/lib/listContext";
-import { useLanguage } from "@/dashboard/i18n";
+import RecordPage, { RecordCard, RecordSkeleton } from "@/dashboard/components/orders/RecordPage";
 import {
-  ArrowLeft,
-  Check,
-  FileText,
-  Loader2,
-  PackageCheck,
-  Pencil,
-  ScanLine,
-  Printer,
-  RefreshCw,
-  Send,
-  Truck,
-  Upload,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "wouter";
-import { localizeMessage, toast } from "@/dashboard/lib/toast";
+  ReasonDialog,
+  RecordDocuments,
+  RecordFacts,
+  RecordTimeline,
+} from "@/dashboard/components/purchasing/ProcurementRecord";
+import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
 import {
   approvePurchaseOrder,
   cancelPurchaseOrder,
@@ -35,56 +22,81 @@ import {
   type PurchaseOrderSummary,
   type ReceivingSupplier,
 } from "@/dashboard/data/receiving";
-import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrderStatus";
-import { formatDateTime, formatMoney } from "@/dashboard/lib/format";
+import { useLanguage } from "@/dashboard/i18n";
+import { formatDate, formatDateTime, formatMoney } from "@/dashboard/lib/format";
+import { dashboardListHref } from "@/dashboard/lib/listContext";
 import { PROCUREMENT_ATTACHMENT_ACCEPT } from "@/dashboard/lib/procurementAttachments";
+import { purchaseOrderStatusLabel } from "@/dashboard/lib/purchaseOrderStatus";
+import { isPurchaseOrderOverdue, purchaseOrderProgress } from "@/dashboard/lib/receivingWorkspace";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import {
+  Check,
+  ChevronRight,
+  CircleSlash,
+  Loader2,
+  Pencil,
+  Phone,
+  Printer,
+  RefreshCw,
+  ScanLine,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import "@/dashboard/styles/order-detail.css";
+import "@/dashboard/styles/purchase-orders.css";
 
-function money(value: number, currency = "USD") {
-  return formatMoney(value, currency);
-}
+const STEPS = [
+  "draft",
+  "pending_approval",
+  "approved",
+  "ordered",
+  "partially_received",
+  "received",
+] as const;
+const DOCUMENT_TYPES = ["purchase_order", "supplier_invoice", "packing_list", "other"] as const;
 
-const ATTACHMENT_TYPES: Record<string, { en: string; ar: string }> = {
-  purchase_order: { en: "Purchase order", ar: "أمر شراء" },
-  supplier_invoice: { en: "Supplier invoice", ar: "فاتورة المورّد" },
-  packing_list: { en: "Packing list", ar: "قائمة التعبئة" },
-  other: { en: "Other", ar: "أخرى" },
-};
-
-function humanize(value: string) {
-  const text = (value || "event").replaceAll("_", " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+/** Where the order stands; one that was refused or cancelled has left this path. */
+function OrderSteps({ status }: { status: string }) {
+  const { lang } = useLanguage();
+  const ar = lang === "ar";
+  const at = STEPS.indexOf(status as (typeof STEPS)[number]);
+  if (at < 0) return null;
   return (
-    <div className="sc-po-dl-row">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
+    <div className="sc-od-progress sc-pu-steps">
+      <p aria-live="polite">
+        <strong>{purchaseOrderStatusLabel(status, lang)}</strong>{" "}
+        {ar ? `· المرحلة ${at + 1} من ${STEPS.length}` : `· Step ${at + 1} of ${STEPS.length}`}
+      </p>
+      <ol aria-label={ar ? "مراحل أمر الشراء" : "Purchase order stages"}>
+        {STEPS.map((step, index) => {
+          const done = index < at || (index === at && step === "received");
+          return (
+            <li
+              key={step}
+              data-state={done ? "done" : index === at ? "current" : "todo"}
+              aria-current={index === at ? "step" : undefined}
+            >
+              {done ? <Check aria-hidden="true" /> : null}
+              <span>
+                {purchaseOrderStatusLabel(step, lang)}
+                {done ? <span className="sr-only">{ar ? " (مكتملة)" : " (completed)"}</span> : null}
+              </span>
+              {index < STEPS.length - 1 ? (
+                <ChevronRight className="sc-stage-arrow dashboard-directional" aria-hidden="true" />
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
 
-function SummaryRow({
-  label,
-  value,
-  strong = false,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
-  return (
-    <div className={strong ? "sc-po-sum-row is-total" : "sc-po-sum-row"}>
-      <span>{label}</span>
-      <bdi dir="ltr" className="sc-po-num">
-        {value}
-      </bdi>
-    </div>
-  );
-}
-
+/** Purchase order details and ordered items, with the one step that comes next. */
 export default function PurchaseOrderDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const [, navigate] = useLocation();
   const [po, setPo] = useState<PurchaseOrderSummary | null>(null);
   useDashboardRecordLabel(po?.poNumber);
@@ -99,6 +111,8 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  /** Rejecting and cancelling ask for the reason first. */
+  const [asking, setAsking] = useState<"reject" | "cancel" | null>(null);
   const requestVersion = useRef(0);
   const activeId = useRef(id);
   const mutationTarget = useRef<string | null>(null);
@@ -148,7 +162,15 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
   }, [load]);
 
   const submit = async () => {
-    if (!po || po.id !== id || loading || refreshing || mutationTarget.current || po.status !== "draft") return;
+    if (
+      !po ||
+      po.id !== id ||
+      loading ||
+      refreshing ||
+      mutationTarget.current ||
+      po.status !== "draft"
+    )
+      return;
     if (
       !window.confirm(
         localizeMessage(`Submit PO ${po.poNumber}? Draft lines will become locked for receiving.`),
@@ -177,6 +199,7 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
 
   const runLifecycle = async (
     action: "approve" | "issue" | "reject" | "reopen" | "cancel" | "close",
+    reason = "",
   ) => {
     if (!po || po.id !== id || loading || refreshing || mutationTarget.current) return;
     mutationTarget.current = po.id;
@@ -198,8 +221,6 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
         if (activeId.current !== po.id) return;
         toast.success(`PO ${po.poNumber} reopened as draft.`);
       } else if (action === "reject") {
-        const reason = window.prompt("Reason for rejecting this purchase order?")?.trim();
-        if (!reason) return;
         await rejectPurchaseOrder(po.id, po.updatedAt, reason);
         if (activeId.current !== po.id) return;
         toast.success(`PO ${po.poNumber} rejected.`);
@@ -208,12 +229,11 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
         if (activeId.current !== po.id) return;
         toast.success(`PO ${po.poNumber} closed.`);
       } else {
-        const reason = window.prompt("Reason for cancelling this purchase order?")?.trim();
-        if (!reason) return;
         await cancelPurchaseOrder(po.id, po.updatedAt, reason);
         if (activeId.current !== po.id) return;
         toast.success(`PO ${po.poNumber} cancelled.`);
       }
+      setAsking(null);
       await load(false, true);
     } catch (cause) {
       if (activeId.current !== po.id) return;
@@ -262,560 +282,403 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
       if (activeId.current !== po.id) return;
       await load(false, true);
     } catch (cause) {
-      if (activeId.current === po.id) toast.error(cause instanceof Error ? cause.message : t("Delete failed."));
+      if (activeId.current === po.id)
+        toast.error(cause instanceof Error ? cause.message : t("Delete failed."));
     } finally {
       mutationTarget.current = null;
       if (activeId.current) setSaving(false);
     }
   };
 
-  if (loading || (po && po.id !== id)) {
-    return (
-      <div className="sc-po-page" aria-busy="true">
-        <div className="sc-po-state">
-          <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
-          <span>{lang === "ar" ? "جارٍ تحميل أمر الشراء…" : "Loading purchase order…"}</span>
-        </div>
-      </div>
-    );
-  }
+  const backToList = () => navigate(dashboardListHref("/dashboard/purchase-orders"));
 
-  if (!po) {
+  if (!po || po.id !== id) {
+    const waiting = loading || Boolean(po);
     return (
-      <div className="sc-po-page">
-        <div className="sc-po-state is-error" role="alert">
-          <div className="sc-po-state-title">{t("Purchase order could not be opened.")}</div>
-          <p className="sc-po-state-text">{error || t("Purchase order was not found.")}</p>
-          <div className="sc-po-state-actions">
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="sc-po-btn is-primary"
-            >
-              <RefreshCw className="size-4" aria-hidden="true" />
-              {t("Retry")}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(dashboardListHref("/dashboard/purchase-orders"))}
-              className="sc-po-btn"
-            >
-              {t("Back to Purchase Orders")}
-            </button>
+      <RecordPage
+        title={waiting ? t("Purchase order") : t("Purchase order could not be opened.")}
+        onBack={backToList}
+        backLabel={t("Back to Purchase Orders")}
+        busy={waiting}
+      >
+        {waiting ? (
+          <RecordSkeleton label={ar ? "جارٍ تحميل أمر الشراء…" : "Loading purchase order…"} />
+        ) : (
+          <div className="sc-box sc-empty" role="alert">
+            <CircleSlash className="size-8" aria-hidden="true" />
+            <p className="sc-strong text-foreground">
+              {localizeMessage(error || "Purchase order was not found.", lang)}
+            </p>
+            <div className="sc-pu-row">
+              <button type="button" className="sc-btn is-primary" onClick={() => void load()}>
+                {t("Retry")}
+              </button>
+              <button type="button" className="sc-btn" onClick={backToList}>
+                {t("Back to Purchase Orders")}
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
+        )}
+      </RecordPage>
     );
   }
 
+  const busy = saving || refreshing || loading;
+  const money = (value: number) => formatMoney(value, po.currency);
   const canReceive = po.status === "ordered" || po.status === "partially_received";
-  const progress =
-    po.expectedUnits > 0
-      ? Math.min(100, Math.round((po.receivedUnits / po.expectedUnits) * 100))
-      : 0;
-  const busy = saving || refreshing;
-  const isAr = lang === "ar";
-  const dash = "—";
+  const overdue = isPurchaseOrderOverdue(po);
+  /** The one next step, for whoever may take it. */
+  const next =
+    po.status === "draft"
+      ? { label: t("Submit for approval"), run: () => void submit() }
+      : po.status === "pending_approval" && isAdmin
+        ? { label: t("Approve PO"), run: () => void runLifecycle("approve") }
+        : po.status === "approved" && isAdmin
+          ? { label: t("Issue PO"), run: () => void runLifecycle("issue") }
+          : canReceive
+            ? { label: t("Receive PO"), run: () => navigate(`/dashboard/receiving/${po.id}`) }
+            : po.status === "received" && isAdmin
+              ? { label: t("Close PO"), run: () => void runLifecycle("close") }
+              : po.status === "rejected" && isAdmin
+                ? { label: t("Reopen draft"), run: () => void runLifecycle("reopen") }
+                : null;
+  const waitsForAdmin =
+    !isAdmin && (po.status === "pending_approval" || po.status === "approved")
+      ? ar
+        ? po.status === "approved"
+          ? "الأمر موافق عليه. المدير بيصدره للمورّد."
+          : "الأمر ناطر موافقة المدير."
+        : po.status === "approved"
+          ? "This order is approved. An admin issues it to the supplier."
+          : "This order waits for an admin to approve it."
+      : "";
 
   return (
-    <div className="sc-po-page" aria-busy={saving || refreshing}>
-      {error && (
-        <div role="alert" className="sc-po-notice" data-tone="warning">
-          <p>{lang === "ar" ? "تعذّر تحديث أمر الشراء. تظهر آخر بيانات ناجحة." : "Purchase order refresh failed. Showing the last successfully loaded data."}</p>
-          <p className="sc-po-notice-detail">{error}</p>
-        </div>
-      )}
-
-      <header className="sc-po-header">
-        <button
-          type="button"
-          onClick={() => navigate(dashboardListHref("/dashboard/purchase-orders"))}
-          className="sc-po-back"
-        >
-          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-          {t("Purchase Orders")}
-        </button>
-
-        <div className="sc-po-titlebar">
-          <div className="sc-po-titleblock">
-            <div className="sc-po-titleline">
-              <h1 className="sc-po-title">{po.poNumber}</h1>
-              <PurchaseOrderStatus status={po.status} />
-            </div>
-            <p className="sc-po-subtitle">
-              <bdi>{po.supplierName}</bdi>
-              <span aria-hidden="true" className="sc-po-sep" />
-              <bdi>{formatDateTime(po.createdAt, lang)}</bdi>
-            </p>
-            <p className="sc-po-help">
-              {t("Purchase order details and ordered items. Receiving remains a separate workflow.")}
-            </p>
-          </div>
-
-          <div className="sc-po-actions" role="group" aria-label={isAr ? "إجراءات أمر الشراء" : "Purchase order actions"}>
-            <div className="sc-po-actions-utility">
-              <button type="button" onClick={() => window.print()} className="sc-po-btn is-ghost">
-                <Printer className="size-4" aria-hidden="true" />
-                {t("Print / PDF")}
-              </button>
+    <>
+      <RecordPage
+        title={<bdi dir="ltr">{po.poNumber}</bdi>}
+        onBack={backToList}
+        backLabel={t("Back to Purchase Orders")}
+        busy={busy}
+        pills={<PurchaseOrderStatus status={po.status} />}
+        meta={
+          <>
+            <bdi>{po.supplierName}</bdi> · {formatDateTime(po.createdAt, lang)}
+          </>
+        }
+        menuLabel={ar ? "إجراءات أمر الشراء" : "Purchase order actions"}
+        menu={[
+          {
+            key: "print",
+            label: t("Print / PDF"),
+            icon: Printer,
+            onSelect: () => window.print(),
+          },
+          {
+            key: "refresh",
+            label: t("Refresh"),
+            icon: RefreshCw,
+            disabled: busy,
+            onSelect: () => void load(true),
+          },
+          isAdmin &&
+            ["draft", "pending_approval", "approved", "ordered"].includes(po.status) && {
+              key: "cancel",
+              label: t("Cancel PO"),
+              icon: CircleSlash,
+              danger: true,
+              disabled: busy,
+              onSelect: () => setAsking("cancel"),
+            },
+        ]}
+        actions={
+          next ? (
+            <>
+              {po.status === "draft" ? (
+                <button
+                  type="button"
+                  className="sc-btn"
+                  disabled={busy}
+                  onClick={() => navigate(`/dashboard/purchase-orders/${po.id}/edit`)}
+                >
+                  <Pencil aria-hidden="true" />
+                  {t("Edit PO")}
+                </button>
+              ) : null}
+              {po.status === "pending_approval" ? (
+                <button
+                  type="button"
+                  className="sc-btn is-danger"
+                  disabled={busy}
+                  onClick={() => setAsking("reject")}
+                >
+                  {t("Reject")}
+                </button>
+              ) : null}
+              {canReceive ? (
+                <button
+                  type="button"
+                  className="sc-btn"
+                  disabled={busy}
+                  onClick={() => navigate(`/dashboard/receiving-scan/${po.id}`)}
+                >
+                  <ScanLine aria-hidden="true" />
+                  {ar ? "امسح واستلم" : "Scan & receive"}
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => void load(true)}
-                disabled={saving || refreshing}
-                className="sc-po-btn is-ghost"
+                className="sc-btn is-primary"
+                disabled={busy}
+                onClick={next.run}
               >
-                <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-                {t("Refresh")}
+                {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {next.label}
               </button>
-            </div>
+            </>
+          ) : null
+        }
+      >
+        <OrderSteps status={po.status} />
+        {error ? (
+          <div role="alert" className="sc-notice">
+            <span className="grow break-words">
+              {ar
+                ? "تعذّر تحديث أمر الشراء. تظهر آخر بيانات ناجحة."
+                : "Purchase order refresh failed. Showing the last successfully loaded data."}{" "}
+              {localizeMessage(error, lang)}
+            </span>
+            <button
+              type="button"
+              className="sc-link"
+              disabled={busy}
+              onClick={() => void load(true)}
+            >
+              {t("Retry")}
+            </button>
+          </div>
+        ) : null}
+        {po.rejectionReason ? (
+          <div className="sc-notice" data-tone="bad">
+            <span className="grow">
+              {t("Rejection reason:")} <bdi>{po.rejectionReason}</bdi>
+            </span>
+          </div>
+        ) : null}
+        {po.cancellationReason ? (
+          <div className="sc-notice" data-tone="neutral">
+            <span className="grow">
+              {t("Cancellation reason:")} <bdi>{po.cancellationReason}</bdi>
+            </span>
+          </div>
+        ) : null}
+        {waitsForAdmin ? (
+          <div className="sc-notice" data-tone="neutral">
+            <span className="grow">{waitsForAdmin}</span>
+          </div>
+        ) : null}
 
-            <div className="sc-po-actions-main">
-              {isAdmin && ["draft", "pending_approval", "approved", "ordered"].includes(po.status) ? (
-                <button
-                  type="button"
-                  onClick={() => void runLifecycle("cancel")}
-                  disabled={saving || refreshing}
-                  className="sc-po-btn is-quiet-danger"
+        <div className="sc-od-grid">
+          <div className="sc-od-col">
+            <RecordCard
+              title={t("Purchase order items")}
+              aside={
+                <span
+                  className="sc-pu-progress"
+                  role="progressbar"
+                  aria-label={t("Receiving progress")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={purchaseOrderProgress(po)}
+                  title={`${t("Remaining")}: ${po.remainingUnits}`}
                 >
-                  {t("Cancel PO")}
-                </button>
-              ) : null}
+                  <span className="sc-bar">
+                    <i style={{ inlineSize: `${purchaseOrderProgress(po)}%` }} />
+                  </span>
+                  <span>
+                    {t("Received")} {po.receivedUnits} {t("of")} {po.expectedUnits}
+                  </span>
+                </span>
+              }
+              flush
+            >
+              {po.items.length ? (
+                <ul className="sc-od-lines sc-pu-items">
+                  {po.items.map((item) => (
+                    <li key={item.id}>
+                      <div className="grow">
+                        <span className="sc-od-line-title" dir="auto">
+                          {item.title}
+                        </span>
+                        <span className="sc-sub-line">
+                          {item.sku ? <bdi dir="ltr">SKU {item.sku}</bdi> : t("No SKU")}
+                        </span>
+                      </div>
+                      <dl>
+                        <div>
+                          <dt>{t("Ordered")}</dt>
+                          <dd>
+                            <bdi>{item.expectedQuantity}</bdi>
+                            {item.freeQuantity > 0 ? (
+                              <small dir="auto">
+                                {ar ? `${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
+                              </small>
+                            ) : null}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{t("Received")}</dt>
+                          <dd className={item.approvedReceivedQuantity > 0 ? "sc-good" : ""}>
+                            {item.approvedReceivedQuantity}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{t("Remaining")}</dt>
+                          <dd>{item.remainingQuantity}</dd>
+                        </div>
+                      </dl>
+                      <span className="sc-pu-item-cost">
+                        <bdi dir="ltr" className="sc-strong">
+                          {money(item.unitCost * (item.expectedQuantity - item.freeQuantity))}
+                        </bdi>
+                        <bdi dir="ltr" className="sc-sub-line">
+                          {item.expectedQuantity - item.freeQuantity} × {money(item.unitCost)}
+                        </bdi>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="sc-pu-none">
+                  {ar ? "ما في أصناف بأمر الشراء." : "This purchase order has no items."}
+                </p>
+              )}
+              <div className="sc-od-totals">
+                <div className="sc-sums">
+                  <div>
+                    <span>{t("Subtotal")}</span>
+                    <bdi dir="ltr">{money(po.subtotal)}</bdi>
+                  </div>
+                  {po.discountAmount > 0 ? (
+                    <div>
+                      <span>{t("Discount")}</span>
+                      <bdi dir="ltr">−{money(po.discountAmount)}</bdi>
+                    </div>
+                  ) : null}
+                  {po.taxAmount > 0 ? (
+                    <div>
+                      <span>{t("VAT / Tax")}</span>
+                      <bdi dir="ltr">{money(po.taxAmount)}</bdi>
+                    </div>
+                  ) : null}
+                  {po.shippingAmount > 0 ? (
+                    <div>
+                      <span>{t("Shipping")}</span>
+                      <bdi dir="ltr">{money(po.shippingAmount)}</bdi>
+                    </div>
+                  ) : null}
+                  <div className="is-total">
+                    <span>{t("Final total")}</span>
+                    <bdi dir="ltr">{money(po.grandTotal)}</bdi>
+                  </div>
+                </div>
+              </div>
+            </RecordCard>
+            {po.notes ? (
+              <RecordCard title={t("Notes")}>
+                <p className="sc-od-notes">
+                  <bdi>{po.notes}</bdi>
+                </p>
+              </RecordCard>
+            ) : null}
+            <RecordDocuments
+              title={t("Documents & attachments")}
+              files={attachments}
+              types={DOCUMENT_TYPES}
+              type={attachmentType}
+              onTypeChange={setAttachmentType}
+              accept={PROCUREMENT_ATTACHMENT_ACCEPT}
+              busy={busy}
+              onUpload={(file) => void uploadAttachment(file)}
+              onDelete={isAdmin ? (file) => void removeAttachment(file) : undefined}
+            />
+          </div>
 
-              {po.status === "draft" ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={saving || refreshing}
-                    onClick={() => navigate(`/dashboard/purchase-orders/${po.id}/edit`)}
-                    className="sc-po-btn"
+          <div className="sc-od-col">
+            <RecordCard title={t("Supplier")}>
+              <div className="sc-side-row">
+                <span className="sc-avatar" aria-hidden="true">
+                  {po.supplierName.trim().charAt(0).toUpperCase() || "#"}
+                </span>
+                <div className="grow">
+                  <bdi className="sc-strong sc-one-line">{po.supplierName}</bdi>
+                  {supplier?.phone ? (
+                    <span className="sc-sub-line">
+                      <bdi dir="ltr">{supplier.phone}</bdi>
+                    </span>
+                  ) : null}
+                </div>
+                {supplier?.phone ? (
+                  <a
+                    className="sc-btn is-icon sc-pu-print-off"
+                    href={`tel:${supplier.phone}`}
+                    aria-label={ar ? "اتصل بالمورّد" : "Call supplier"}
+                    title={ar ? "اتصل بالمورّد" : "Call supplier"}
                   >
-                    <Pencil className="size-4" aria-hidden="true" />
-                    {t("Edit PO")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void submit()}
-                    disabled={saving || refreshing}
-                    className="sc-po-btn is-primary"
-                  >
-                    <Send className="size-4 rtl:-scale-x-100" aria-hidden="true" />
-                    {t("Submit for approval")}
-                  </button>
-                </>
+                    <Phone aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
+              {supplier?.email ? (
+                <a className="sc-od-email" href={`mailto:${supplier.email}`} title={supplier.email}>
+                  <bdi>{supplier.email}</bdi>
+                </a>
               ) : null}
-
-              {po.status === "pending_approval" && isAdmin ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void runLifecycle("reject")}
-                    disabled={saving || refreshing}
-                    className="sc-po-btn is-danger"
-                  >
-                    {t("Reject")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void runLifecycle("approve")}
-                    disabled={saving || refreshing}
-                    className="sc-po-btn is-primary"
-                  >
-                    <Check className="size-4" aria-hidden="true" />
-                    {t("Approve PO")}
-                  </button>
-                </>
-              ) : null}
-
-              {po.status === "approved" && isAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => void runLifecycle("issue")}
-                  disabled={saving || refreshing}
-                  className="sc-po-btn is-primary"
-                >
-                  <Truck className="size-4 rtl:-scale-x-100" aria-hidden="true" />
-                  {t("Issue PO")}
-                </button>
-              ) : null}
-
-              {po.status === "rejected" && isAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => void runLifecycle("reopen")}
-                  disabled={saving || refreshing}
-                  className="sc-po-btn"
-                >
-                  {t("Reopen draft")}
-                </button>
-              ) : null}
-
-              {canReceive ? (
-                <button
-                  type="button"
-                  disabled={saving || refreshing}
-                  onClick={() => navigate(`/dashboard/receiving-scan/${po.id}`)}
-                  className="sc-po-btn"
-                >
-                  <ScanLine className="size-4" aria-hidden="true" />
-                  {lang === "ar" ? "امسح واستلم" : "Scan & receive"}
-                </button>
-              ) : null}
-
-              {canReceive ? (
-                <button
-                  type="button"
-                  disabled={saving || refreshing}
-                  onClick={() => navigate(`/dashboard/receiving/${po.id}`)}
-                  className="sc-po-btn is-primary"
-                >
-                  <PackageCheck className="size-4" aria-hidden="true" />
-                  {t("Receive PO")}
-                </button>
-              ) : null}
-
-              {isAdmin && po.status === "received" ? (
-                <button
-                  type="button"
-                  onClick={() => void runLifecycle("close")}
-                  disabled={saving || refreshing}
-                  className="sc-po-btn is-primary"
-                >
-                  {t("Close PO")}
-                </button>
-              ) : null}
-            </div>
+            </RecordCard>
+            <RecordCard title={ar ? "تفاصيل الأمر" : "Order details"}>
+              <RecordFacts
+                facts={[
+                  [
+                    t("Expected delivery"),
+                    <span key="expected" className={overdue ? "sc-bad" : undefined}>
+                      {po.expectedAt ? formatDateTime(po.expectedAt, lang) : "—"}
+                      {overdue ? ` · ${t("Overdue")}` : ""}
+                    </span>,
+                  ],
+                  [t("Store / Warehouse"), <bdi key="place">{po.locationName}</bdi>],
+                  [
+                    t("Currency / FX"),
+                    <bdi key="fx" dir="ltr">
+                      {po.currency} · {po.exchangeRate.toLocaleString("en-US")}
+                    </bdi>,
+                  ],
+                  [t("Created date"), formatDate(po.createdAt, lang)],
+                  [t("Approved date"), po.approvedAt ? formatDate(po.approvedAt, lang) : "—"],
+                  [t("Issued date"), po.orderedAt ? formatDate(po.orderedAt, lang) : "—"],
+                ]}
+              />
+            </RecordCard>
+            <RecordTimeline title={t("PO timeline")} events={events} />
           </div>
         </div>
-      </header>
-
-      {po.rejectionReason ? (
-        <div className="sc-po-notice" data-tone="danger">
-          <p>
-            <b>{t("Rejection reason:")}</b> {po.rejectionReason}
-          </p>
-        </div>
+      </RecordPage>
+      {asking ? (
+        <ReasonDialog
+          title={
+            asking === "reject"
+              ? ar
+                ? `رفض ${po.poNumber}`
+                : `Reject ${po.poNumber}`
+              : ar
+                ? `إلغاء ${po.poNumber}`
+                : `Cancel ${po.poNumber}`
+          }
+          confirmLabel={t(asking === "reject" ? "Reject" : "Cancel PO")}
+          busy={saving}
+          onClose={() => setAsking(null)}
+          onConfirm={(reason) => void runLifecycle(asking, reason)}
+        />
       ) : null}
-
-      {po.cancellationReason ? (
-        <div className="sc-po-notice" data-tone="neutral">
-          <p>
-            <b>{t("Cancellation reason:")}</b> {po.cancellationReason}
-          </p>
-        </div>
-      ) : null}
-
-      <div className="sc-po-layout">
-        <div className="sc-po-main">
-          <section className="sc-po-card" aria-labelledby="po-items-title">
-            <div className="sc-po-card-head">
-              <div>
-                <h2 id="po-items-title" className="sc-po-card-title">
-                  {t("Purchase order items")}
-                  <span className="sc-po-count">{po.items.length}</span>
-                </h2>
-                <p className="sc-po-card-sub">
-                  {t("Ordered quantity, received quantity, remaining quantity and unit cost")}
-                </p>
-              </div>
-            </div>
-
-            <div className="sc-po-progress">
-              <div className="sc-po-progress-text">
-                <span className="sc-po-progress-label">{t("Receiving progress")}</span>
-                <span className="sc-po-progress-figures">
-                  {isAr ? (
-                    <>
-                      تم استلام <b className="sc-po-num">{po.receivedUnits}</b> من{" "}
-                      <b className="sc-po-num">{po.expectedUnits}</b> وحدة
-                      <span aria-hidden="true" className="sc-po-sep" />
-                      المتبقي <b className="sc-po-num">{po.remainingUnits}</b>
-                    </>
-                  ) : (
-                    <>
-                      <b className="sc-po-num">{po.receivedUnits}</b> of{" "}
-                      <b className="sc-po-num">{po.expectedUnits}</b> units received
-                      <span aria-hidden="true" className="sc-po-sep" />
-                      <b className="sc-po-num">{po.remainingUnits}</b> remaining
-                    </>
-                  )}
-                </span>
-              </div>
-              <div
-                className="sc-po-bar"
-                role="progressbar"
-                aria-label={t("Receiving progress")}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={progress}
-              >
-                <span style={{ inlineSize: `${progress}%` }} />
-              </div>
-              <span className="sc-po-progress-pct sc-po-num">{progress}%</span>
-            </div>
-
-            <ul className="sc-po-item-cards" aria-label={t("Purchase order items")}>
-              {po.items.map((item) => (
-                <li key={item.id} className="sc-po-item-card">
-                  <div className="sc-po-item-name">{item.title}</div>
-                  <div className="sc-po-item-sku">{item.sku || t("No SKU")}</div>
-                  <dl className="sc-po-item-qty">
-                    <div>
-                      <dt>{t("Ordered")}</dt>
-                      <dd className="sc-po-num">
-                        {item.expectedQuantity}
-                        {item.freeQuantity > 0 ? (
-                        <span className="sc-po-free">
-                          {isAr ? `منها ${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
-                        </span>
-                      ) : null}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("Received")}</dt>
-                      <dd className="sc-po-num">{item.approvedReceivedQuantity}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("Remaining")}</dt>
-                      <dd className="sc-po-num">{item.remainingQuantity}</dd>
-                    </div>
-                  </dl>
-                  <div className="sc-po-item-cost">
-                    <span>
-                      {t("Unit cost")}{" "}
-                      <bdi dir="ltr" className="sc-po-num">
-                        {money(item.unitCost, po.currency)}
-                      </bdi>
-                    </span>
-                    <span className="sc-po-num sc-po-strong">
-                      {money(item.unitCost * (item.expectedQuantity - item.freeQuantity), po.currency)}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="sc-po-table-wrap">
-              <table className="sc-po-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t("Item")}</th>
-                    <th scope="col">{t("SKU")}</th>
-                    <th scope="col" className="is-num">{t("Ordered qty")}</th>
-                    <th scope="col" className="is-num">{t("Received qty")}</th>
-                    <th scope="col" className="is-num">{t("Remaining")}</th>
-                    <th scope="col" className="is-num">{t("Unit cost")}</th>
-                    <th scope="col" className="is-num">{isAr ? "إجمالي السطر" : "Line total"}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {po.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="sc-po-strong">{item.title}</td>
-                      <td className="sc-po-muted">{item.sku || dash}</td>
-                      <td className="is-num">
-                        {item.expectedQuantity}
-                        {item.freeQuantity > 0 ? (
-                        <span className="sc-po-free">
-                          {isAr ? `منها ${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
-                        </span>
-                      ) : null}
-                      </td>
-                      <td className="is-num" data-positive={item.approvedReceivedQuantity > 0 || undefined}>
-                        {item.approvedReceivedQuantity}
-                      </td>
-                      <td className="is-num">{item.remainingQuantity}</td>
-                      <td className="is-num">{money(item.unitCost, po.currency)}</td>
-                      <td className="is-num sc-po-strong">
-                        {money(item.unitCost * (item.expectedQuantity - item.freeQuantity), po.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {!po.items.length ? (
-              <p className="sc-po-empty">{isAr ? "لا توجد أصناف في أمر الشراء." : "This purchase order has no items."}</p>
-            ) : null}
-
-            <div className="sc-po-summary">
-              <div className="sc-po-notes">
-                {po.notes ? (
-                  <>
-                    <div className="sc-po-label">{t("Notes")}</div>
-                    <p>{po.notes}</p>
-                  </>
-                ) : null}
-              </div>
-              <div className="sc-po-sum">
-                <SummaryRow label={t("Subtotal")} value={money(po.subtotal, po.currency)} />
-                <SummaryRow
-                  label={t("Discount")}
-                  value={po.discountAmount > 0 ? `−${money(po.discountAmount, po.currency)}` : money(0, po.currency)}
-                />
-                <SummaryRow label={t("VAT / Tax")} value={money(po.taxAmount, po.currency)} />
-                <SummaryRow label={t("Shipping")} value={money(po.shippingAmount, po.currency)} />
-                <SummaryRow label={t("Final total")} value={money(po.grandTotal, po.currency)} strong />
-              </div>
-            </div>
-          </section>
-
-          <section className="sc-po-card" aria-labelledby="po-docs-title">
-            <div className="sc-po-card-head is-split">
-              <div>
-                <h2 id="po-docs-title" className="sc-po-card-title">
-                  {t("Documents & attachments")}
-                </h2>
-                <p className="sc-po-card-sub">{t("PO, supplier invoice and packing-list files.")}</p>
-              </div>
-              <div className="sc-po-upload">
-                <select
-                  aria-label={t("Attachment type")}
-                  disabled={saving || refreshing}
-                  value={attachmentType}
-                  onChange={(event) => setAttachmentType(event.target.value as typeof attachmentType)}
-                  className="sc-po-select"
-                >
-                  <option value="purchase_order">{t("Purchase order")}</option>
-                  <option value="supplier_invoice">{t("Supplier invoice")}</option>
-                  <option value="packing_list">{t("Packing list")}</option>
-                  <option value="other">{t("Other")}</option>
-                </select>
-                <label className="sc-po-btn" data-disabled={busy || undefined}>
-                  <Upload className="size-4" aria-hidden="true" />
-                  {t("Upload file")}
-                  <input
-                    type="file"
-                    className="sr-only"
-                    accept={PROCUREMENT_ATTACHMENT_ACCEPT}
-                    disabled={saving || refreshing}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] ?? null;
-                      void uploadAttachment(file);
-                      event.currentTarget.value = "";
-                    }}
-                  />
-                </label>
-              </div>
-            </div>
-            <ul className="sc-po-files">
-              {attachments.map((attachment) => (
-                <li key={attachment.id} className="sc-po-file">
-                  <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <a
-                      href={attachment.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="sc-po-file-name"
-                    >
-                      {attachment.fileName}
-                    </a>
-                    <div className="sc-po-file-meta">
-                      {ATTACHMENT_TYPES[attachment.attachmentType]
-                        ? ATTACHMENT_TYPES[attachment.attachmentType][isAr ? "ar" : "en"]
-                        : humanize(attachment.attachmentType)}
-                      {attachment.sizeBytes != null ? (
-                        <>
-                          <span aria-hidden="true" className="sc-po-sep" />
-                          <bdi dir="ltr" className="sc-po-num">{Math.ceil(attachment.sizeBytes / 1024)} KB</bdi>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      disabled={saving || refreshing}
-                      onClick={() => void removeAttachment(attachment)}
-                      className="sc-po-btn is-quiet-danger is-compact"
-                    >
-                      {t("Delete")}
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            {!attachments.length ? (
-              <div className="sc-po-empty">
-                {t("No documents uploaded yet.")}{" "}
-                <span className="sc-po-muted">
-                  {isAr
-                    ? "اختر نوع الملف ثم ارفع ملف PDF أو صورة."
-                    : "Choose a type, then upload a PDF or an image."}
-                </span>
-              </div>
-            ) : null}
-          </section>
-        </div>
-
-        <aside className="sc-po-side">
-          <section className="sc-po-card" aria-labelledby="po-details-title">
-            <div className="sc-po-card-head">
-              <h2 id="po-details-title" className="sc-po-card-title">
-                {isAr ? "تفاصيل الطلب" : "Order details"}
-              </h2>
-            </div>
-            <dl className="sc-po-dl">
-              <DetailRow label={t("Supplier")}>
-                <bdi className="sc-po-strong">{po.supplierName}</bdi>
-                {supplier?.phone ? (
-                  <span className="sc-po-dl-extra">
-                    <bdi dir="ltr">{supplier.phone}</bdi>
-                  </span>
-                ) : null}
-                {supplier?.email ? (
-                  <span className="sc-po-dl-extra">
-                    <bdi dir="ltr">{supplier.email}</bdi>
-                  </span>
-                ) : null}
-              </DetailRow>
-              <DetailRow label={t("Store / Warehouse")}>{po.locationName}</DetailRow>
-              <DetailRow label={t("Currency / FX")}>
-                <span className="sc-po-num">
-                  {po.currency} <span aria-hidden="true" className="sc-po-sep" /> {po.exchangeRate.toLocaleString()}
-                </span>
-              </DetailRow>
-              <DetailRow label={t("Created date")}>{formatDateTime(po.createdAt, lang)}</DetailRow>
-              <DetailRow label={t("Expected delivery")}>
-                {po.expectedAt ? formatDateTime(po.expectedAt, lang) : dash}
-              </DetailRow>
-              <DetailRow label={t("Approved date")}>
-                {po.approvedAt ? formatDateTime(po.approvedAt, lang) : dash}
-              </DetailRow>
-              <DetailRow label={t("Issued date")}>
-                {po.orderedAt ? formatDateTime(po.orderedAt, lang) : dash}
-              </DetailRow>
-            </dl>
-          </section>
-
-          <section className="sc-po-card" aria-labelledby="po-timeline-title">
-            <div className="sc-po-card-head">
-              <div>
-                <h2 id="po-timeline-title" className="sc-po-card-title">
-                  {t("PO timeline")}
-                </h2>
-                <p className="sc-po-card-sub">{t("Immutable procurement audit events.")}</p>
-              </div>
-            </div>
-            {events.length ? (
-              <ol className="sc-po-timeline">
-                {events.map((event) => (
-                  <li key={event.id}>
-                    <span className="sc-po-timeline-dot" aria-hidden="true" />
-                    <div className="sc-po-timeline-title">{humanize(event.type)}</div>
-                    <time className="sc-po-timeline-time" dateTime={event.createdAt}>
-                      {formatDateTime(event.createdAt, lang)}
-                    </time>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="sc-po-empty">{t("No audit events yet.")}</div>
-            )}
-          </section>
-        </aside>
-      </div>
-    </div>
+    </>
   );
 }

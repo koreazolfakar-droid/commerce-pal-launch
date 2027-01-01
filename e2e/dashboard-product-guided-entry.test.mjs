@@ -35,7 +35,8 @@ const between = (from, to) => {
   return form.slice(start, end);
 };
 const mainColumn = between("pf-column pf-column-main", "pf-column pf-column-side");
-const detailSections = between("pf-card pf-group pf-group-details", "pf-column pf-column-side");
+const foldedSections = form.slice(form.indexOf("{showKindPanel ? ("), form.indexOf("pf-card pf-group pf-group-details"));
+const detailSections = between("pf-card pf-group pf-group-details", "pf-card pf-group pf-group-listing");
 const sideColumn = between("pf-column pf-column-side", "</fieldset>");
 const listingSections = between("pf-card pf-group pf-group-listing", "</fieldset>");
 const inOrder = (source, ids) => {
@@ -47,17 +48,17 @@ const inOrder = (source, ids) => {
   }
 };
 
-test("photos and basic information lead the main column; price, stock and payment lead the side one", () => {
-  inOrder(mainColumn, ['id="product-media"', 'id="product-information"', "<ProductDescriptionFields", "pf-group-details"]);
-  inOrder(sideColumn, ["{commercePanels}", 'id="product-publishing"', "pf-group-listing"]);
+test("the name, photos, price and stock lead the main column; the checklist leads the side one", () => {
+  inOrder(mainColumn, ['data-testid="product-ai-start"', 'id="product-information"', 'id="product-media"', "{commercePanels}", "<ProductDescriptionFields", "pf-group-details", "pf-group-listing"]);
+  inOrder(sideColumn, ["<ProductReviewStrip", 'id="product-publishing"', "<ProductStoreCard", "{paymentCard}"]);
   assert.ok(form.indexOf('id="product-pricing"') > 0);
   assert.ok(form.indexOf('id="product-inventory"') > form.indexOf('id="product-pricing"'), "inventory follows pricing");
   assert.ok(form.indexOf('data-testid="store-payment-methods"') > form.indexOf('id="product-inventory"'), "payment follows inventory");
   assert.equal(form.split("{commercePanels}").length - 1, 1, "price and stock render once, on every screen size");
   const commerce = form.slice(form.indexOf("const commercePanels = "), form.indexOf('data-testid="store-payment-methods"'));
   assert.doesNotMatch(commerce, /\{typeField\}/, "the type is not repeated beside stock");
-  const information = form.slice(form.indexOf('id="product-information"'), form.indexOf("<ProductDescriptionFields"));
-  inOrder(information, ['label={t("Title")}', "{typeField}", 'label={t("Brand")}', 'label={t("Category")}']);
+  const information = form.slice(form.indexOf('id="product-information"'), form.indexOf('id="product-media"'));
+  inOrder(information, ['label={ar ? "اسم المنتج" : "Title"}', "{typeField}", 'label={t("Brand")}', 'label={t("Category")}']);
   assert.equal(form.split("{typeField}").length - 1, 1, "one type field, right after the name");
 });
 
@@ -67,17 +68,20 @@ test("the save bar ends the form, after every section and outside the columns", 
 });
 
 test("every advanced section is kept, grouped by what it describes", () => {
+  inOrder(foldedSections, [
+    'id="product-kind"', 'id="product-variants"', 'id="product-specifications"',
+    'id="product-description-panel"', 'id="product-seo"',
+  ]);
   inOrder(detailSections, [
-    'id="product-kind"', 'id="product-specifications"', 'id="product-measurements"', "<ProductMeasurementsRow",
-    'id="product-variants"', 'id="product-condition"', 'id="product-warranty"',
+    'id="product-measurements"', "<ProductMeasurementsRow", 'id="product-condition"', 'id="product-warranty"',
   ]);
   inOrder(listingSections, [
-    'id="product-collections"', 'id="product-organization"', 'id="product-seo"', 'id="product-shipping"', 'id="product-advanced"',
+    'id="product-collections"', 'id="product-organization"', 'id="product-shipping"', 'id="product-advanced"',
   ]);
 });
 
 test("a save error inside a folded section opens it first", () => {
-  assert.match(form, /const section = field\?\.closest\("details"\);\s+if \(section\) section\.open = true;\s+field\?\.focus\(\)/);
+  assert.match(form, /const section = field\?\.closest\("details"\);\s+if \(section\) section\.open = true;\s+openAround\([^;]+;\s+focusField\(field\)/);
   assert.match(form, /if \(target instanceof HTMLDetailsElement\) target\.open = true;\s+return target;/);
   assert.equal(form.split('revealSection("product-variants")').length - 1, 2);
   assert.match(form, /revealSection\("product-kind"\)/);

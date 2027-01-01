@@ -4,7 +4,9 @@ import type { DashboardLanguage } from "@/dashboard/lib/format";
 const PAYMENT_METHODS: Record<string, Record<DashboardLanguage, string>> = {
   cash: { en: "Cash", ar: "نقداً" },
   card: { en: "Card", ar: "بطاقة" },
+  cash_on_delivery: { en: "Cash on delivery", ar: "الدفع عند الاستلام" },
   whish: { en: "Whish", ar: "Whish" },
+  whish_money: { en: "Whish", ar: "Whish" },
   transfer: { en: "Transfer", ar: "تحويل" },
 };
 
@@ -34,6 +36,15 @@ export function orderSourceLabel(value: string | null | undefined, lang: Dashboa
 /** Counter sales without a name are stored as "Walk-in customer". */
 export function customerNameLabel(name: string, lang: DashboardLanguage) {
   return name === "Walk-in customer" && lang === "ar" ? "زبون مباشر" : name;
+}
+
+/** "3 طلبات قبل" / "3 earlier orders", or nothing for a first order. */
+export function earlierOrders(count: number | null, ar: boolean) {
+  if (!count) return "";
+  if (!ar) return `${count} earlier ${count === 1 ? "order" : "orders"}`;
+  if (count === 1) return "طلب قبل";
+  if (count === 2) return "طلبين قبل";
+  return `${count} ${count <= 10 ? "طلبات" : "طلب"} قبل`;
 }
 
 /** Direction of a name typed by staff: a Latin supplier in an Arabic list, or the other way round. */

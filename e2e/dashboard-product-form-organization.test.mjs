@@ -27,7 +27,7 @@ test("product setup map organizes fourteen existing and new jump targets into fo
   const form = await read("../src/dashboard/pages/ProductFormPage.tsx");
   const jump = form.slice(form.indexOf("const jumpToSection = "), form.indexOf("const refreshLists = "));
   assert.match(jump, /target\.scrollIntoView\(/);
-  assert.match(jump, /target\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(jump, /focusSection\(target\)/);
 });
 
 test("product map progress is transparent and not treated as a publishing gate", async () => {

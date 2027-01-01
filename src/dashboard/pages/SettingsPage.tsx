@@ -1,12 +1,20 @@
-import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import { useLanguage } from "@/dashboard/i18n";
-import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
-import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { AlertCircle, ExternalLink, ImageUp, Loader2, RefreshCw, Save, UploadCloud } from "lucide-react";
 import "@/dashboard/styles/settings.css";
+import { ExternalLink, Loader2, RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import { BrandColorPicker } from "@/dashboard/components/BrandColorPicker";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill from "@/dashboard/components/page/Pill";
+import {
+  SettingsError,
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSkeleton,
+} from "@/dashboard/components/settings/SettingsParts";
+import SettingsShell, {
+  settingsPlaceLabel,
+  type SettingsSection,
+} from "@/dashboard/components/settings/SettingsShell";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import { getDashboardRole, type DashboardRole } from "@/dashboard/data/catalog";
 import {
@@ -15,10 +23,21 @@ import {
   uploadDashboardStoreLogo,
   type DashboardSiteSettings,
 } from "@/dashboard/data/settings";
+import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { useLanguage } from "@/dashboard/i18n";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import { confirmDashboardDiscard } from "@/dashboard/lib/unsavedChanges";
 import { SITE_URL } from "@/lib/storeConfig";
-import { BrandColorPicker } from "@/dashboard/components/BrandColorPicker";
 
-type Tab = "identity" | "contact" | "social" | "delivery";
+/** "" is the plain address: phones show the list there, wide screens the first section. */
+const SECTIONS: readonly (SettingsSection | "")[] = [
+  "",
+  "identity",
+  "contact",
+  "social",
+  "delivery",
+];
 
 const EMPTY: DashboardSiteSettings = {
   siteName: "",
@@ -41,8 +60,11 @@ const EMPTY: DashboardSiteSettings = {
   deliveryFee: "2.00",
 };
 
+/** An input under its own small name, or named by the row it stands in. */
 function Field({
+  id: givenId,
   label,
+  named = true,
   value,
   onChange,
   placeholder,
@@ -52,7 +74,10 @@ function Field({
   help,
   className = "",
 }: {
+  id?: string;
   label: string;
+  /** False where the row already says it: the name is then for screen readers. */
+  named?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -62,18 +87,21 @@ function Field({
   help?: string;
   className?: string;
 }) {
-  const { t } = useLanguage();
-  const id = useId();
+  const ownId = useId();
+  const id = givenId ?? ownId;
   return (
     <div className={`sc-set-field ${className}`}>
-      <label htmlFor={id} className="sc-set-label">
-        {t(label)}
-      </label>
+      {givenId ? null : (
+        <label htmlFor={id} className={named ? undefined : "sr-only"}>
+          {label}
+        </label>
+      )}
       <input
         id={id}
         type={type}
         value={value}
         dir={dir}
+        inputMode={type === "number" ? "decimal" : undefined}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         disabled={disabled}
@@ -89,56 +117,12 @@ function Field({
   );
 }
 
-/** One titled group of fields: its explanation beside the inputs on wide screens. */
-function Group({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="sc-set-group">
-      <div>
-        <h3 className="sc-set-group-title">{title}</h3>
-        {description ? <p className="sc-set-group-desc">{description}</p> : null}
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-/** The single form shown for the selected section. */
-function Panel({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  const { t } = useLanguage();
-  return (
-    <section className="sc-set-panel" aria-labelledby="settings-section-title">
-      <div className="sc-set-panel-head">
-        <div>
-          <h2 id="settings-section-title" className="sc-set-panel-title">
-            {t(title)}
-          </h2>
-          {subtitle ? <p className="sc-set-panel-desc">{t(subtitle)}</p> : null}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export default function SettingsPage() {
   const { t, lang } = useLanguage();
-  const [tab, setTab] = useState<Tab>("identity");
+  const ar = lang === "ar";
+  const L = (en: string, arabic: string) => (ar ? arabic : en);
+  const [section] = useDashboardQueryState<SettingsSection | "">("section", "", SECTIONS);
+  const tab: SettingsSection = section || "identity";
   const [settings, setSettings] = useState<DashboardSiteSettings>(EMPTY);
   const [saved, setSaved] = useState<DashboardSiteSettings>(EMPTY);
   const [role, setRole] = useState<DashboardRole | null>(null);
@@ -205,7 +189,16 @@ export default function SettingsPage() {
     setSettings((current) => ({ ...current, [key]: value }));
   };
 
+  const nothingToDo = () => toast.info(L("There is nothing to save yet.", "ما في تعديلات لحفظها."));
+  const undo = () => {
+    if (operationLock.current || refreshing) return;
+    if (!dirty) return nothingToDo();
+    setSettings(saved);
+    setPendingLogo(null);
+  };
+
   const save = async () => {
+    if (loaded && !dirty) return nothingToDo();
     if (!loaded || !settingsDirty || pendingLogo || operationLock.current || refreshing) return;
     operationLock.current = true;
     setSaving(true);
@@ -216,7 +209,8 @@ export default function SettingsPage() {
       setSaved(next);
       toast.success("Store settings saved.");
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Saving settings failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "Saving settings failed.");
     } finally {
       operationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -234,7 +228,8 @@ export default function SettingsPage() {
       setPendingLogo(null);
       toast.success("Logo uploaded. Save changes to publish it.");
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Logo upload failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "Logo upload failed.");
       // Keep the prepared file available so a failed upload can be retried.
     } finally {
       operationLock.current = false;
@@ -254,541 +249,453 @@ export default function SettingsPage() {
         transparent: true,
         defaultFit: "contain" as const,
       };
-      const edited = typeof source === "string"
-        ? await imageEditor.editUrl(source, options)
-        : await imageEditor.editFile(source, options);
+      const edited =
+        typeof source === "string"
+          ? await imageEditor.editUrl(source, options)
+          : await imageEditor.editFile(source, options);
       if (mounted.current && edited) setPendingLogo(edited);
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Logo editor failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "Logo editor failed.");
     } finally {
       operationLock.current = false;
       if (mounted.current) setEditingLogo(false);
     }
   };
 
-  const ar = lang === "ar";
-  const L = (en: string, arabic: string) => (ar ? arabic : en);
+  const viewStore = () => window.open(SITE_URL, "_blank", "noopener,noreferrer");
+  const shell = {
+    place: tab,
+    list: !section,
+    eyebrow: "System / Live configuration",
+    title: "Settings",
+    actions: (
+      <>
+        <MoreMenu
+          label={L("More actions", "إجراءات إضافية")}
+          triggerClassName="sc-btn is-icon is-ghost"
+          items={[
+            {
+              key: "refresh",
+              label: t("Refresh"),
+              icon: RefreshCw,
+              disabled: loading || busy,
+              onSelect: () => void load(true),
+            },
+          ]}
+        />
+        <button type="button" onClick={viewStore} className="dashboard-button">
+          <ExternalLink aria-hidden="true" />
+          <span>{t("View store")}</span>
+        </button>
+      </>
+    ),
+    listFoot: (
+      <>
+        <button type="button" className="sc-btn is-ghost" onClick={viewStore}>
+          <ExternalLink aria-hidden="true" /> {t("View store")}
+        </button>
+        <button
+          type="button"
+          className="sc-btn is-ghost"
+          disabled={loading || busy}
+          onClick={() => void load(true)}
+        >
+          <RefreshCw aria-hidden="true" className={refreshing ? "animate-spin" : undefined} />
+          {t("Refresh")}
+        </button>
+      </>
+    ),
+  };
 
-  if (loading) {
+  if (loading)
     return (
-      <div className="sc-set" role="status" aria-label={lang === "ar" ? "جارٍ تحميل الإعدادات" : "Loading settings"}>
-        <div className="sc-set-panel">
-          <div className="sc-set-panel-head">
-            <div>
-              <div className="sc-set-skeleton" style={{ width: "30%" }} />
-              <div className="sc-set-skeleton is-short" />
-            </div>
-          </div>
-          <div className="sc-set-panel-body grid min-h-[360px] content-start gap-5">
-            {[0, 1, 2].map((row) => (
-              <div key={row}>
-                <div className="sc-set-skeleton" style={{ width: "20%" }} />
-                <div className="sc-set-skeleton is-short" style={{ width: "70%", height: "2.5rem", borderRadius: "0.5rem" }} />
-              </div>
-            ))}
-          </div>
+      <SettingsShell {...shell} busy>
+        <div className="sc-set-form">
+          <SettingsSkeleton label={L("Loading settings", "جارٍ تحميل الإعدادات")} />
         </div>
-      </div>
+      </SettingsShell>
     );
-  }
 
-  if (!loaded) {
+  if (!loaded)
     return (
-      <div className="sc-set">
-        <div role="alert" className="sc-set-panel">
-          <div className="sc-set-empty is-error">
-            <AlertCircle className="sc-set-error-icon" aria-hidden="true" />
-            <h1 className="text-base font-semibold text-foreground">{t("Settings")}</h1>
-            <strong>{L("Settings could not be loaded.", "تعذّر تحميل الإعدادات.")}</strong>
-            <p className="break-words">{loadError}</p>
-            <button type="button" onClick={() => void load(false)} className="dashboard-button mt-4">{t("Retry")}</button>
-          </div>
+      <SettingsShell {...shell} list={false}>
+        <div className="sc-set-form">
+          <SettingsError
+            title={L("Settings could not be loaded.", "تعذّر تحميل الإعدادات.")}
+            text={localizeMessage(loadError)}
+            onRetry={() => void load(false)}
+          />
         </div>
-      </div>
+      </SettingsShell>
     );
-  }
 
-  const tabs: Array<{ id: Tab; label: string; short: string; hint: string }> = [
-    {
-      id: "identity",
-      label: L("Store identity", "هوية المتجر"),
-      short: L("Identity", "الهوية"),
-      hint: L("Name, logo, tagline and color", "الاسم والشعار والشعار النصي واللون"),
-    },
-    {
-      id: "contact",
-      label: t("Contact & WhatsApp"),
-      short: L("Contact", "التواصل"),
-      hint: L("WhatsApp, phone, email, address", "واتساب والهاتف والبريد والعنوان"),
-    },
-    {
-      id: "social",
-      label: t("Social media"),
-      short: L("Social", "الحسابات"),
-      hint: L("Links in the storefront footer", "روابط أسفل المتجر"),
-    },
-    {
-      id: "delivery",
-      label: L("Delivery", "التوصيل"),
-      short: L("Delivery", "التوصيل"),
-      hint: L("Default delivery fee", "رسوم التوصيل الافتراضية"),
-    },
-  ];
   const deliveryFree = Number(settings.deliveryFee || 0) === 0;
+  const hasLogo = Boolean(settings.logoUrl || pendingLogo);
+  const storedOnly = L(
+    "Kept here only: the store does not show it yet.",
+    "محفوظ هون بس، المتجر ما بيعرضه بعد.",
+  );
 
   return (
-    <div className="sc-set" aria-busy={busy}>
+    <SettingsShell {...shell} busy={busy}>
       {imageEditor.dialog}
-      <PageHeader
-        eyebrow="System / Live configuration"
-        title="Settings"
-        description={L(
-          "Store name, logo, contact details and delivery settings.",
-          "اسم المتجر والشعار وبيانات التواصل وإعدادات التوصيل.",
-        )}
-      >
-        <button
-          type="button"
-          onClick={() => void load(true)}
-          disabled={busy}
-          className="dashboard-button"
-        >
-          <RefreshCw className="size-3.5" /> {t("Refresh")}
-        </button>
-        <button
-          type="button"
-          onClick={() => window.open(SITE_URL, "_blank", "noopener,noreferrer")}
-          className="dashboard-button"
-        >
-          <ExternalLink className="size-3.5" /> {t("View store")}
-        </button>
-      </PageHeader>
+      <fieldset disabled={busy} className="sc-set-form">
+        <h2 className="sr-only">{settingsPlaceLabel(tab, ar)}</h2>
+        {loadError ? (
+          <div role="alert" className="sc-set-notice is-warn">
+            <p>
+              {L(
+                "Refresh failed. Your last successfully loaded settings are still shown.",
+                "تعذّر التحديث. ما زالت إعداداتك المعروضة محفوظة من آخر تحميل ناجح.",
+              )}
+            </p>
+            <p>{localizeMessage(loadError)}</p>
+          </div>
+        ) : null}
+        {refreshing ? (
+          <p role="status" className="sr-only">
+            {t("Loading…")}
+          </p>
+        ) : null}
 
-      {loadError && (
-        <div role="alert" className="sc-set-notice is-warn">
-          <p>{lang === "ar" ? "تعذّر التحديث. ما زالت إعداداتك المعروضة محفوظة من آخر تحميل ناجح." : "Refresh failed. Your last successfully loaded settings are still shown."}</p>
-          <p className="break-words">{loadError}</p>
-        </div>
-      )}
-      {refreshing && <p role="status" className="mb-3 text-xs text-muted-foreground">{t("Loading…")}</p>}
-
-      <fieldset disabled={busy} className="sc-set-layout">
-        <nav className="sc-set-nav" aria-label={L("Settings sections", "أقسام الإعدادات")}>
-          <ul className="sc-set-nav-list">
-            {tabs.map((item) => (
-              <li key={item.id}>
+        {tab === "identity" ? (
+          <>
+            <SettingsRow
+              label={L("Logo", "الشعار")}
+              hint={L("Shown at the top and bottom of the store", "بيظهر فوق المتجر وبأسفله")}
+            >
+              <div className="sc-set-logo">
+                <span className="sc-set-logo-frame">
+                  <img
+                    src={settings.logoUrl || "/logo.svg"}
+                    alt={
+                      settings.logoUrl
+                        ? settings.siteName || L("Store logo", "شعار المتجر")
+                        : t("Default storefront logo")
+                    }
+                  />
+                </span>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  className="hidden"
+                  aria-label={L("Upload a logo", "رفع شعار")}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    event.currentTarget.value = "";
+                    if (!file) return;
+                    void editLogo(file);
+                  }}
+                />
                 <button
                   type="button"
-                  onClick={() => setTab(item.id)}
-                  aria-pressed={tab === item.id}
-                  aria-label={item.label}
-                  className="sc-set-nav-item"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={busy}
+                  className="sc-btn"
                 >
-                  <span className="sc-set-nav-full">{item.label}</span>
-                  <span className="sc-set-nav-short" aria-hidden="true">
-                    {item.short}
-                  </span>
-                  <span className="sc-set-nav-hint">{item.hint}</span>
+                  {uploading ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Upload aria-hidden="true" />
+                  )}
+                  {L("Upload a logo", "رفع شعار")}
                 </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <div className="min-w-0">
-          {tab === "identity" ? (
-            <Panel
-              title={L("Store identity", "هوية المتجر")}
-              subtitle={t(
-                "Your store name and logo appear in the storefront header and footer.",
-              )}
-            >
-              <Group
-                title={t("Store logo")}
-                description={L(
-                  "JPG, PNG, WebP or AVIF. A transparent background works best.",
-                  "JPG أو PNG أو WebP أو AVIF. الخلفية الشفافة أفضل.",
-                )}
-              >
-                <div className="sc-set-logo">
-                  <div className="sc-set-logo-frame">
-                    {settings.logoUrl ? (
-                      <img
-                        src={settings.logoUrl}
-                        alt={settings.siteName || "Store logo"}
-                      />
-                    ) : (
-                      <div className="text-center">
-                        <ImageUp className="mx-auto size-6" aria-hidden="true" />
-                        <div className="mt-1 text-[12px] leading-tight">{t("Default storefront logo")}</div>
-                      </div>
-                    )}
-                  </div>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    className="hidden"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] ?? null;
-                      event.currentTarget.value = "";
-                      if (!file) return;
-                      void editLogo(file);
+                {hasLogo ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const source = pendingLogo ?? settings.logoUrl;
+                      if (!source) return;
+                      void editLogo(source);
                     }}
-                  />
-                  <div className="sc-set-logo-actions">
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      disabled={busy}
-                      className="sc-set-btn"
-                    >
-                      {uploading ? (
-                        <Loader2 className="animate-spin" />
-                      ) : (
-                        <UploadCloud />
-                      )}
-                      {L("Upload", "رفع")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const source = pendingLogo ?? settings.logoUrl;
-                        if (!source) return;
-                        void editLogo(source);
-                      }}
-                      disabled={(!settings.logoUrl && !pendingLogo) || busy}
-                      className="sc-set-btn"
-                    >
-                      {L("Adjust", "تعديل")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPendingLogo(null);
-                        update("logoUrl", "");
-                      }}
-                      disabled={(!settings.logoUrl && !pendingLogo) || busy}
-                      className="sc-set-btn is-quiet"
-                    >
-                      {t("Use default")}
-                    </button>
-                  </div>
-                </div>
-                {pendingLogo ? (
-                  <div className="sc-set-pending" role="status">
-                    <p className="text-[13px] text-foreground">
-                      {lang === "ar" ? "الشعار جاهز للرفع. أكّد رفعه أو ألغِه من قسم هوية المتجر قبل حفظ الإعدادات." : "Logo ready to upload. Confirm its upload or cancel it in Store identity before saving settings."}
-                    </p>
-                    <ImageOptimizationPreview
-                      files={[pendingLogo]}
-                      resolution="1080"
-                      title={t("Store logo compression preview")}
-                      compact
-                    />
-                    <div className="sc-set-pending-actions">
-                      <button
-                        type="button"
-                        onClick={() => setPendingLogo(null)}
-                        disabled={busy}
-                        className="sc-set-btn"
-                      >
-                        {L("Cancel", "إلغاء")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void uploadLogo(pendingLogo)}
-                        disabled={busy}
-                        className="sc-set-btn is-primary"
-                      >
-                        {t("Confirm & upload")}
-                      </button>
-                    </div>
-                  </div>
+                    disabled={busy}
+                    className="sc-btn"
+                  >
+                    {L("Adjust", "تعديل")}
+                  </button>
                 ) : null}
-              </Group>
-
-              <Group
-                title={L("Name and tagline", "الاسم والشعار النصي")}
-                description={L(
-                  "Shown in the header, browser tab and shared links.",
-                  "يظهر في أعلى المتجر وعنوان المتصفح والروابط المشاركة.",
-                )}
-              >
-                <div className="sc-set-fields is-two">
-                  <Field
-                    className="is-wide"
-                    label={t("Store name")}
-                    value={settings.siteName}
-                    onChange={(value) => update("siteName", value)}
-                    placeholder={t("Space Call")}
-                  />
-                  <Field
-                    label={t("Tagline — English")}
-                    value={settings.taglineEn}
-                    onChange={(value) => update("taglineEn", value)}
-                  />
-                  <Field
-                    label={t("Tagline — Arabic")}
-                    value={settings.taglineAr}
-                    onChange={(value) => update("taglineAr", value)}
-                    dir="rtl"
-                  />
-                </div>
-              </Group>
-
-              <Group
-                title={L("Brand color", "لون العلامة")}
-                description={L(
-                  "Used for buttons, links and active states on the storefront.",
-                  "يُستخدم للأزرار والروابط والعناصر النشطة في المتجر.",
-                )}
-              >
-                <BrandColorPicker
-                  value={settings.brandColor}
-                  onChange={(value) => update("brandColor", value)}
-                  arabic={lang === "ar"}
-                />
-              </Group>
-
-              <Group
-                title={L("Domain", "النطاق")}
-                description={L(
-                  "Set in deployment, not here.",
-                  "يُضبط عند النشر وليس من هنا.",
-                )}
-              >
-                <div className="sc-set-field">
-                  <span className="sc-set-label">{t("Production domain:").replace(/:$/, "")}</span>
-                  <div className="sc-set-readonly">
-                    <bdi dir="ltr">{SITE_URL}</bdi>
-                  </div>
-                  <span className="sc-set-help">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingLogo(null);
+                    update("logoUrl", "");
+                  }}
+                  disabled={!hasLogo || busy}
+                  className="sc-btn is-ghost"
+                >
+                  {t("Use default")}
+                </button>
+                <span className="sc-set-help">
+                  {L("PNG, JPG, WebP or AVIF", "PNG أو JPG أو WebP أو AVIF")}
+                </span>
+              </div>
+              {pendingLogo ? (
+                <div className="sc-set-pending" role="status">
+                  <p>
                     {L(
-                      "The domain is part of the deployment configuration and can't be edited from the dashboard.",
-                      "النطاق جزء من إعدادات النشر ولا يمكن تعديله من لوحة التحكم.",
+                      "Logo ready to upload. Confirm its upload or cancel it in Store identity before saving settings.",
+                      "الشعار جاهز للرفع. أكّد رفعه أو ألغِه من قسم هوية المتجر قبل حفظ الإعدادات.",
                     )}
-                  </span>
+                  </p>
+                  <ImageOptimizationPreview
+                    files={[pendingLogo]}
+                    resolution="1080"
+                    title={t("Store logo compression preview")}
+                    compact
+                  />
+                  <div className="sc-set-pending-actions">
+                    <button
+                      type="button"
+                      onClick={() => setPendingLogo(null)}
+                      disabled={busy}
+                      className="sc-btn"
+                    >
+                      {L("Cancel", "إلغاء")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void uploadLogo(pendingLogo)}
+                      disabled={busy}
+                      className="sc-btn is-primary"
+                    >
+                      {uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                      {t("Confirm & upload")}
+                    </button>
+                  </div>
                 </div>
-              </Group>
-            </Panel>
-          ) : null}
+              ) : null}
+            </SettingsRow>
 
-          {tab === "contact" ? (
-            <Panel
-              title={t("Contact & WhatsApp")}
-              subtitle={t(
-                "WhatsApp appears on the contact page and at checkout.",
+            <SettingsRow label={t("Store name")} htmlFor="settings-store-name">
+              <div className="sc-set-name">
+                <Field
+                  id="settings-store-name"
+                  label={t("Store name")}
+                  value={settings.siteName}
+                  onChange={(value) => update("siteName", value)}
+                  placeholder="Space Call"
+                />
+                <p
+                  className="sc-set-help"
+                  title={L(
+                    "The domain is part of the deployment configuration and can't be edited from the dashboard.",
+                    "النطاق جزء من إعدادات النشر ولا يمكن تعديله من لوحة التحكم.",
+                  )}
+                >
+                  {L("Domain, set at deployment", "النطاق، بيتحدد عند النشر")}
+                  <bdi dir="ltr">{SITE_URL.replace(/^https?:\/\//, "")}</bdi>
+                </p>
+              </div>
+            </SettingsRow>
+
+            <SettingsRow
+              label={L("Tagline", "الشعار النصي")}
+              hint={L(
+                "A short line under the name, in Arabic and English",
+                "سطر قصير تحت الاسم، بالعربي والإنكليزي",
               )}
             >
-              <Group
-                title={L("Messaging and phone", "المراسلة والهاتف")}
-                description={L(
-                  "Customers reach you here from the contact page and checkout.",
-                  "يتواصل معك العملاء من هنا عبر صفحة التواصل والدفع.",
-                )}
-              >
-                <div className="sc-set-fields is-two">
-                  <Field
-                    label={t("WhatsApp number")}
-                    value={settings.whatsappNumber}
-                    onChange={(value) => update("whatsappNumber", value)}
-                    placeholder="961..."
-                    dir="ltr"
-                    help={L(
-                      "Country code first, digits only, e.g. 96170123456.",
-                      "رمز الدولة أولًا وأرقام فقط، مثل 96170123456.",
-                    )}
-                  />
-                  <Field
-                    label={t("Store phone")}
-                    value={settings.storePhone}
-                    onChange={(value) => update("storePhone", value)}
-                    dir="ltr"
-                  />
-                </div>
-              </Group>
-              <Group
-                title={L("Email", "البريد الإلكتروني")}
-                description={L(
-                  "Store email for general contact, support email for order help.",
-                  "بريد المتجر للتواصل العام، وبريد الدعم للمساعدة في الطلبات.",
-                )}
-              >
-                <div className="sc-set-fields is-two">
-                  <Field
-                    label={t("Store email")}
-                    value={settings.storeEmail}
-                    onChange={(value) => update("storeEmail", value)}
-                    type="email"
-                    dir="ltr"
-                  />
-                  <Field
-                    label={t("Support email")}
-                    value={settings.supportEmail}
-                    onChange={(value) => update("supportEmail", value)}
-                    type="email"
-                    dir="ltr"
-                  />
-                </div>
-              </Group>
-              <Group
-                title={L("Address", "العنوان")}
-                description={L(
-                  "Shown on the contact page and invoices.",
-                  "يظهر في صفحة التواصل والفواتير.",
-                )}
-              >
-                <div className="sc-set-fields is-two">
-                  <Field
-                    className="is-wide"
-                    label={t("Address")}
-                    value={settings.addressLine}
-                    onChange={(value) => update("addressLine", value)}
-                  />
-                  <Field
-                    label={t("City")}
-                    value={settings.city}
-                    onChange={(value) => update("city", value)}
-                  />
-                  <Field
-                    label={t("Country code")}
-                    value={settings.countryCode}
-                    onChange={(value) => update("countryCode", value)}
-                    placeholder={t("LB")}
-                    dir="ltr"
-                    help={L("Two letters, e.g. LB.", "حرفان، مثل LB.")}
-                  />
-                </div>
-              </Group>
-            </Panel>
-          ) : null}
+              <div className="sc-set-pair">
+                <Field
+                  label={t("Tagline — Arabic")}
+                  named={false}
+                  value={settings.taglineAr}
+                  onChange={(value) => update("taglineAr", value)}
+                  placeholder={L("In Arabic", "بالعربي")}
+                  dir="rtl"
+                />
+                <Field
+                  label={t("Tagline — English")}
+                  named={false}
+                  value={settings.taglineEn}
+                  onChange={(value) => update("taglineEn", value)}
+                  placeholder={L("In English", "بالإنكليزي")}
+                  dir="ltr"
+                />
+              </div>
+            </SettingsRow>
 
-          {tab === "delivery" ? (
-            <Panel
-              title={t("Delivery pricing")}
-              subtitle={t(
-                "Charged on every order at checkout. Enter 0 for free delivery.",
+            <SettingsRow
+              label={L("Brand color", "لون الهوية")}
+              hint={L("For buttons and links in the store", "للأزرار والروابط بالمتجر")}
+            >
+              <BrandColorPicker
+                value={settings.brandColor}
+                onChange={(value) => update("brandColor", value)}
+                arabic={ar}
+              />
+            </SettingsRow>
+          </>
+        ) : null}
+
+        {tab === "contact" ? (
+          <>
+            <SettingsRow
+              label={t("WhatsApp number")}
+              htmlFor="settings-whatsapp"
+              hint={L(
+                "On the contact page and at checkout. Country code first, digits only, e.g. 96170123456.",
+                "بصفحة التواصل وعند الدفع. رمز البلد أولاً وأرقام بس، مثل 96170123456.",
               )}
             >
-              <Group
-                title={t("Default delivery fee")}
-                description={
-                  role === "admin"
-                    ? t(
-                        "The default is USD 2.00 per order. It applies to new orders; staff can still change delivery on an unpaid order.",
-                      )
-                    : t(
-                        "Only an admin with MFA or passkey step-up can change the global delivery fee. You can view the current fee, but editing is locked for your role.",
-                      )
+              <Field
+                id="settings-whatsapp"
+                label={t("WhatsApp number")}
+                type="tel"
+                value={settings.whatsappNumber}
+                onChange={(value) => update("whatsappNumber", value)}
+                placeholder="961..."
+                dir="ltr"
+              />
+            </SettingsRow>
+            <SettingsRow label={t("Store phone")} htmlFor="settings-store-phone" hint={storedOnly}>
+              <Field
+                id="settings-store-phone"
+                label={t("Store phone")}
+                type="tel"
+                value={settings.storePhone}
+                onChange={(value) => update("storePhone", value)}
+                dir="ltr"
+              />
+            </SettingsRow>
+            <SettingsRow label={L("Email", "البريد الإلكتروني")} hint={storedOnly}>
+              <div className="sc-set-pair">
+                <Field
+                  label={t("Store email")}
+                  value={settings.storeEmail}
+                  onChange={(value) => update("storeEmail", value)}
+                  type="email"
+                  dir="ltr"
+                />
+                <Field
+                  label={t("Support email")}
+                  value={settings.supportEmail}
+                  onChange={(value) => update("supportEmail", value)}
+                  type="email"
+                  dir="ltr"
+                />
+              </div>
+            </SettingsRow>
+            <SettingsRow label={t("Address")} hint={storedOnly}>
+              <div className="sc-set-pair">
+                <Field
+                  className="is-wide"
+                  label={L("Street and building", "الشارع والبناية")}
+                  value={settings.addressLine}
+                  onChange={(value) => update("addressLine", value)}
+                />
+                <Field
+                  label={t("City")}
+                  value={settings.city}
+                  onChange={(value) => update("city", value)}
+                />
+                <Field
+                  label={t("Country code")}
+                  value={settings.countryCode}
+                  onChange={(value) => update("countryCode", value)}
+                  placeholder="LB"
+                  dir="ltr"
+                  help={L("Two letters, e.g. LB.", "حرفان، مثل LB.")}
+                />
+              </div>
+            </SettingsRow>
+          </>
+        ) : null}
+
+        {tab === "social" ? (
+          <>
+            {(
+              [
+                ["instagramUrl", "Instagram", t("Instagram URL")],
+                ["facebookUrl", "Facebook", t("Facebook URL")],
+                ["xUrl", "X", t("X URL")],
+                ["youtubeUrl", "YouTube", t("YouTube URL")],
+                ["tiktokUrl", "TikTok", t("TikTok URL")],
+              ] as const
+            ).map(([key, name, label], index) => (
+              <SettingsRow
+                key={key}
+                label={name}
+                hint={
+                  key === "tiktokUrl"
+                    ? storedOnly
+                    : index === 0
+                      ? L(
+                          "An icon at the bottom of the store. Paste the whole link, or leave it empty to hide the icon.",
+                          "أيقونة بأسفل المتجر. الصق الرابط كامل، أو اتركه فاضي لتخفي الأيقونة.",
+                        )
+                      : undefined
                 }
               >
-                <div className="sc-set-fields is-two">
-                  <Field
-                    label={L("Fee per order (USD)", "الرسوم لكل طلب (دولار)")}
-                    value={settings.deliveryFee}
-                    onChange={(value) => update("deliveryFee", value)}
-                    type="number"
-                    dir="ltr"
-                    placeholder="2.00"
-                    disabled={role !== "admin"}
-                    help={L("Enter 0 for free delivery.", "أدخل 0 للتوصيل المجاني.")}
-                  />
-                  <div className="sc-set-field">
-                    <span className="sc-set-label">{L("Checkout shows", "يظهر عند الدفع")}</span>
-                    <div className="sc-set-readonly gap-2">
-                      <span className={`sc-set-dot ${deliveryFree ? "is-ok" : ""}`} aria-hidden="true" />
-                      {deliveryFree
-                        ? t("Free Delivery")
-                        : t("Paid Delivery")}
-                    </div>
-                    {role !== "admin" ? (
-                      <span className="sc-set-help">
-                        {L("Read-only for your role.", "للقراءة فقط لدورك.")}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </Group>
-            </Panel>
-          ) : null}
+                <Field
+                  label={label}
+                  named={false}
+                  type="url"
+                  value={settings[key]}
+                  onChange={(value) => update(key, value)}
+                  placeholder="https://"
+                  dir="ltr"
+                />
+              </SettingsRow>
+            ))}
+          </>
+        ) : null}
 
-          {tab === "social" ? (
-            <Panel
-              title={t("Social media")}
-              subtitle={t(
-                "Social links appear in the storefront footer.",
-              )}
+        {tab === "delivery" ? (
+          <>
+            <SettingsRow
+              label={L("Fee per order (USD)", "رسوم كل طلب (دولار)")}
+              htmlFor="settings-delivery-fee"
+              hint={
+                role === "admin"
+                  ? L(
+                      "Added to every new order at checkout. Staff can still change it on an unpaid order.",
+                      "بتنضاف على كل طلب جديد عند الدفع. وبيقدر الفريق يغيّرها على طلب مش مدفوع.",
+                    )
+                  : L(
+                      "Only an admin can change the delivery fee.",
+                      "بس المسؤول بيقدر يغيّر رسوم التوصيل.",
+                    )
+              }
             >
-              <Group
-                title={L("Profile links", "روابط الحسابات")}
-                description={L(
-                  "Paste the full address, starting with https://. Leave a field empty to hide that icon.",
-                  "الصق الرابط كاملًا يبدأ بـ https://. اترك الحقل فارغًا لإخفاء الأيقونة.",
-                )}
-              >
-                <div className="sc-set-fields is-two">
-                  <Field
-                    label={t("Instagram URL")}
-                    value={settings.instagramUrl}
-                    onChange={(value) => update("instagramUrl", value)}
-                    dir="ltr"
-                  />
-                  <Field
-                    label={t("Facebook URL")}
-                    value={settings.facebookUrl}
-                    onChange={(value) => update("facebookUrl", value)}
-                    dir="ltr"
-                  />
-                  <Field
-                    label={t("X URL")}
-                    value={settings.xUrl}
-                    onChange={(value) => update("xUrl", value)}
-                    dir="ltr"
-                  />
-                  <Field
-                    label={t("YouTube URL")}
-                    value={settings.youtubeUrl}
-                    onChange={(value) => update("youtubeUrl", value)}
-                    dir="ltr"
-                  />
-                  <Field
-                    label={t("TikTok URL")}
-                    value={settings.tiktokUrl}
-                    onChange={(value) => update("tiktokUrl", value)}
-                    dir="ltr"
-                  />
-                </div>
-              </Group>
-            </Panel>
-          ) : null}
-
-          <div className={`sc-set-savebar${dirty ? " is-dirty" : ""}`}>
-            <div className="sc-set-savebar-text" aria-live="polite">
-              <strong>
-                <span className={`sc-set-dot ${dirty ? "is-warn" : "is-ok"}`} aria-hidden="true" />
-                {dirty ? t("Unsaved changes") : L("All changes saved", "كل التغييرات محفوظة")}
-              </strong>
-              <span className={pendingLogo ? "is-important" : undefined}>
-                {pendingLogo
-                  ? L("Confirm or cancel the new logo first.", "أكّد الشعار الجديد أو ألغِه أولًا.")
-                  : t("Saved changes appear on the storefront after it reloads.")}
-              </span>
-            </div>
-            <div className="sc-set-savebar-actions">
-              <button
-                type="button"
-                onClick={() => void save()}
-                disabled={!settingsDirty || Boolean(pendingLogo) || busy}
-                className="dashboard-button dashboard-button-primary"
-              >
-                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{" "}
-                {t("Save changes")}
-              </button>
-            </div>
-          </div>
-        </div>
+              <Field
+                id="settings-delivery-fee"
+                className="is-short"
+                label={L("Fee per order (USD)", "رسوم كل طلب (دولار)")}
+                value={settings.deliveryFee}
+                onChange={(value) => update("deliveryFee", value)}
+                type="number"
+                dir="ltr"
+                placeholder="2.00"
+                disabled={role !== "admin"}
+                help={L("Enter 0 for free delivery.", "اكتب 0 ليصير التوصيل مجاني.")}
+              />
+            </SettingsRow>
+            <SettingsRow label={L("Checkout shows", "بيظهر عند الدفع")}>
+              <Pill tone={deliveryFree ? "good" : "neutral"}>
+                {deliveryFree ? t("Free Delivery") : t("Paid Delivery")}
+              </Pill>
+            </SettingsRow>
+          </>
+        ) : null}
       </fieldset>
-    </div>
+
+      <SettingsSaveBar
+        dirty={dirty}
+        saving={saving}
+        disabled={Boolean(pendingLogo) || busy}
+        note={
+          pendingLogo
+            ? L("Confirm or cancel the new logo first.", "أكّد الشعار الجديد أو ألغِه أولًا.")
+            : undefined
+        }
+        undoLabel={L("Undo", "تراجع")}
+        saveLabel={ar ? "حفظ" : t("Save changes")}
+        onUndo={undo}
+        onSave={() => void save()}
+      />
+    </SettingsShell>
   );
 }

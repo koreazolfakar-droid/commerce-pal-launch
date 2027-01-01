@@ -22,10 +22,11 @@ export function VariantOptionInput({
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
+  const open = active && suggestions.length > 0;
   return (
-    <div className="min-w-0">
-      <label className="block">
-        <span className="mb-1.5 block text-[11px] font-bold text-slate-600">{label}</span>
+    <div className="pv-option" data-open={open || undefined}>
+      <label className="pv-field">
+        <span>{label}</span>
         <input
           value={value}
           // An empty field follows the page, so the Arabic example reads right to left.
@@ -37,12 +38,11 @@ export function VariantOptionInput({
           }
           onFocus={onActivate}
           onChange={(event) => onChange(event.target.value)}
-          className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base outline-none focus:border-indigo-400"
         />
       </label>
-      {active && suggestions.length ? (
+      {open ? (
         <div
-          className="mt-2 flex flex-wrap gap-1.5"
+          className="pv-suggestions"
           role="group"
           aria-label={`${ar ? "قيم مقترحة: " : "Suggested values: "}${label}`}
         >
@@ -52,7 +52,6 @@ export function VariantOptionInput({
               type="button"
               aria-pressed={value === suggestion}
               onClick={() => onChange(suggestion)}
-              className="min-h-9 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-primary focus-visible:outline-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-primary/10"
             >
               <bdi>{suggestion}</bdi>
             </button>

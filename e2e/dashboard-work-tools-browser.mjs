@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 
 const { browser, context } = await createDashboardBrowser();
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
@@ -21,8 +22,8 @@ try {
   const summary = page.locator(".dashboard-stock-summary");
   await summary.locator("summary").click();
   await summary.getByText("Units on hand", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Switch to dark mode", exact: true }).click();
-  await page.getByRole("button", { name: "AR", exact: true }).click();
+  await toggleDashboardTheme(page);
+  await switchDashboardLanguage(page);
 
   await page.route("**/rpc/get_dashboard_home_snapshot", (route) =>
     route.fulfill({ status: 503, json: { message: "Test report unavailable" } }),

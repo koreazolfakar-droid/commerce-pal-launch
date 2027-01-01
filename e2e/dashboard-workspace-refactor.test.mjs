@@ -12,7 +12,8 @@ async function loadHelper(name) {
 }
 
 const { buildCategoryProductCounts, filterAndSortCategories } = await loadHelper("categoryWorkspace");
-const { integerOrZero, money, purchaseOrderProgress } = await loadHelper("receivingWorkspace");
+const { integerOrZero, isPurchaseOrderOverdue, money, purchaseOrderProgress, usuallyLateSuppliers } =
+  await loadHelper("receivingWorkspace");
 
 const phones = {
   id: "phones", name: "Phones", slug: "phones", description: "Mobile devices",
@@ -77,4 +78,26 @@ test("receiving currency formatting preserves the original locale and currency",
   assert.equal(money(1234.5), "$1,234.50");
   assert.equal(money(0), "$0.00");
   assert.equal(money(19.25, "EUR"), new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(19.25));
+});
+
+test("late orders and late suppliers come from real dates only", () => {
+  const due = "2026-01-10T00:00:00Z";
+  for (const [status, late] of [
+    ["ordered", true], ["partially_received", true], ["received", false], ["closed", false],
+    ["cancelled", false], ["rejected", false],
+  ]) assert.equal(isPurchaseOrderOverdue({ status, expectedAt: due }), late, status);
+  assert.equal(isPurchaseOrderOverdue({ status: "ordered", expectedAt: null }), false);
+
+  const orders = (supplier, done) => [
+    ...Array.from({ length: done }, (_, index) => ({
+      id: `${supplier}-${index}`, supplierId: supplier, supplierName: supplier, status: "received", expectedAt: due,
+    })),
+    { id: `${supplier}-open`, supplierId: supplier, supplierName: supplier, status: "ordered", expectedAt: due },
+  ];
+  const all = [...orders("slow", 3), ...orders("new", 2), ...orders("good", 3)];
+  const receipts = all.filter((po) => po.status === "received").map((po) => ({
+    purchaseOrderId: po.id, status: "approved",
+    receivedAt: po.supplierId === "good" ? "2026-01-09T00:00:00Z" : "2026-01-12T00:00:00Z",
+  }));
+  assert.deepEqual(usuallyLateSuppliers(all, receipts), ["slow"], "two late orders are not a habit yet");
 });

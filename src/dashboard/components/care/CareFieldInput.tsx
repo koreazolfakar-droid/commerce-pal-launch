@@ -3,8 +3,7 @@ import { useId } from "react";
 import { useCareText } from "@/dashboard/care/useCareText";
 import type { CareFieldDefinition, CareFieldOption } from "@/dashboard/data/care";
 
-export const careInputClass =
-  "mt-1 h-10 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-[13px] outline-none focus:border-indigo-400 aria-[invalid=true]:border-rose-500";
+export const careInputClass = "cr-input";
 
 function optionValue(option: CareFieldOption) {
   return typeof option === "string" ? option : option.value;
@@ -37,7 +36,7 @@ export function CareFieldInput({
     <>
       {label}
       {field.is_required ? (
-        <span className="text-rose-600" aria-hidden="true">
+        <span className="cr-required" aria-hidden="true">
           {" "}
           *
         </span>
@@ -127,18 +126,16 @@ export function CareFieldInput({
       const selected = Array.isArray(value) ? (value as string[]) : [];
       return (
         <fieldset className="min-w-0" aria-describedby={described}>
-          <legend className="text-[12px] font-semibold">{heading}</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <legend className="cr-label">{heading}</legend>
+          <div className="cr-choices">
             {field.options.map((option) => {
               const optionKey = optionValue(option);
               const checked = selected.includes(optionKey);
               return (
-                <label
-                  key={optionKey}
-                  className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[12px]"
-                >
+                <label key={optionKey} className="cr-choice">
                   <input
                     type="checkbox"
+                    className="sc-check"
                     checked={checked}
                     onChange={() =>
                       onChange(
@@ -154,10 +151,7 @@ export function CareFieldInput({
             })}
           </div>
           {error ? (
-            <p
-              id={errorId}
-              className="mt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
-            >
+            <p id={errorId} className="cr-error">
               {error}
             </p>
           ) : null}
@@ -181,12 +175,12 @@ export function CareFieldInput({
 
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-[12px] font-semibold">
+      <label htmlFor={id} className="cr-label">
         {heading}
       </label>
       {control}
       {error ? (
-        <p id={errorId} className="mt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+        <p id={errorId} className="cr-error">
           {error}
         </p>
       ) : null}

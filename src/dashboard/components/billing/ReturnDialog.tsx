@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Loader2, Minus, Plus } from "lucide-react";
 import { toast } from "@/dashboard/lib/toast";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
 import {
   billingErrorMessage,
   createPosReturn,
@@ -107,7 +107,8 @@ export function ReturnDialog({
   };
 
   return (
-    <DashboardModal
+    <Dialog
+      wide
       title={ar ? `إرجاع من ${invoice.number}` : `Return from ${invoice.number}`}
       subtitle={
         step === "items"
@@ -118,116 +119,18 @@ export function ReturnDialog({
             ? "كيف تُرجع المبلغ للزبون؟"
             : "How is the customer refunded?"
       }
+      busy={busy}
+      typed={selected.length > 0 || Boolean(reason)}
       onClose={onClose}
-      size="lg"
-    >
-      {step === "items" ? (
-        <div className="grid gap-4">
-          <ul className="divide-y divide-border rounded-xl border border-border">
-            {lines.map(({ line, available, openSerials, serialized, quantity, refund }) => (
-              <li key={line.id} className="grid gap-2 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-foreground">
-                      {line.title}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {ar ? "مباع" : "Sold"} {line.quantity} · {ar ? "متاح للإرجاع" : "Returnable"}{" "}
-                      {available} ·{" "}
-                      {formatMoney(line.allocatedTotal / line.quantity, invoice.currency)}{" "}
-                      {ar ? "للوحدة" : "each"}
-                    </div>
-                  </div>
-                  {!serialized ? (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={ar ? "إنقاص" : "Decrease"}
-                        disabled={quantity <= 0}
-                        onClick={() => setQuantity(line.id, quantity - 1, available)}
-                        className="grid size-10 place-items-center rounded-lg border border-border disabled:opacity-40"
-                      >
-                        <Minus className="size-4" />
-                      </button>
-                      <span
-                        className="w-8 text-center text-sm font-semibold tabular-nums"
-                        aria-live="polite"
-                      >
-                        {quantity}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={ar ? "زيادة" : "Increase"}
-                        disabled={quantity >= available}
-                        onClick={() => setQuantity(line.id, quantity + 1, available)}
-                        className="grid size-10 place-items-center rounded-lg border border-border disabled:opacity-40"
-                      >
-                        <Plus className="size-4" />
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-                {serialized ? (
-                  <div className="flex flex-wrap gap-2">
-                    {openSerials.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">
-                        {ar ? "كل الأجهزة أُرجعت." : "All devices returned."}
-                      </span>
-                    ) : (
-                      openSerials.map((serial) => {
-                        const checked = serials[line.id]?.includes(serial) ?? false;
-                        return (
-                          <label
-                            key={serial}
-                            className={`flex h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${checked ? "border-primary bg-primary/10" : "border-border"}`}
-                            dir="ltr"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleSerial(line.id, serial)}
-                            />
-                            {serial}
-                          </label>
-                        );
-                      })
-                    )}
-                  </div>
-                ) : null}
-                {quantity > 0 ? (
-                  <div className="text-end text-xs font-semibold tabular-nums text-foreground">
-                    {ar ? "المسترد" : "Refund"}: {formatMoney(refund, invoice.currency)}
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <label className="grid gap-1.5 text-sm font-medium text-foreground">
-            {ar ? "سبب الإرجاع" : "Reason"}
-            <input
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={500}
-              className="h-11 rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={restock}
-              onChange={(event) => setRestock(event.target.checked)}
-            />
-            {ar ? "أعد الأصناف إلى المخزون" : "Put the items back in stock"}
-          </label>
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-            <div className="text-sm">
-              <span className="text-muted-foreground">
-                {ar ? "إجمالي المسترد" : "Refund total"}{" "}
-              </span>
-              <span className="text-lg font-bold tabular-nums text-foreground">
+      footer={
+        step === "items" ? (
+          <>
+            <span className="me-auto self-center">
+              <span className="sc-muted">{ar ? "إجمالي المسترد" : "Refund total"} </span>
+              <strong className="font-semibold">
                 {formatMoney(refundTotal, invoice.currency)}
-              </span>
-            </div>
+              </strong>
+            </span>
             <button
               type="button"
               disabled={selected.length === 0 || reason.trim().length < 2}
@@ -235,27 +138,18 @@ export function ReturnDialog({
                 setTenders([]);
                 setStep("refund");
               }}
-              className="dashboard-button dashboard-button-primary h-11"
+              className="sc-btn is-tall is-primary"
             >
               {ar ? "متابعة" : "Continue"}
             </button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          <TenderEditor
-            amountDue={refundTotal}
-            settings={settings}
-            tenders={tenders}
-            onChange={setTenders}
-            mode="exact"
-            lang={lang}
-          />
-          <div className="flex justify-between gap-2 border-t border-border pt-4">
+          </>
+        ) : (
+          <>
             <button
               type="button"
+              disabled={busy}
               onClick={() => setStep("items")}
-              className="dashboard-button h-11"
+              className="sc-btn is-tall"
             >
               {ar ? "رجوع" : "Back"}
             </button>
@@ -263,14 +157,120 @@ export function ReturnDialog({
               type="button"
               disabled={busy || (refundTotal > 0 && !refundExact)}
               onClick={() => void submit()}
-              className="dashboard-button dashboard-button-primary h-11"
+              className="sc-btn is-tall is-primary"
             >
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
               {ar ? "تأكيد الإرجاع" : "Confirm return"}
             </button>
-          </div>
+          </>
+        )
+      }
+    >
+      {step === "items" ? (
+        <div className="grid gap-3">
+          <ul className="sc-lines !mt-0">
+            {lines.map(({ line, available, openSerials, serialized, quantity, refund }) => (
+              <li key={line.id} className="grid gap-2">
+                <div className="sc-side-row">
+                  <div className="grow">
+                    <span className="sc-strong block w-fit max-w-full" dir="auto">
+                      {line.title}
+                    </span>
+                    <span className="sc-sub-line">
+                      {ar ? "مباع" : "Sold"} {line.quantity} · {ar ? "متاح للإرجاع" : "Returnable"}{" "}
+                      {available} ·{" "}
+                      {formatMoney(line.allocatedTotal / line.quantity, invoice.currency)}{" "}
+                      {ar ? "للوحدة" : "each"}
+                    </span>
+                    {quantity > 0 ? (
+                      <span className="sc-sub-line">
+                        {ar ? "المسترد" : "Refund"}: {formatMoney(refund, invoice.currency)}
+                      </span>
+                    ) : null}
+                  </div>
+                  {!serialized ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={ar ? "إنقاص" : "Decrease"}
+                        disabled={quantity <= 0}
+                        onClick={() => setQuantity(line.id, quantity - 1, available)}
+                        className="sc-btn is-icon"
+                      >
+                        <Minus aria-hidden="true" />
+                      </button>
+                      <span className="sc-strong w-6 text-center tabular-nums" aria-live="polite">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={ar ? "زيادة" : "Increase"}
+                        disabled={quantity >= available}
+                        onClick={() => setQuantity(line.id, quantity + 1, available)}
+                        className="sc-btn is-icon"
+                      >
+                        <Plus aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+                {serialized ? (
+                  openSerials.length === 0 ? (
+                    <span className="sc-muted">
+                      {ar ? "كل الأجهزة أُرجعت." : "All devices returned."}
+                    </span>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {openSerials.map((serial) => (
+                        <label key={serial} className="sc-btn cursor-pointer" dir="ltr">
+                          <input
+                            type="checkbox"
+                            className="sc-check"
+                            checked={serials[line.id]?.includes(serial) ?? false}
+                            onChange={() => toggleSerial(line.id, serial)}
+                          />
+                          {serial}
+                        </label>
+                      ))}
+                    </div>
+                  )
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <label className="grid gap-1.5">
+            <span className="sc-ink2 text-[12.5px] font-medium">
+              {ar ? "سبب الإرجاع" : "Reason"}
+            </span>
+            <span className="sc-field">
+              <input
+                className="sc-field-input"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={500}
+              />
+            </span>
+          </label>
+          <label className="flex min-h-9 cursor-pointer items-center gap-2.5 max-lg:min-h-11">
+            <input
+              type="checkbox"
+              className="sc-check"
+              checked={restock}
+              onChange={(event) => setRestock(event.target.checked)}
+            />
+            {ar ? "أعد الأصناف إلى المخزون" : "Put the items back in stock"}
+          </label>
         </div>
+      ) : (
+        <TenderEditor
+          amountDue={refundTotal}
+          settings={settings}
+          tenders={tenders}
+          onChange={setTenders}
+          mode="exact"
+          lang={lang}
+        />
       )}
-    </DashboardModal>
+    </Dialog>
   );
 }

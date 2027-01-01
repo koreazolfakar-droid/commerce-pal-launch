@@ -12,6 +12,7 @@ import "@/dashboard/overview.css";
 import "@/dashboard/pro.css";
 import "@/dashboard/list-pages.css";
 import "@/dashboard/type-scale.css";
+import "@/dashboard/styles/pages.css";
 import { DashboardIdentityProvider } from "@/dashboard/contexts/DashboardIdentityContext";
 import { CareAccessProvider } from "@/dashboard/care/CareAccessContext";
 import { installDashboardNavigationGuard } from "@/dashboard/lib/unsavedChanges";
@@ -244,7 +245,7 @@ function DashboardLayout() {
         inert={mobileOpen ? true : undefined}
         className="dashboard-desktop-content min-h-screen min-h-[100dvh] min-w-0"
       >
-        <Header onMenu={() => setMobileOpen(true)} />
+        <Header />
         <DashboardConnectivity />
         {route !== "/dashboard/messages" && <DashboardChatAlerts />}
         <main
@@ -256,6 +257,7 @@ function DashboardLayout() {
           <DashboardErrorBoundary key={route}>
             <Suspense fallback={<DashboardRouteFallback />}>{content}</Suspense>
           </DashboardErrorBoundary>
+          {route !== "/dashboard/messages" && <DashboardSectionLinks part="related" />}
         </main>
         <MobileBottomNav onMore={() => setMobileOpen(true)} open={mobileOpen} />
       </div>

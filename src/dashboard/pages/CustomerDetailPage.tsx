@@ -1,73 +1,91 @@
-import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
-import { dashboardListHref } from "@/dashboard/lib/listContext";
-import { useLanguage } from "@/dashboard/i18n";
-import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
-import { ArrowLeft, Loader2, Lock, Save, ShieldAlert, Star } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
-import { useLocation } from "wouter";
+import BlockCustomerDialog from "@/dashboard/components/customers/BlockCustomerDialog";
+import {
+  BlockedPill,
+  CustomerAvatar,
+  CustomerField,
+  CustomerNote,
+  CustomerTagEditor,
+} from "@/dashboard/components/customers/CustomerParts";
+import { phoneLabel } from "@/dashboard/lib/customerProfile";
+import { StatusBadge } from "@/dashboard/components/orders/OrderListPresentation";
 import {
   getDashboardCustomer,
+  patchDashboardCustomer,
   updateDashboardCustomer,
   type DashboardCustomerDetail,
 } from "@/dashboard/data/customers";
-import { dashboardLocale, formatDateTime, formatMoney } from "@/dashboard/lib/format";
-import "@/dashboard/styles/messages-customer.css";
+import {
+  orderStatusLabel,
+  paymentStatusLabel,
+  type DashboardOrderStatus,
+  type DashboardPaymentStatus,
+} from "@/dashboard/data/orders";
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
+import { useLanguage } from "@/dashboard/i18n";
+import { formatDate, formatDateTime, formatMoney } from "@/dashboard/lib/format";
+import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import { Loader2, Lock, MessageCircle, Phone, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
+import "@/dashboard/styles/customers.css";
 
-function Panel({
+/** Orders shown before "show all". */
+const FIRST_ORDERS = 8;
+
+const EMPTY_FORM = {
+  name: "",
+  email: "",
+  city: "",
+  defaultAddress: "",
+  tags: [] as string[],
+  internalNotes: "",
+};
+type CustomerForm = typeof EMPTY_FORM;
+
+const formOf = (customer: DashboardCustomerDetail): CustomerForm => ({
+  name: customer.name,
+  email: customer.email ?? "",
+  city: customer.city ?? "",
+  defaultAddress: customer.defaultAddress ?? "",
+  tags: customer.tags,
+  internalNotes: customer.internalNotes ?? "",
+});
+const same = (left: string | string[], right: string | string[]) =>
+  JSON.stringify(left) === JSON.stringify(right);
+
+function Card({
+  id,
   title,
-  subtitle,
-  action,
+  note,
+  end,
   children,
 }: {
+  /** Its place in the phone's order: see customers.css. */
+  id: "orders" | "activity" | "status" | "contact" | "notes";
   title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
+  note?: string;
+  end?: ReactNode;
+  children: ReactNode;
 }) {
-  const { t } = useLanguage();
   return (
-    <section className="scc-panel">
-      <div className="scc-panel-head">
-        <div className="min-w-0">
-          <h2 className="scc-panel-title">{t(title)}</h2>
-          {subtitle ? <p className="scc-panel-sub">{t(subtitle)}</p> : null}
+    <section className="sc-box sc-customer-card" data-card={id}>
+      <header>
+        <div>
+          <h2>{title}</h2>
+          {note ? <p className="sc-muted">{note}</p> : null}
         </div>
-        {action}
-      </div>
+        {end}
+      </header>
       {children}
     </section>
   );
 }
 
-// Order and payment states shown as readable words instead of database values.
-const ORDER_STATUS_LABELS: Record<string, [string, string]> = {
-  new: ["New", "جديد"],
-  confirmed: ["Confirmed", "مؤكد"],
-  processing: ["Processing", "قيد التجهيز"],
-  ready: ["Ready", "جاهز"],
-  out_for_delivery: ["Out for delivery", "قيد التوصيل"],
-  delivered: ["Delivered", "تم التوصيل"],
-  done: ["Completed", "مكتمل"],
-  cancelled: ["Cancelled", "ملغى"],
-};
-const PAYMENT_STATUS_LABELS: Record<string, [string, string]> = {
-  pending: ["Payment pending", "الدفع معلّق"],
-  unpaid: ["Unpaid", "غير مدفوع"],
-  paid: ["Paid", "مدفوع"],
-  refunded: ["Refunded", "مسترد"],
-  partially_refunded: ["Partially refunded", "مسترد جزئياً"],
-};
-function statusTone(status: string) {
-  if (status === "delivered" || status === "done") return "success";
-  if (status === "cancelled") return "danger";
-  if (status === "new") return "attention";
-  return "neutral";
-}
-
 export default function CustomerDetailPage({ id }: { id: string }) {
   const { t, lang } = useLanguage();
-  const locale = dashboardLocale(lang);
+  const ar = lang === "ar";
   const requestVersion = useRef(0);
   const saveLock = useRef<string | null>(null);
   const activeCustomerId = useRef(id);
@@ -76,40 +94,24 @@ export default function CustomerDetailPage({ id }: { id: string }) {
   const [customer, setCustomer] = useState<DashboardCustomerDetail | null>(null);
   useDashboardRecordLabel(customer?.name);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"profile" | "vip" | "block" | null>(null);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    city: "",
-    defaultAddress: "",
-    tags: "",
-    internalNotes: "",
-    isVip: false,
-    isBlocked: false,
-  });
+  const [form, setForm] = useState<CustomerForm>(EMPTY_FORM);
+  const [confirmingBlock, setConfirmingBlock] = useState(false);
+  const [allOrders, setAllOrders] = useState(false);
 
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setLoading(true);
-    setSaving(false);
+    setSaving(null);
     setError("");
+    setAllOrders(false);
+    setConfirmingBlock(false);
     try {
       const next = await getDashboardCustomer(id);
       if (version !== requestVersion.current || activeCustomerId.current !== id) return;
       setCustomer(next);
-      if (next) {
-        setForm({
-          name: next.name,
-          email: next.email ?? "",
-          city: next.city ?? "",
-          defaultAddress: next.defaultAddress ?? "",
-          tags: next.tags.join(", "),
-          internalNotes: next.internalNotes ?? "",
-          isVip: next.isVip,
-          isBlocked: next.isBlocked,
-        });
-      }
+      if (next) setForm(formOf(next));
       setError("");
     } catch (cause) {
       if (version !== requestVersion.current || activeCustomerId.current !== id) return;
@@ -129,78 +131,105 @@ export default function CustomerDetailPage({ id }: { id: string }) {
 
   const dirty = useMemo(() => {
     if (!customer || customer.id !== id) return false;
-    return (
-      form.name !== customer.name ||
-      form.email !== (customer.email ?? "") ||
-      form.city !== (customer.city ?? "") ||
-      form.defaultAddress !== (customer.defaultAddress ?? "") ||
-      form.tags !== customer.tags.join(", ") ||
-      form.internalNotes !== (customer.internalNotes ?? "") ||
-      form.isVip !== customer.isVip ||
-      form.isBlocked !== customer.isBlocked
+    const saved = formOf(customer);
+    return (Object.keys(saved) as (keyof CustomerForm)[]).some(
+      (key) => !same(form[key], saved[key]),
     );
   }, [customer, form, id]);
   useDashboardUnsavedChanges(dirty);
+  const set =
+    <K extends keyof CustomerForm>(key: K) =>
+    (value: CustomerForm[K]) =>
+      setForm((current) => ({ ...current, [key]: value }));
+
+  /** Runs one save at a time and ignores the answer once another customer is open. */
+  const run = async (
+    kind: "profile" | "vip" | "block",
+    request: (customerId: string) => Promise<DashboardCustomerDetail | null>,
+    done: string,
+    apply: (next: DashboardCustomerDetail) => void,
+  ) => {
+    if (!customer || customer.id !== id || saveLock.current === id || loading) return;
+    const version = requestVersion.current;
+    const customerId = customer.id;
+    const current = () =>
+      version === requestVersion.current && activeCustomerId.current === customerId;
+    saveLock.current = customerId;
+    setSaving(kind);
+    try {
+      const next = await request(customerId);
+      if (!current()) return;
+      if (!next)
+        throw new Error(t("Customer save could not be confirmed. Your edits are retained."));
+      setCustomer(next);
+      apply(next);
+      toast.success(t(done));
+    } catch (cause) {
+      if (current())
+        toast.error(cause instanceof Error ? cause.message : t("Customer save failed."));
+    } finally {
+      if (saveLock.current === customerId) saveLock.current = null;
+      if (current()) setSaving(null);
+    }
+  };
 
   const save = async () => {
-    if (saveLock.current === id || loading || !dirty || !customer || customer.id !== id) return;
+    if (!dirty || !customer) return;
     if (form.name.trim().length < 2) {
       toast.error(t("Enter a valid customer name."));
       return;
     }
-    const version = requestVersion.current;
-    const customerId = customer.id;
-    saveLock.current = customerId;
-    setSaving(true);
-    try {
-      const next = await updateDashboardCustomer(customer.id, {
-        name: form.name,
-        email: form.email,
-        city: form.city,
-        defaultAddress: form.defaultAddress,
-        tags: form.tags
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        internalNotes: form.internalNotes,
-        isVip: form.isVip,
-        isBlocked: form.isBlocked,
-      });
-      if (version !== requestVersion.current || activeCustomerId.current !== customerId) return;
-      if (!next) throw new Error(t("Customer save could not be confirmed. Your edits are retained."));
-      setCustomer(next);
-      if (next) {
-        setForm({
-          name: next.name,
-          email: next.email ?? "",
-          city: next.city ?? "",
-          defaultAddress: next.defaultAddress ?? "",
-          tags: next.tags.join(", "),
-          internalNotes: next.internalNotes ?? "",
-          isVip: next.isVip,
-          isBlocked: next.isBlocked,
-        });
-      }
-      toast.success(t("Customer profile saved."));
-    } catch (cause) {
-      if (version === requestVersion.current && activeCustomerId.current === customerId) {
-        toast.error(cause instanceof Error ? cause.message : t("Customer save failed."));
-      }
-    } finally {
-      if (saveLock.current === customerId) saveLock.current = null;
-      if (version === requestVersion.current && activeCustomerId.current === customerId) setSaving(false);
-    }
+    await run(
+      "profile",
+      (customerId) =>
+        updateDashboardCustomer(customerId, {
+          ...form,
+          isVip: customer.isVip,
+          isBlocked: customer.isBlocked,
+        }),
+      "Customer profile saved.",
+      (next) => setForm(formOf(next)),
+    );
   };
 
-  const ar = lang === "ar";
+  /** VIP and blocked are saved at once; what is being typed stays as typed. */
+  const setMark = async (kind: "vip" | "block", on: boolean, done: string) => {
+    const before = customer ? formOf(customer) : EMPTY_FORM;
+    await run(
+      kind,
+      (customerId) =>
+        patchDashboardCustomer(customerId, () =>
+          kind === "vip" ? { isVip: on } : { isBlocked: on },
+        ),
+      done,
+      (next) => {
+        const saved = formOf(next);
+        setForm(
+          (current) =>
+            Object.fromEntries(
+              (Object.keys(saved) as (keyof CustomerForm)[]).map((key) => [
+                key,
+                same(current[key], before[key]) ? saved[key] : current[key],
+              ]),
+            ) as CustomerForm,
+        );
+      },
+    );
+    setConfirmingBlock(false);
+  };
+
   const backToList = () => navigate(dashboardListHref("/dashboard/customers"));
 
   if (loading && (!customer || customer.id !== id)) {
     return (
-      <div className="scc-page" aria-busy="true">
-        <div role="status" className="scc-loading">
-          <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
-          <span>{ar ? "جارٍ تحميل العميل…" : "Loading customer…"}</span>
+      <div className="sc-page sc-customer" aria-busy="true">
+        <span role="status" className="sr-only">
+          {ar ? "جارٍ تحميل العميل…" : "Loading customer…"}
+        </span>
+        <div aria-hidden="true" className="animate-pulse space-y-3.5">
+          <div className="h-12 w-72 max-w-full rounded-lg bg-muted" />
+          <div className="h-20 rounded-xl bg-muted" />
+          <div className="h-72 rounded-xl bg-muted" />
         </div>
       </div>
     );
@@ -208,286 +237,367 @@ export default function CustomerDetailPage({ id }: { id: string }) {
 
   if (!customer || customer.id !== id) {
     return (
-      <div className="scc-page">
-        <div className="scc-head">
-          <button type="button" onClick={backToList} className="scc-back" aria-label={t("Back to customers")} title={t("Back to customers")}>
-            <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="scc-panel scc-empty">
-          <div role={error ? "alert" : "status"} className="text-sm">
-            {error || t("Customer not found.")}
-          </div>
-          {error ? (
-            <button type="button" disabled={loading} onClick={() => void load()} className="dashboard-button mt-4">
-              {t("Retry")}
-            </button>
-          ) : (
-            <button type="button" onClick={backToList} className="dashboard-button mt-4">
+      <div className="sc-page sc-customer">
+        <div className="sc-box sc-empty">
+          <UserRound className="size-8" aria-hidden="true" />
+          <p role={error ? "alert" : "status"} className="sc-strong text-foreground">
+            {error ? localizeMessage(error, lang) : t("Customer not found.")}
+          </p>
+          <div className="sc-inline justify-center !gap-2">
+            {error ? (
+              <button
+                type="button"
+                className="sc-btn is-primary"
+                disabled={loading}
+                onClick={() => void load()}
+              >
+                {t("Retry")}
+              </button>
+            ) : null}
+            <button type="button" className="sc-btn" onClick={backToList}>
               {t("Back to customers")}
             </button>
-          )}
+          </div>
         </div>
       </div>
     );
   }
 
-  const money = (value: number, currency = "USD") => formatMoney(value, currency || "USD");
-  const tagList = form.tags
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-  const statusLabel = (labels: Record<string, [string, string]>, value: string) =>
-    labels[value]?.[ar ? 1 : 0] ?? value.replace(/_/g, " ");
+  const busy = saving !== null || loading;
+  const shownOrders = allOrders ? customer.orders : customer.orders.slice(0, FIRST_ORDERS);
+  const firstOrder = customer.orders.at(-1);
+  const saveButton = (
+    <button
+      type="button"
+      className="sc-btn is-primary"
+      disabled={!dirty || busy}
+      aria-busy={saving === "profile"}
+      onClick={() => void save()}
+    >
+      {saving === "profile" ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+      {t("Save changes")}
+    </button>
+  );
+  const activity = [
+    { key: "order", label: t("Last order"), at: customer.lastOrderAt },
+    {
+      key: "first",
+      label: ar ? "أول طلب" : "First order",
+      at: customer.orders.length > 1 ? firstOrder?.createdAt : null,
+    },
+    { key: "updated", label: ar ? "آخر تحديث للملف" : "Profile updated", at: customer.updatedAt },
+    {
+      key: "created",
+      label: ar ? "انضاف على العملاء" : "Added to customers",
+      at: customer.createdAt,
+    },
+  ].filter((entry): entry is { key: string; label: string; at: string } => Boolean(entry.at));
 
   return (
-    <div className="scc-page">
-      <header className="scc-head">
-        <button type="button" onClick={backToList} className="scc-back" aria-label={t("Back to customers")} title={t("Back to customers")}>
-          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
-        </button>
-        <div className="scc-head-main">
-          <div className="scc-title-row">
-            <h1 className="scc-title">{customer.name}</h1>
-            {customer.isVip ? (
-              <span className="scc-badge" data-tone="vip">
-                <Star className="size-3" aria-hidden="true" />
-                {t("VIP")}
-              </span>
-            ) : null}
-            {customer.isBlocked ? (
-              <span className="scc-badge" data-tone="danger">
-                <ShieldAlert className="size-3" aria-hidden="true" />
-                {t("Blocked")}
-              </span>
-            ) : null}
+    <div className="sc-page sc-customer">
+      <header className="sc-customer-head">
+        <CustomerAvatar name={customer.name} size={44} />
+        <div className="grow">
+          <div className="sc-customer-title">
+            <h1 className="dashboard-page-title" dir="auto">
+              <bdi>{customer.name}</bdi>
+            </h1>
+            {customer.isVip ? <span className="sc-pill sc-customer-tag">{t("VIP")}</span> : null}
+            {customer.isBlocked ? <BlockedPill /> : null}
           </div>
-          <p className="scc-subtitle">
-            <bdi dir="ltr">{customer.phone}</bdi>
-            <span aria-hidden="true" className="scc-sep" />
-            <span>
-              {ar ? "عميل منذ" : "Customer since"} {new Date(customer.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
-            </span>
+          <p className="sc-customer-sub">
+            <bdi dir="ltr">{phoneLabel(customer.phone)}</bdi>
+            {" · "}
+            {ar ? "عميل من" : "Customer since"} {formatDate(customer.createdAt, lang)}
             {customer.city ? (
               <>
-                <span aria-hidden="true" className="scc-sep" />
-                <span>{customer.city}</span>
+                {" · "}
+                <bdi>{customer.city}</bdi>
               </>
             ) : null}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={!dirty || saving || loading}
-          className="dashboard-button dashboard-button-primary scc-save"
-        >
-          {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
-          {t("Save changes")}
-        </button>
+        <div className="sc-customer-head-actions">
+          {dirty ? (
+            <span className="sc-muted sc-only-wide" role="status">
+              {t("Unsaved customer changes")}
+            </span>
+          ) : null}
+          {customer.customerUserId ? (
+            <button
+              type="button"
+              className="sc-btn is-icon"
+              aria-label={ar ? "فتح محادثة العميل" : "Open the customer's chat"}
+              title={ar ? "فتح محادثة العميل" : "Open the customer's chat"}
+              onClick={() =>
+                navigate(
+                  `/dashboard/messages?customer=${encodeURIComponent(customer.customerUserId!)}`,
+                )
+              }
+            >
+              <MessageCircle aria-hidden="true" />
+            </button>
+          ) : null}
+          <a
+            className="sc-btn is-icon"
+            href={`tel:${customer.phone}`}
+            aria-label={t("Call customer")}
+            title={t("Call customer")}
+          >
+            <Phone aria-hidden="true" />
+          </a>
+          <span className="sc-only-wide">{saveButton}</span>
+        </div>
       </header>
 
-      <dl className="scc-stats" aria-label={ar ? "ملخص العميل" : "Customer summary"}>
-        <div className="scc-stat">
+      <dl className="sc-figures" aria-label={ar ? "ملخص العميل" : "Customer summary"}>
+        <div className="sc-figure">
           <dt>{t("Orders")}</dt>
           <dd>{customer.totalOrders}</dd>
         </div>
-        <div className="scc-stat">
+        <div className="sc-figure">
           <dt>{t("Total spent")}</dt>
           <dd>
-            <bdi dir="ltr">{money(customer.totalSpent)}</bdi>
+            <bdi dir="ltr">{formatMoney(customer.totalSpent)}</bdi>
           </dd>
         </div>
-        <div className="scc-stat">
+        <div className="sc-figure">
           <dt>{ar ? "متوسط الطلب" : "Average order"}</dt>
           <dd>
-            {customer.totalOrders > 0 ? <bdi dir="ltr">{money(customer.totalSpent / customer.totalOrders)}</bdi> : <span className="scc-muted">—</span>}
-          </dd>
-        </div>
-        <div className="scc-stat">
-          <dt>{t("Last order")}</dt>
-          <dd>
-            {customer.lastOrderAt ? (
-              new Date(customer.lastOrderAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
+            {customer.totalOrders > 0 ? (
+              <bdi dir="ltr">{formatMoney(customer.totalSpent / customer.totalOrders)}</bdi>
             ) : (
-              <span className="scc-muted">{t("No orders")}</span>
+              "—"
             )}
           </dd>
+        </div>
+        <div className="sc-figure">
+          <dt>{t("Last order")}</dt>
+          <dd>{customer.lastOrderAt ? formatDate(customer.lastOrderAt, lang) : t("No orders")}</dd>
         </div>
       </dl>
 
-      <fieldset disabled={saving || loading} className="scc-layout">
-        <div className="scc-main">
-          <Panel
+      <fieldset disabled={busy} className="sc-customer-layout">
+        <div className="sc-customer-column">
+          <Card
+            id="orders"
             title={t("Order history")}
-            subtitle={t("Matched by normalized customer phone")}
-            action={customer.orders.length ? <span className="scc-count">{customer.orders.length}</span> : null}
+            note={t("Matched by normalized customer phone")}
+            end={
+              customer.orders.length ? (
+                <span className="sc-muted">{customer.orders.length}</span>
+              ) : null
+            }
           >
             {customer.orders.length ? (
-              <ul className="scc-orders">
-                {customer.orders.map((order) => (
-                  <li key={order.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/dashboard/orders/${order.id}`)}
-                      className="scc-order"
-                    >
-                      <span className="scc-order-main">
-                        <span className="scc-order-number">
-                          {t("Order #")} <bdi dir="ltr">{order.publicOrderNumber}</bdi>
+              <>
+                <ul className="sc-customer-orders">
+                  {shownOrders.map((order) => (
+                    <li key={order.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/orders/${order.id}`)}
+                        className="sc-customer-order-row"
+                      >
+                        <span className="sc-customer-order-name">
+                          <span className="sr-only">{t("Order #")}</span>
+                          <bdi dir="ltr" className="sc-strong">
+                            #{order.publicOrderNumber}
+                          </bdi>
+                          <span className="sc-sub-line">
+                            {formatDateTime(order.createdAt, lang)}
+                          </span>
                         </span>
-                        <span className="scc-order-date">
-                          {formatDateTime(order.createdAt, lang)}
+                        <span className="sc-customer-order-states">
+                          <StatusBadge
+                            status={orderStatusLabel(order.status as DashboardOrderStatus)}
+                          />
+                          <StatusBadge
+                            status={paymentStatusLabel(
+                              order.paymentStatus as DashboardPaymentStatus,
+                            )}
+                          />
                         </span>
-                      </span>
-                      <span className="scc-order-badges">
-                        <span className="scc-badge" data-tone={statusTone(order.status)}>{statusLabel(ORDER_STATUS_LABELS, order.status)}</span>
-                        <span className="scc-badge" data-tone={order.paymentStatus === "paid" ? "neutral" : order.paymentStatus === "refunded" ? "danger" : "attention"}>
-                          {statusLabel(PAYMENT_STATUS_LABELS, order.paymentStatus)}
-                        </span>
-                      </span>
-                      <span className="scc-order-total">
-                        <bdi dir="ltr">{money(order.total, order.currency)}</bdi>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        <bdi dir="ltr" className="sc-customer-order-total">
+                          {formatMoney(order.total, order.currency || "USD")}
+                        </bdi>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {shownOrders.length < customer.orders.length ? (
+                  <button
+                    type="button"
+                    className="sc-link sc-customer-all"
+                    onClick={() => setAllOrders(true)}
+                  >
+                    {ar
+                      ? `كل الطلبات (${customer.orders.length})`
+                      : `All orders (${customer.orders.length})`}
+                  </button>
+                ) : null}
+              </>
             ) : (
-              <div className="scc-empty-row">{t("No orders for this customer yet.")}</div>
+              <p className="sc-muted sc-customer-card-body">
+                {t("No orders for this customer yet.")}
+              </p>
             )}
-          </Panel>
+          </Card>
 
-          <Panel title={t("Customer information")} subtitle={t("Staff-managed profile data")}>
-            <div className="scc-form">
-              {[
-                ["Name", "name"],
-                ["Email", "email"],
-                ["City", "city"],
-                ["Address", "defaultAddress"],
-              ].map(([label, key]) => (
-                <label key={key} className={"scc-field" + (key === "defaultAddress" ? " is-wide" : "")}>
-                  <span className="scc-label">{t(label)}</span>
-                  <input
-                    type={key === "email" ? "email" : "text"}
-                    dir={key === "email" ? "ltr" : undefined}
-                    value={form[key as keyof typeof form] as string}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, [key]: event.target.value }))
-                    }
-                    className="scc-input"
-                  />
-                </label>
+          <Card id="activity" title={ar ? "النشاط" : "Activity"}>
+            <dl className="sc-customer-activity">
+              {activity.map((entry) => (
+                <div key={entry.key}>
+                  <dt>{entry.label}</dt>
+                  <dd>
+                    <time dateTime={entry.at}>{formatDateTime(entry.at, lang)}</time>
+                  </dd>
+                </div>
               ))}
-            </div>
-          </Panel>
+            </dl>
+          </Card>
+
+          <Card id="status" title={t("Customer status")}>
+            <ul className="sc-customer-marks">
+              <li>
+                <div className="grow">
+                  <span className="sc-strong">{t("VIP customer")}</span>
+                  <p className="sc-muted">{t("Use for priority service and segmentation.")}</p>
+                </div>
+                <button
+                  type="button"
+                  className="sc-btn"
+                  onClick={() =>
+                    void setMark(
+                      "vip",
+                      !customer.isVip,
+                      customer.isVip ? "Customer is no longer VIP." : "Customer marked as VIP.",
+                    )
+                  }
+                >
+                  {saving === "vip" ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : null}
+                  {customer.isVip
+                    ? ar
+                      ? "شيل التمييز"
+                      : "Remove VIP"
+                    : ar
+                      ? "خلّيه مميز"
+                      : "Make VIP"}
+                </button>
+              </li>
+              <li>
+                <div className="grow">
+                  <span className="sc-strong">{t("Block customer")}</span>
+                  <p className="sc-muted">{t("Flags this CRM record as restricted.")}</p>
+                </div>
+                {customer.isBlocked ? (
+                  <button
+                    type="button"
+                    className="sc-btn"
+                    onClick={() => void setMark("block", false, "Customer unblocked.")}
+                  >
+                    {saving === "block" ? (
+                      <Loader2 className="animate-spin" aria-hidden="true" />
+                    ) : null}
+                    {ar ? "رفع الحظر" : "Unblock"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="sc-btn is-danger"
+                    onClick={() => setConfirmingBlock(true)}
+                  >
+                    {ar ? "حظر" : "Block"}
+                  </button>
+                )}
+              </li>
+            </ul>
+          </Card>
         </div>
 
-        <aside className="scc-side">
-          <Panel title={t("Customer status")}>
-            <div className="scc-toggles">
-              <label className="scc-toggle">
-                <input
-                  type="checkbox"
-                  checked={form.isVip}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, isVip: event.target.checked }))
-                  }
-                />
-                <span>
-                  <span className="scc-toggle-title">
-                    <Star className="size-3.5" aria-hidden="true" /> {t("VIP customer")}
-                  </span>
-                  <span className="scc-toggle-help">{t("Use for priority service and segmentation.")}</span>
+        <div className="sc-customer-column">
+          <Card id="contact" title={t("Customer information")}>
+            <div className="sc-customer-card-body sc-customer-form">
+              <CustomerField label={t("Name")} wide value={form.name} onChange={set("name")} />
+              <div className="sc-customer-field is-wide">
+                <span className="sc-customer-field-name">{t("Phone")}</span>
+                <span className="sc-field sc-customer-locked" dir="ltr">
+                  <bdi dir="ltr">{phoneLabel(customer.phone)}</bdi>
+                  <Lock aria-hidden="true" />
                 </span>
-              </label>
-              <label className="scc-toggle" data-tone="danger">
-                <input
-                  type="checkbox"
-                  checked={form.isBlocked}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, isBlocked: event.target.checked }))
-                  }
-                />
-                <span>
-                  <span className="scc-toggle-title">
-                    <ShieldAlert className="size-3.5" aria-hidden="true" /> {t("Block customer")}
-                  </span>
-                  <span className="scc-toggle-help">{t("Flags this CRM record as restricted.")}</span>
-                </span>
-              </label>
-            </div>
-          </Panel>
-
-          <Panel title={t("Tags")}>
-            <div className="scc-panel-body">
-              <label className="scc-field">
-                <span className="sr-only">{t("Tags")}</span>
-                <input
-                  value={form.tags}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, tags: event.target.value }))
-                  }
-                  placeholder={t("VIP, Beirut, Wholesale")}
-                  className="scc-input"
-                />
-              </label>
-              <p className="scc-hint">{ar ? "افصل بين الوسوم بفاصلة." : "Separate tags with commas."}</p>
-              <div className="scc-tags">
-                {tagList.map((tag) => (
-                  <span key={tag} className="scc-tag">
-                    {tag}
-                  </span>
-                ))}
-                {!tagList.length ? <span className="scc-muted">{t("No tags yet.")}</span> : null}
+                <p className="sc-muted">
+                  {t("Phone identity is locked to protect order history.")}
+                </p>
               </div>
+              <CustomerField
+                label={t("Email")}
+                type="email"
+                ltr
+                wide
+                value={form.email}
+                onChange={set("email")}
+              />
+              <CustomerField label={t("City")} wide value={form.city} onChange={set("city")} />
+              <CustomerField
+                label={t("Address")}
+                wide
+                value={form.defaultAddress}
+                onChange={set("defaultAddress")}
+              />
             </div>
-          </Panel>
+          </Card>
 
-          <Panel title={t("Internal notes")} subtitle={ar ? "تظهر للموظفين فقط" : "Visible to staff only"}>
-            <div className="scc-panel-body">
-              <label className="scc-field">
-                <span className="sr-only">{t("Internal notes")}</span>
-                <textarea
-                  value={form.internalNotes}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, internalNotes: event.target.value }))
-                  }
-                  placeholder={ar ? "أضف ملاحظة عن هذا العميل" : "Add a note about this customer"}
-                  className="scc-input scc-textarea"
-                />
-              </label>
-            </div>
-          </Panel>
-
-          <Panel title={t("Identity")}>
-            <div className="scc-panel-body scc-identity">
-              <div className="scc-identity-row">
-                <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div className="min-w-0">
-                  <bdi dir="ltr" className="scc-identity-phone">{customer.phone}</bdi>
-                  <p className="scc-hint">{t("Phone identity is locked to protect order history.")}</p>
-                </div>
+          <Card id="notes" title={ar ? "الوسوم والملاحظات" : "Tags and notes"}>
+            <div className="sc-customer-card-body sc-customer-form">
+              <div className="sc-customer-field is-wide">
+                <span className="sc-customer-field-name">{t("Tags")}</span>
+                <CustomerTagEditor tags={form.tags} onChange={set("tags")} />
               </div>
-              <p className="scc-hint">
-                {ar
-                  ? "تبقى أرقام المنتجات والطلبات تلقائية حتى بعد أن يعدّل الموظفون هذا الملف."
-                  : t("Product and order metrics remain automatic even after staff edits this profile.")}
+              <CustomerNote
+                label={t("Internal notes")}
+                value={form.internalNotes}
+                onChange={set("internalNotes")}
+              />
+              <p className="sc-muted is-wide">
+                {ar ? "تظهر للموظفين فقط" : "Visible to staff only"}
               </p>
             </div>
-          </Panel>
-        </aside>
+          </Card>
+
+          <p className="sc-muted">
+            {ar
+              ? "أرقام الطلبات والإنفاق بتضل تلقائية حتى بعد تعديل الملف."
+              : t(
+                  "Product and order metrics remain automatic even after staff edits this profile.",
+                )}
+          </p>
+        </div>
       </fieldset>
 
       {dirty ? (
-        <div className="dashboard-save-bar scc-save-bar fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-3">
-          <span className="scc-save-dot" aria-hidden="true" />
-          <span className="scc-save-text">{t("Unsaved customer changes")}</span>
-          <button type="button" onClick={() => void save()} disabled={saving} className="dashboard-button dashboard-button-primary">
+        <div className="dashboard-save-bar sc-customer-savebar">
+          <span role="status">{t("Unsaved customer changes")}</span>
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={busy}
+            className="sc-btn is-primary"
+          >
+            {saving === "profile" ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {t("Save")}
           </button>
         </div>
       ) : null}
+
+      <BlockCustomerDialog
+        open={confirmingBlock}
+        name={customer.name}
+        pending={saving === "block"}
+        onClose={() => setConfirmingBlock(false)}
+        onConfirm={() => void setMark("block", true, "Customer blocked.")}
+      />
     </div>
   );
 }

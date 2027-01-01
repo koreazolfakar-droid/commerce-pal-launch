@@ -1,8 +1,9 @@
+import "@/dashboard/styles/shell.css";
 import { unavailableDashboardRoutes } from "@/dashboard/config/capabilities";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
-import { ArrowUpRight, Command, CornerDownLeft, Loader2, Search, X } from "lucide-react";
+import { Command, CornerDownLeft, Loader2, Search, X } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import { useCareAccess } from "@/dashboard/care/CareAccessContext";
@@ -19,7 +20,14 @@ import {
 type Result = Omit<WorkspaceSearchResult, "group"> & { group: string; translate?: boolean };
 const recentKey = "spacecall-recent-sections";
 
-export default function DashboardCommandCenter() {
+/** Opens the one command center from anywhere (the sidebar's search field). */
+export function openDashboardSearch() {
+  window.dispatchEvent(new CustomEvent("dashboard:open-search"));
+}
+
+export default function DashboardCommandCenter({
+  variant = "field",
+}: { variant?: "field" | "icon" } = {}) {
   const { t, lang } = useLanguage();
   const { role } = useDashboardIdentity();
   const { capabilities: careCapabilities } = useCareAccess();
@@ -79,8 +87,24 @@ export default function DashboardCommandCenter() {
         }
       }
     };
+    // A click on a search field is an explicit ask, so only a modal dialog
+    // (never the chat panel or the closing drawer) stops it.
+    const external = () => {
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not(#dashboard-sidebar-navigation)',
+        )
+      )
+        return;
+      setQuery("");
+      setOpen(true);
+    };
     window.addEventListener("keydown", keyboard);
-    return () => window.removeEventListener("keydown", keyboard);
+    window.addEventListener("dashboard:open-search", external);
+    return () => {
+      window.removeEventListener("keydown", keyboard);
+      window.removeEventListener("dashboard:open-search", external);
+    };
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -177,18 +201,23 @@ export default function DashboardCommandCenter() {
           setOpen(true);
         }}
         className="dashboard-command-trigger"
+        data-variant={variant}
         aria-label={t("Search workspace")}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Search className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-start text-xs sm:text-sm">
-          <span className="sm:hidden">{lang === "ar" ? "بحث" : "Search"}</span>
-          <span className="hidden sm:inline">{t("Search sections, products, orders…")}</span>
-        </span>
-        <kbd className="hidden items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] sm:flex">
-          <Command className="size-3" />K
-        </kbd>
+        <Search className={variant === "icon" ? "size-5 shrink-0" : "size-4 shrink-0"} />
+        {variant === "field" ? (
+          <>
+            <span className="min-w-0 flex-1 truncate text-start text-xs sm:text-sm">
+              <span className="sm:hidden">{lang === "ar" ? "بحث" : "Search"}</span>
+              <span className="hidden sm:inline">{t("Search sections, products, orders…")}</span>
+            </span>
+            <kbd className="hidden items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-xs sm:flex">
+              <Command className="size-3" />K
+            </kbd>
+          </>
+        ) : null}
       </button>
       {open &&
         createPortal(
@@ -207,26 +236,11 @@ export default function DashboardCommandCenter() {
               dir={lang === "ar" ? "rtl" : "ltr"}
               className="dashboard-theme-scope dashboard-command-dialog"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
-                <div>
-                  <h2 id={`${id}-title`} className="text-base font-bold">
-                    {t("Workspace command center")}
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("Find a record or move directly to your next task.")}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="dashboard-button"
-                  aria-label={t("Close search")}
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-              <div className="relative m-4">
-                <Search className="absolute start-3.5 top-4 size-4 text-muted-foreground" />
+              <h2 id={`${id}-title`} className="sr-only">
+                {t("Workspace command center")}
+              </h2>
+              <div className="dashboard-command-search">
+                <Search className="absolute start-3.5 top-4 size-4" aria-hidden="true" />
                 <input
                   ref={inputRef}
                   role="combobox"
@@ -241,7 +255,7 @@ export default function DashboardCommandCenter() {
                   maxLength={120}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t("Search by name, order number, or section")}
-                  className="h-12 w-full rounded-xl border border-border bg-card pe-10 ps-10 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  className="pe-10 ps-10"
                   onKeyDown={(event) => {
                     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                       event.preventDefault();
@@ -259,21 +273,27 @@ export default function DashboardCommandCenter() {
                   }}
                 />
                 {loading && (
-                  <Loader2 className="absolute end-3.5 top-4 size-4 animate-spin text-primary" />
+                  <Loader2 className="size-4 flex-none animate-spin" aria-hidden="true" />
                 )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="sc-btn is-icon is-ghost"
+                  aria-label={t("Close search")}
+                >
+                  <X aria-hidden="true" />
+                </button>
               </div>
               <div
                 id={`${id}-results`}
                 role="listbox"
                 aria-label={t("Search results")}
-                className="min-h-32 flex-1 overflow-y-auto overscroll-contain px-3 pb-3"
+                className="dashboard-command-list"
               >
                 {items.map((item, index) => (
                   <div key={item.key}>
                     {index === 0 || items[index - 1].group !== item.group ? (
-                      <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {t(item.group)}
-                      </p>
+                      <p className="dashboard-command-group">{t(item.group)}</p>
                     ) : null}
                     <button
                       id={`${id}-option-${index}`}
@@ -286,38 +306,36 @@ export default function DashboardCommandCenter() {
                       onClick={() => choose(item)}
                     >
                       <div className="min-w-0 flex-1 text-start">
-                        <span className="block truncate text-sm font-semibold">
+                        <span className="dashboard-command-title">
                           {item.translate ? t(item.title) : item.title}
                         </span>
                         {item.detail && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {item.detail}
-                          </span>
+                          <span className="dashboard-command-detail">{item.detail}</span>
                         )}
                       </div>
-                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
+                      <CornerDownLeft className="dashboard-directional" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
                 {!items.length && !loading && (
-                  <p role="status" className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  <p role="status" className="dashboard-command-none">
                     {t("No matches. Try a different name or number.")}
                   </p>
                 )}
                 {loading && (
-                  <p role="status" className="p-3 text-xs text-muted-foreground">
+                  <p role="status" className="dashboard-command-group">
                     {t("Searching workspace…")}
                   </p>
                 )}
               </div>
               {failed.length > 0 && (
-                <div
-                  role="alert"
-                  className="mx-4 mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
-                >
-                  {t("Some results could not be loaded:")} {failed.map(t).join(", ")}{" "}
+                <div role="alert" className="sc-notice dashboard-command-failed">
+                  <span className="grow">
+                    {t("Some results could not be loaded:")}{" "}
+                    {failed.map(t).join(lang === "ar" ? "، " : ", ")}
+                  </span>
                   <button
-                    className="ms-2 underline"
+                    className="sc-link"
                     type="button"
                     onClick={() => setRetry((value) => value + 1)}
                   >
@@ -325,9 +343,8 @@ export default function DashboardCommandCenter() {
                   </button>
                 </div>
               )}
-              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-4 text-xs text-muted-foreground">
+              <footer className="dashboard-command-foot">
                 <span>{t("Use ↑ ↓ to navigate · Enter to open · Esc to close")}</span>
-                <CornerDownLeft className="size-3.5" />
               </footer>
             </section>
           </div>,

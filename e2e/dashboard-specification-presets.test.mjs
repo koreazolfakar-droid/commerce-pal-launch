@@ -80,7 +80,9 @@ test("suggestions are optional selections and integrate with category/product ed
   assert.ok(presets.specificationFieldSuggestions("fit").includes("Over-ear"));
   assert.ok(presets.specificationFieldSuggestions("bluetooth").includes("5.3"));
   assert.match(categoryEditor, /copySpecificationPreset\(preset\)/);
-  assert.match(categoryEditor, /window\.confirm/);
+  // Replacing fields that exist is asked first, in the dashboard's own dialog.
+  assert.match(categoryEditor, /sections\.some\(\(section\) => section\.fields\.length\)\) setReplacing\(true\)/);
+  assert.match(categoryEditor, /<DashboardConfirmDialog\s+open=\{replacing\}/);
   assert.match(categoryForm, /categorySlug=\{draft\.slug\}/);
   assert.match(productEditor, /specificationFieldSuggestions\(field\.key, productTypeId\)/);
   assert.match(productEditor, /role="progressbar"/);

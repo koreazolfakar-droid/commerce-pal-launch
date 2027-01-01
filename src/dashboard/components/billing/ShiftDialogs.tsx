@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, Printer, Wallet } from "lucide-react";
+import { Loader2, Printer } from "lucide-react";
 import { toast } from "@/dashboard/lib/toast";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import Dialog from "@/dashboard/components/page/Dialog";
+import { PosField, PosSegments } from "@/dashboard/components/pos/parts";
 import {
   billingErrorMessage,
   closeShift,
@@ -10,14 +11,18 @@ import {
   type BillingSettings,
   type PosShift,
 } from "@/dashboard/data/billing";
-import { currencyLabel, formatMoney, parseAmount } from "@/dashboard/lib/billingFormat";
+import {
+  currencyLabel,
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  METHOD_LABELS,
+  parseAmount,
+} from "@/dashboard/lib/billingFormat";
 import { printBillingDocument } from "./billingPrint";
 import { BillingPrintRoot, ShiftReportDocument } from "./InvoiceDocument";
 
 type Lang = "en" | "ar";
-
-const fieldClass =
-  "h-11 w-full rounded-xl border border-border bg-card px-3 text-sm tabular-nums text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/15";
 
 function AmountField({
   label,
@@ -33,25 +38,18 @@ function AmountField({
   autoFocus?: boolean;
 }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium text-foreground">
-      {label}
-      {/* The amount is typed left to right in both languages, so the currency
-          keeps the other end; in Arabic it used to sit on top of the digits. */}
-      <span className="relative" dir="ltr">
-        <input
-          inputMode="decimal"
-          autoComplete="off"
-          value={value}
-          autoFocus={autoFocus}
-          onChange={(event) => onChange(event.target.value)}
-          className={`${fieldClass} pe-12`}
-          dir="ltr"
-        />
-        <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-          {suffix}
-        </span>
-      </span>
-    </label>
+    <PosField label={label} suffix={suffix}>
+      <input
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        autoFocus={autoFocus}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => onChange(event.target.value)}
+        className="sc-field-input"
+        dir="ltr"
+      />
+    </PosField>
   );
 }
 
@@ -94,35 +92,25 @@ export function OpenShiftPanel({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      className="mx-auto grid w-full max-w-md gap-4 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-sm"
-    >
-      <div className="flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-xl bg-muted text-foreground">
-          <Wallet className="size-5" aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">
-            {ar ? "افتح الصندوق" : "Open the register"}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {ar
-              ? "عدّ النقد الموجود في الدرج قبل أول عملية بيع."
-              : "Count the cash in the drawer before the first sale."}
-          </p>
-        </div>
+    <form onSubmit={submit} className="sc-box sc-pos-opening">
+      <div>
+        <h2>{ar ? "افتح الصندوق" : "Open the register"}</h2>
+        <p className="sc-muted">
+          {ar
+            ? "عدّ النقد الموجود في الدرج قبل أول عملية بيع."
+            : "Count the cash in the drawer before the first sale."}
+        </p>
       </div>
-      <label className="grid gap-1.5 text-sm font-medium text-foreground">
-        {ar ? "اسم الصندوق" : "Register name"}
+      <PosField label={ar ? "اسم الصندوق" : "Register name"}>
         <input
           value={registerLabel}
           onChange={(event) => onRegisterLabelChange(event.target.value)}
           maxLength={40}
-          className={fieldClass}
+          className="sc-field-input"
+          dir="auto"
         />
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
+      </PosField>
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <AmountField
           label={ar ? "نقد بالدولار" : "Cash in USD"}
           value={usd}
@@ -137,12 +125,14 @@ export function OpenShiftPanel({
           suffix={currencyLabel(settings.secondaryCurrency)}
         />
       </div>
-      <button
-        type="submit"
-        disabled={busy}
-        className="dashboard-button dashboard-button-primary h-11 justify-center"
-      >
-        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+      <p className="sc-muted">
+        {ar ? "سعر الصرف" : "Rate"}{" "}
+        <bdi dir="ltr">
+          1 USD = {formatNumber(settings.exchangeRate)} {settings.secondaryCurrency}
+        </bdi>
+      </p>
+      <button type="submit" disabled={busy} className="sc-btn is-primary sc-pos-complete">
+        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
         {ar ? "فتح الوردية" : "Open shift"}
       </button>
     </form>
@@ -190,31 +180,44 @@ export function CashMovementDialog({
   };
 
   return (
-    <DashboardModal
+    <Dialog
       title={ar ? "إدخال أو إخراج نقد" : "Cash in / out"}
       subtitle={
         ar
           ? "مثل دفع مصروف من الدرج أو إضافة فكّة."
           : "For example paying an expense from the drawer or adding float."
       }
+      busy={busy}
+      typed={Boolean(amount || reason)}
       onClose={onClose}
+      footer={
+        <>
+          <button type="button" disabled={busy} onClick={onClose} className="sc-btn is-tall">
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+          <button
+            type="submit"
+            form="pos-cash"
+            disabled={busy || !(parseAmount(amount) > 0) || reason.trim().length < 2}
+            className="sc-btn is-tall is-primary"
+          >
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {ar ? "حفظ" : "Save"}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="grid gap-4">
-        <div role="radiogroup" className="grid grid-cols-2 gap-2">
-          {(["pay_out", "pay_in"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={kind === value}
-              onClick={() => setKind(value)}
-              className={`h-11 rounded-xl border text-sm font-semibold ${kind === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground"}`}
-            >
-              {value === "pay_out" ? (ar ? "إخراج" : "Pay out") : ar ? "إدخال" : "Pay in"}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+      <form id="pos-cash" onSubmit={submit} className="grid gap-3.5">
+        <PosSegments
+          label={ar ? "الحركة" : "Movement"}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "pay_out", label: ar ? "إخراج" : "Pay out" },
+            { value: "pay_in", label: ar ? "إدخال" : "Pay in" },
+          ]}
+        />
+        <div className="sc-pos-amount-row">
           <AmountField
             label={ar ? "المبلغ" : "Amount"}
             value={amount}
@@ -222,43 +225,150 @@ export function CashMovementDialog({
             suffix={currencyLabel(currency)}
             autoFocus
           />
-          <label className="grid gap-1.5 text-sm font-medium text-foreground">
-            {ar ? "العملة" : "Currency"}
-            <select
-              value={currency}
-              onChange={(event) => setCurrency(event.target.value)}
-              className={`${fieldClass} w-28`}
-            >
-              <option value="USD">USD</option>
-              <option value={settings.secondaryCurrency}>{settings.secondaryCurrency}</option>
-            </select>
-          </label>
+          <PosSegments
+            label={ar ? "العملة" : "Currency"}
+            value={currency}
+            onChange={setCurrency}
+            options={["USD", settings.secondaryCurrency].map((value) => ({ value, label: value }))}
+          />
         </div>
-        <label className="grid gap-1.5 text-sm font-medium text-foreground">
-          {ar ? "السبب" : "Reason"}
+        <PosField label={ar ? "السبب" : "Reason"}>
           <input
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={300}
             required
-            className={fieldClass}
+            autoComplete="off"
+            className="sc-field-input"
+            dir="auto"
           />
-        </label>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="dashboard-button h-11">
-            {ar ? "إلغاء" : "Cancel"}
-          </button>
-          <button
-            type="submit"
-            disabled={busy || !(parseAmount(amount) > 0) || reason.trim().length < 2}
-            className="dashboard-button dashboard-button-primary h-11"
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {ar ? "حفظ" : "Save"}
-          </button>
-        </div>
+        </PosField>
       </form>
-    </DashboardModal>
+    </Dialog>
+  );
+}
+
+/** What this shift did so far: takings, cash that should be in the drawer, cash moved. */
+export function ShiftDetailsDialog({
+  shift,
+  settings,
+  lang,
+  onClose,
+}: {
+  shift: PosShift;
+  settings: BillingSettings;
+  lang: Lang;
+  onClose: () => void;
+}) {
+  const ar = lang === "ar";
+  const secondary = shift.secondaryCurrency || settings.secondaryCurrency;
+  const kindWord = (kind: string) =>
+    kind === "change"
+      ? ar
+        ? " · باقي للزبون"
+        : " · change given"
+      : kind === "refund"
+        ? ar
+          ? " · استرداد"
+          : " · refunded"
+        : "";
+  return (
+    <Dialog
+      title={ar ? `الوردية #${shift.number}` : `Shift #${shift.number}`}
+      subtitle={
+        <>
+          <bdi>{shift.registerLabel}</bdi> · {ar ? "فُتحت" : "opened"}{" "}
+          {formatDateTime(shift.openedAt, lang)}
+        </>
+      }
+      onClose={onClose}
+    >
+      <div className="grid gap-4">
+        <ShiftFigures shift={shift} secondary={secondary} lang={lang} />
+        <dl className="sc-pos-facts">
+          <div>
+            <dt>{ar ? "نقد الافتتاح" : "Opening cash"}</dt>
+            <dd>
+              {formatMoney(shift.openingUsd)} + {formatMoney(shift.openingSecondary, secondary)}
+            </dd>
+          </div>
+          <div>
+            <dt>{ar ? "المرتجعات" : "Returns"}</dt>
+            <dd>
+              {formatNumber(shift.returnsCount)} · {formatMoney(shift.returnsTotal)}
+            </dd>
+          </div>
+          {shift.byMethod.map((row) => (
+            <div key={`${row.method}-${row.currency}-${row.kind}`}>
+              <dt>
+                {METHOD_LABELS[row.method]?.[lang] ?? row.method} {currencyLabel(row.currency)}
+                {kindWord(row.kind)}
+              </dt>
+              <dd>
+                {formatMoney(row.kind === "payment" ? row.amount : -row.amount, row.currency)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <section>
+          <h3 className="sc-pos-label">{ar ? "حركة النقد" : "Cash in and out"}</h3>
+          {shift.cashMovements.length ? (
+            <dl className="sc-pos-facts">
+              {shift.cashMovements.map((movement) => (
+                <div key={movement.id}>
+                  <dt>
+                    <bdi>{movement.reason}</bdi>{" "}
+                    <span className="sc-muted">{formatDateTime(movement.createdAt, lang)}</span>
+                  </dt>
+                  <dd>
+                    {formatMoney(
+                      movement.kind === "pay_in" ? movement.amount : -movement.amount,
+                      movement.currency,
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="sc-muted">
+              {ar ? "ما دخل ولا طلع نقد بهالوردية." : "No cash moved in this shift."}
+            </p>
+          )}
+        </section>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Sales and the cash that should be in the drawer. */
+function ShiftFigures({
+  shift,
+  secondary,
+  lang,
+}: {
+  shift: PosShift;
+  secondary: string;
+  lang: Lang;
+}) {
+  const ar = lang === "ar";
+  const figures: [string, string][] = [
+    [ar ? "المبيعات" : "Sales", formatNumber(shift.salesCount)],
+    [ar ? "المقبوض" : "Sales total", formatMoney(shift.salesTotal)],
+    [ar ? "متوقع بالدرج USD" : "Expected USD", formatMoney(shift.expectedUsd)],
+    [
+      ar ? `متوقع بالدرج ${currencyLabel(secondary)}` : `Expected ${currencyLabel(secondary)}`,
+      formatMoney(shift.expectedSecondary, secondary),
+    ],
+  ];
+  return (
+    <div className="te-sums sc-pos-figures">
+      {figures.map(([label, value]) => (
+        <div key={label}>
+          <div className="sc-muted">{label}</div>
+          <div className="sc-strong">{value}</div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -306,83 +416,83 @@ export function CloseShiftDialog({
 
   const diffText = (diff: number | null, currency: string) =>
     diff === null ? "—" : `${diff > 0 ? "+" : ""}${formatMoney(diff, currency)}`;
-  const diffTone = (diff: number | null) =>
-    diff === null || Math.abs(diff) < 0.01
-      ? "text-emerald-600 dark:text-emerald-400"
-      : "text-rose-600 dark:text-rose-400";
+  const difference = (diff: number | null, currency: string) => (
+    <p
+      className={`text-xs ${diff === null ? "sc-muted" : Math.abs(diff) < 0.01 ? "sc-good" : "sc-bad"}`}
+    >
+      {ar ? "الفرق" : "Difference"}: {diffText(diff, currency)}
+    </p>
+  );
 
   if (closed) {
     return (
-      <DashboardModal
+      // Its own window, so the keyboard starts on Done.
+      <Dialog
+        key="report"
         title={ar ? "تقرير الوردية" : "Shift report"}
-        subtitle=""
         onClose={() => onClosed(closed)}
-        size="lg"
+        footer={
+          <>
+            <button
+              type="button"
+              className="sc-btn is-tall"
+              onClick={() => printBillingDocument("receipt")}
+            >
+              <Printer aria-hidden="true" /> {ar ? "طباعة" : "Print"}
+            </button>
+            <button
+              type="button"
+              autoFocus
+              className="sc-btn is-tall is-primary"
+              onClick={() => onClosed(closed)}
+            >
+              {ar ? "تم" : "Done"}
+            </button>
+          </>
+        }
       >
         <div className="billing-preview">
           <ShiftReportDocument shift={closed} settings={settings} lang={lang} />
         </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            className="dashboard-button h-11"
-            onClick={() => printBillingDocument("receipt")}
-          >
-            <Printer className="size-4" aria-hidden="true" /> {ar ? "طباعة" : "Print"}
-          </button>
-          <button
-            type="button"
-            className="dashboard-button dashboard-button-primary h-11"
-            onClick={() => onClosed(closed)}
-          >
-            {ar ? "تم" : "Done"}
-          </button>
-        </div>
         <BillingPrintRoot>
           <ShiftReportDocument shift={closed} settings={settings} lang={lang} />
         </BillingPrintRoot>
-      </DashboardModal>
+      </Dialog>
     );
   }
 
   return (
-    <DashboardModal
+    <Dialog
       title={ar ? "إغلاق الوردية" : "Close shift"}
       subtitle={
         ar ? "عدّ النقد في الدرج بكل عملة." : "Count the cash in the drawer in each currency."
       }
+      busy={busy}
+      typed={Boolean(usd || lbp || notes)}
       onClose={onClose}
-      size="lg"
+      footer={
+        <>
+          <button type="button" disabled={busy} onClick={onClose} className="sc-btn is-tall">
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+          <button
+            type="submit"
+            form="pos-close-shift"
+            disabled={
+              busy || usd === "" || lbp === "" || !(countedUsd >= 0) || !(countedSecondary >= 0)
+            }
+            className="sc-btn is-tall is-primary"
+          >
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {ar ? "إغلاق الوردية" : "Close shift"}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="grid gap-4">
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/40 p-3 text-sm sm:grid-cols-4">
-          <div>
-            <div className="text-[11px] text-muted-foreground">{ar ? "المبيعات" : "Sales"}</div>
-            <div className="font-semibold tabular-nums">{shift.salesCount}</div>
-          </div>
-          <div>
-            <div className="text-[11px] text-muted-foreground">
-              {ar ? "قيمة المبيعات" : "Sales total"}
-            </div>
-            <div className="font-semibold tabular-nums">{formatMoney(shift.salesTotal)}</div>
-          </div>
-          <div>
-            <div className="text-[11px] text-muted-foreground">
-              {ar ? "متوقع USD" : "Expected USD"}
-            </div>
-            <div className="font-semibold tabular-nums">{formatMoney(shift.expectedUsd)}</div>
-          </div>
-          <div>
-            <div className="text-[11px] text-muted-foreground">
-              {ar ? "متوقع" : "Expected"} {currencyLabel(secondary)}
-            </div>
-            <div className="font-semibold tabular-nums">
-              {formatMoney(shift.expectedSecondary, secondary)}
-            </div>
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
+      <form id="pos-close-shift" onSubmit={submit} className="grid gap-3.5">
+        <ShiftFigures shift={shift} secondary={secondary} lang={lang} />
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="grid content-start gap-1.5">
             <AmountField
               label={ar ? "المعدود بالدولار" : "Counted USD"}
               value={usd}
@@ -390,48 +500,29 @@ export function CloseShiftDialog({
               suffix="USD"
               autoFocus
             />
-            <p className={`mt-1 text-xs font-semibold tabular-nums ${diffTone(diffUsd)}`}>
-              {ar ? "الفرق" : "Difference"}: {diffText(diffUsd, "USD")}
-            </p>
+            {difference(diffUsd, "USD")}
           </div>
-          <div>
+          <div className="grid content-start gap-1.5">
             <AmountField
               label={ar ? "المعدود بالليرة" : `Counted ${secondary}`}
               value={lbp}
               onChange={setLbp}
               suffix={currencyLabel(secondary)}
             />
-            <p className={`mt-1 text-xs font-semibold tabular-nums ${diffTone(diffSecondary)}`}>
-              {ar ? "الفرق" : "Difference"}: {diffText(diffSecondary, secondary)}
-            </p>
+            {difference(diffSecondary, secondary)}
           </div>
         </div>
-        <label className="grid gap-1.5 text-sm font-medium text-foreground">
-          {ar ? "ملاحظات" : "Notes"}
+        <label className="grid gap-1.5">
+          <span className="sc-pos-label">{ar ? "ملاحظات" : "Notes"}</span>
           <textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             maxLength={1000}
             rows={2}
-            className="rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none focus:border-primary"
+            className="sc-pos-textarea"
           />
         </label>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="dashboard-button h-11">
-            {ar ? "إلغاء" : "Cancel"}
-          </button>
-          <button
-            type="submit"
-            disabled={
-              busy || usd === "" || lbp === "" || !(countedUsd >= 0) || !(countedSecondary >= 0)
-            }
-            className="dashboard-button dashboard-button-primary h-11"
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {ar ? "إغلاق الوردية" : "Close shift"}
-          </button>
-        </div>
       </form>
-    </DashboardModal>
+    </Dialog>
   );
 }

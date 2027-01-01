@@ -29,11 +29,14 @@ test("all dashboard navigation and disclosure behavior remains intact", () => {
   assert.match(sidebar, /section\.items[\s\S]*?\.filter\(\(item\) => !unavailableDashboardRoutes\.has\(item\.href\)\)/);
   assert.match(sidebar, /item\.href !== "\/dashboard\/users" \|\| identity\.role === "admin"/);
   assert.match(sidebar, /toggleSection\(section\.label\)/);
-  assert.match(sidebar, /aria-expanded=\{!closedSections\.includes\(section\.label\)\}/);
-  assert.match(sidebar, /writePreference\("dashboard:closed-sections", JSON\.stringify\(next\)\)/);
+  // Approved mockup: each group shows its first items and a "+N" toggle for the rest.
+  assert.match(sidebar, /aria-expanded=\{expanded\}/);
+  assert.match(sidebar, /writePreference\("dashboard:expanded-sections", JSON\.stringify\(next\)\)/);
+  // The active page always shows, even when it sits behind "+N".
+  assert.match(sidebar, /index < limit \|\| item\.href === activeHref/);
   assert.match(sidebar, /navigate\(item\.href\)/);
   assert.match(sidebar, /aria-current=\{active \? "page" : undefined\}/);
-  assert.match(sidebar, /title=\{t\(item\.label\)\}/);
+  assert.match(sidebar, /title=\{t\(label\)\}/);
   assert.match(sidebar, /onClick=\{\(\) => window\.open\(SITE_URL, "_blank", "noopener,noreferrer"\)\}/);
   assert.match(routes, /path: "\/dashboard\/products\/new"/);
 });
@@ -64,9 +67,11 @@ test("sidebar navigation renders each destination only once across all groups", 
   assert.match(sidebar, /const uniqueNavigationSections = \(\(\) =>/);
   assert.match(sidebar, /const seen = new Set<string>\(\)/);
   assert.match(sidebar, /if \(seen\.has\(item\.href\)\) return false/);
-  assert.match(sidebar, /uniqueNavigationSections\.flatMap/);
+  // Phones and desktops share the same de-duplicated, daily-first groups.
+  assert.match(sidebar, /const mobileSections = uniqueNavigationSections;/);
   assert.match(sidebar, /smallSidebar \? mobileSections : uniqueNavigationSections/);
-  assert.match(css, /--sc-side-accent: var\(--color-primary\)/);
+  assert.match(css, /--sc-side-active: var\(--color-card\)/);
   assert.match(css, /dashboard-sidebar-action\[aria-current="page"\]::before/);
-  assert.match(css, /text-transform: uppercase/);
+  // Group labels are sentence case, never tracked capitals.
+  assert.doesNotMatch(css, /text-transform: uppercase/);
 });

@@ -115,10 +115,10 @@ test("responsive layout is constrained at phone, tablet and desktop breakpoints"
   assert.match(css, /Space Call product editor — Phase 1/);
   assert.match(css, /@media \(max-width: 389px\)/);
   assert.match(css, /@media \(max-width: 767px\)/);
-  assert.match(editorCss, /@media \(max-width: 600px\)/);
+  assert.match(editorCss, /@media \(max-width: 767px\)/);
   assert.match(editorCss, /@media \(min-width: 601px\)/);
   assert.match(editorCss, /@media \(min-width: 1024px\)/);
-  assert.match(editorCss, /@media \(min-width: 1280px\)/);
+  assert.match(editorCss, /@media \(min-width: 1200px\)/);
   assert.match(css, /grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /overflow-x: auto/);
   assert.match(css, /font-size: 1rem/);

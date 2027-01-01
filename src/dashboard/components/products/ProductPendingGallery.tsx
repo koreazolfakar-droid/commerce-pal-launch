@@ -16,6 +16,7 @@ export default function ProductPendingGallery({
   isUploaded,
   orderLocked,
   onBrowse,
+  onLibrary,
   onFiles,
   onMove,
   onRemove,
@@ -28,6 +29,7 @@ export default function ProductPendingGallery({
   isUploaded: (preview: string) => boolean;
   orderLocked: boolean;
   onBrowse: () => void;
+  onLibrary: () => void;
   onFiles: (files: File[]) => void;
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
@@ -56,12 +58,12 @@ export default function ProductPendingGallery({
         selectedId={selectedId}
         onSelect={setSelectedId}
         onBrowse={onBrowse}
+        onLibrary={onLibrary}
         onFiles={onFiles}
         onReorder={onMove}
         canReorder={(from, to) => !orderLocked && from !== to}
         canAdd={images.length < max}
         disabled={disabled}
-        hint={hint}
       >
         {image ? (
           <div className="pf-photo-detail">

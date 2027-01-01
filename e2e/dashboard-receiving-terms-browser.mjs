@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 import { serveFromDatabase } from "./helpers/pglite-rest.mjs";
 import { ADMIN, STAFF, createReceivingDb, one, seedReceiving } from "./helpers/receiving-db.mjs";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
 const shots = process.env.SPACE_CALL_SCREENSHOTS || "";
@@ -84,7 +85,7 @@ const shot = async (name) =>
 const layouts = async (name) => {
   for (const lang of ["EN", "AR"]) {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    if (lang === "AR") await page.getByRole("button", { name: "AR", exact: true }).click();
+    if (lang === "AR") await switchDashboardLanguage(page);
     for (const width of [375, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
@@ -94,7 +95,7 @@ const layouts = async (name) => {
     }
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await switchDashboardLanguage(page);
 };
 const stock = async (id) =>
   (await one(db, "select stock_quantity n from store_product_variants where id=$1", [id])).n;

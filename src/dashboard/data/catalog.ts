@@ -62,7 +62,7 @@ type ProductDetailRow = ProductListRow &
   Partial<Pick<ProductRow, "product_kind" | "attributes">>;
 type VariantListRow = Pick<
   VariantRow,
-  "product_id" | "price" | "compare_at_price" | "sku" | "barcode" | "sort_order"
+  "product_id" | "price" | "compare_at_price" | "sku" | "barcode" | "sort_order" | "options"
 >;
 type ImageListRow = Pick<ImageRow, "product_id" | "url" | "is_primary" | "sort_order">;
 type ProductSearchRow = Pick<
@@ -178,6 +178,8 @@ export type DashboardProduct = {
   seoDescription: string;
   specifications: ProductSpecificationValues;
   variantCount: number;
+  /** Different colours among the versions; 0 when no version names one. */
+  colorCount?: number;
   organization?: ProductOrganization;
   averageCost?: number;
   catalogDetails?: CatalogDetails;
@@ -1398,6 +1400,17 @@ function firstImage(images: ImageListRow[]) {
   )[0];
 }
 
+function countColors(variants: VariantListRow[]) {
+  const colors = new Set<string>();
+  for (const { options } of variants) {
+    if (!options || typeof options !== "object" || Array.isArray(options)) continue;
+    for (const [name, value] of Object.entries(options))
+      if (/^colou?r$/i.test(name) && typeof value === "string" && value.trim())
+        colors.add(value.trim().toLowerCase());
+  }
+  return colors.size;
+}
+
 export async function listDashboardProducts(): Promise<DashboardProduct[]> {
   await requireDashboardRole();
   const [productResult, variantResult, imageResult, brandResult, categoryResult] =
@@ -1413,7 +1426,7 @@ export async function listDashboardProducts(): Promise<DashboardProduct[]> {
       loadAllRows(
         supabase
           .from("store_product_variants")
-          .select("product_id,price,compare_at_price,sku,barcode,sort_order")
+          .select("product_id,price,compare_at_price,sku,barcode,sort_order,options")
           .order("sort_order", { ascending: true }),
       ),
       loadAllRows(
@@ -1483,6 +1496,7 @@ export async function listDashboardProducts(): Promise<DashboardProduct[]> {
       seoDescription: row.seo_description ?? "",
       specifications: {},
       variantCount: productVariants.length,
+      colorCount: countColors(productVariants),
     };
   });
 }

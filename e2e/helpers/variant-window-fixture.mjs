@@ -120,7 +120,7 @@ export async function openVariantWindow(page) {
         : (element.closest("details") ?? element.querySelector("details"));
     if (details) details.open = true;
   });
-  await page.getByRole("button", { name: "Edit First version", exact: true }).click();
+  await page.getByRole("button", { name: /^(Edit|تعديل) First version$/ }).click();
   const dialog = page.getByRole("dialog", {
     name: /^(Edit variant|تعديل المتغير|تعديل النسخة|تعديل المتغيّر)$/,
   });

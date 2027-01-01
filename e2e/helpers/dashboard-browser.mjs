@@ -1,7 +1,7 @@
 import { chromium } from "@playwright/test";
 
 // Synthetic session and intercepted fixtures. Never sends dashboard writes to a real backend.
-export async function createDashboardBrowser() {
+export async function createDashboardBrowser({ role = "editor", fixtures } = {}) {
   const browser = await chromium.launch({
     headless: true,
     ...(process.env.SPACE_CALL_CHROMIUM_EXECUTABLE
@@ -40,12 +40,15 @@ export async function createDashboardBrowser() {
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    // Optional sample data for screenshots: answers only the tables it knows.
+    const sample = fixtures ? fixtures(url, request) : undefined;
+    if (sample) return route.fulfill(sample);
     if (url.pathname.includes("/auth/v1/user")) return route.fulfill({ json: user });
     if (url.pathname.includes("/rest/v1/user_roles"))
       return route.fulfill({
         json: {
           user_id: id,
-          role: "editor",
+          role,
           mfa_required: true,
           mfa_enrolled_at: new Date().toISOString(),
         },
@@ -108,7 +111,10 @@ export async function createDashboardBrowser() {
     if (url.pathname.includes("/auth/v1/") || url.pathname.includes("/functions/v1/"))
       return route.fulfill({ json: {} });
     if (url.pathname.includes("/storage/v1/"))
-      return route.fulfill({ status: 501, json: { message: "Storage must be explicitly mocked by this browser suite." } });
+      return route.fulfill({
+        status: 501,
+        json: { message: "Storage must be explicitly mocked by this browser suite." },
+      });
     return route.continue();
   });
 

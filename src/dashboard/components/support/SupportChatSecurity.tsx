@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LockKeyhole, ShieldAlert, ShieldCheck } from "lucide-react";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import { Check, ChevronDown, LockKeyhole, ShieldAlert, ShieldCheck } from "lucide-react";
+import Dialog from "@/dashboard/components/page/Dialog";
 import { dashboardLocale } from "@/dashboard/lib/format";
 import { looseSupabase } from "@/integrations/supabase/looseClient";
 import { sealedChat } from "@/lib/supportChat";
@@ -27,8 +28,21 @@ export type SealStatus = {
 const REFRESH_MS = 5 * 60_000;
 const RETRY_MS = 15_000;
 
-/** Admin only. The button stays hidden until the database has sealed chats. */
-export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: boolean }) {
+/**
+ * Admin only. The button stays hidden until the database has sealed chats. It lives in the
+ * inbox's tools menu (`host`); what needs attention shows on the menu's own button.
+ */
+export function SupportChatSecurity({
+  viewerId,
+  ar,
+  host,
+  onOpen,
+}: {
+  viewerId: string;
+  ar: boolean;
+  host: HTMLElement | null;
+  onOpen: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const queryKey = ["support-seal-status", viewerId];
@@ -93,30 +107,44 @@ export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: bo
   const Icon = alarm ? ShieldAlert : healthy ? ShieldCheck : LockKeyhole;
   return (
     <>
-      <button
-        type="button"
-        data-testid="support-seal-open"
-        onClick={() => setOpen(true)}
-        title={ar ? "أمان المحادثات" : "Chat security"}
-        className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Icon
-          className={`size-4 ${alarm ? "text-destructive" : healthy ? "text-emerald-600" : "text-muted-foreground"}`}
-          aria-hidden="true"
-        />
-        <span className="scm-security-label">{ar ? "أمان المحادثات" : "Chat security"}</span>
-        {alerts > 0 && (
-          <span
-            data-testid="support-seal-alerts"
-            className="grid min-w-5 place-items-center rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-semibold leading-none text-destructive-foreground"
+      {host &&
+        createPortal(
+          <button
+            type="button"
+            data-testid="support-seal-open"
+            onClick={() => {
+              onOpen();
+              setOpen(true);
+            }}
+            className={`sc-more-item${alarm ? " is-danger" : ""}`}
           >
-            {alerts}
-            <span className="sr-only">{ar ? " تنبيهات جديدة" : " new alerts"}</span>
-          </span>
+            <Icon aria-hidden="true" />
+            <span className="grow">{ar ? "أمان المحادثات" : "Chat security"}</span>
+            {healthy && !alarm && <Check aria-hidden="true" />}
+          </button>,
+          host,
         )}
-      </button>
+      {alarm && (
+        <span
+          className="scm-alarm"
+          title={ar ? "أمان المحادثات بدو انتباهك" : "Chat security needs attention"}
+          {...(alerts > 0 ? { "data-testid": "support-seal-alerts" } : {})}
+        >
+          {alerts > 0 ? alerts : "!"}
+          <span className="sr-only">
+            {alerts > 0
+              ? ar
+                ? " تنبيهات جديدة"
+                : " new alerts"
+              : ar
+                ? " أمان المحادثات بدو انتباهك"
+                : " Chat security needs attention"}
+          </span>
+        </span>
+      )}
       {open && (
-        <DashboardModal
+        <Dialog
+          typed
           title={ar ? "أمان المحادثات" : "Chat security"}
           subtitle={
             ar
@@ -140,7 +168,7 @@ export function SupportChatSecurity({ viewerId, ar }: { viewerId: string; ar: bo
               {healthy && <Advanced status={status} ar={ar} onChanged={refresh} />}
             </div>
           )}
-        </DashboardModal>
+        </Dialog>
       )}
     </>
   );
@@ -150,19 +178,19 @@ function Enabled({ status, ar }: { status: SealStatus; ar: boolean }) {
   const sealed = status.messages - status.waiting;
   return (
     <div className="space-y-4" data-testid="support-seal-enabled">
-      <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+      <p className="flex items-center gap-2 font-semibold sc-good">
         <ShieldCheck className="size-5" aria-hidden="true" />
         {ar ? "الحماية شغّالة" : "Protection is on"}
       </p>
       <div className="space-y-1.5">
-        <div className="flex justify-between text-xs text-muted-foreground">
+        <div className="scm-line text-xs text-muted-foreground">
           <span>{ar ? "الرسائل المحمية" : "Protected messages"}</span>
           <span className="tabular-nums" data-testid="support-seal-count">
             {sealed} / {status.messages}
           </span>
         </div>
         <progress
-          className="h-2 w-full accent-emerald-600"
+          className="scm-seal-progress"
           max={Math.max(1, status.messages)}
           value={status.messages ? sealed : 1}
         />
@@ -208,12 +236,13 @@ function Advanced({
   return (
     <details
       data-testid="support-seal-advanced"
-      className="rounded-lg border border-border px-3"
+      className="scm-fold is-boxed"
       open={open || changing}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="min-h-11 cursor-pointer content-center font-semibold">
+      <summary>
         {ar ? "خيارات متقدمة" : "Advanced options"}
+        <ChevronDown aria-hidden="true" />
       </summary>
       <div className="space-y-4 pb-3">
         <ChangeKey status={status} ar={ar} onChanged={onChanged} />
@@ -286,11 +315,12 @@ export function SupportAccessLog({
   return (
     <details
       data-testid="support-access-log"
-      className="scm-profile-section"
+      className="scm-fold"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer text-sm font-semibold">
+      <summary>
         {ar ? "مين فتح هالمحادثة" : "Who opened this chat"}
+        <ChevronDown aria-hidden="true" />
       </summary>
       {log.isError ? (
         <p role="alert" className="pt-2 text-xs text-destructive">

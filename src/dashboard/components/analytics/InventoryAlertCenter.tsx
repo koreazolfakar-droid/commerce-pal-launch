@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { ArrowRight, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
 import { loadInventoryAlerts, type AlertSort, type AlertStatus } from "@/dashboard/data/analytics";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import Pill from "@/dashboard/components/page/Pill";
 import { useAnalyticsResource } from "@/dashboard/hooks/useAnalyticsResource";
 import { inventoryHref } from "@/dashboard/lib/analytics";
 import { dashboardLocale } from "@/dashboard/lib/format";
@@ -48,16 +50,15 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
       title="Inventory alert center"
       description="Current tracked variants · low ≤10, critical ≤3, out ≤0"
       action={
-        <Link className="analytics-text-link" href="/dashboard/inventory">
+        <Link className="sc-link" href="/dashboard/inventory">
           {t("Manage inventory")}
-          <ArrowRight className="size-4 rtl:rotate-180" />
         </Link>
       }
     >
-      <div className="analytics-alert-filters">
-        <label className="analytics-search">
-          <Search className="size-4" aria-hidden="true" />
+      <div className="analytics-alert-filters sc-tools">
+        <label className="sc-search">
           <span className="sr-only">{t("Search stock alerts")}</span>
+          <Search aria-hidden="true" />
           <input
             type="search"
             value={search}
@@ -66,38 +67,34 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
             maxLength={120}
           />
         </label>
-        <label>
-          <span className="sr-only">{t("Stock status")}</span>
-          <select
-            aria-label={t("Stock status")}
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as AlertStatus);
-              setPage(1);
-            }}
-          >
-            <option value="all">{t("All alerts")}</option>
-            <option value="out">{t("Out of stock")}</option>
-            <option value="critical">{t("Critical stock")}</option>
-            <option value="low">{t("Low stock")}</option>
-          </select>
-        </label>
-        <label>
-          <span className="sr-only">{t("Sort stock alerts")}</span>
-          <select
-            aria-label={t("Sort stock alerts")}
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as AlertSort);
-              setPage(1);
-            }}
-          >
-            <option value="severity">{t("Priority first")}</option>
-            <option value="stock-asc">{t("Stock: low to high")}</option>
-            <option value="stock-desc">{t("Stock: high to low")}</option>
-            <option value="name">{t("Product name")}</option>
-          </select>
-        </label>
+        <FilterSelect<AlertStatus>
+          label={t("Stock status")}
+          value={status}
+          options={[
+            { value: "all", label: t("All alerts") },
+            { value: "out", label: t("Out of stock") },
+            { value: "critical", label: t("Critical stock") },
+            { value: "low", label: t("Low stock") },
+          ]}
+          onChange={(next) => {
+            setStatus(next);
+            setPage(1);
+          }}
+        />
+        <FilterSelect<AlertSort>
+          label={t("Sort stock alerts")}
+          value={sort}
+          options={[
+            { value: "severity", label: t("Priority first") },
+            { value: "stock-asc", label: t("Stock: low to high") },
+            { value: "stock-desc", label: t("Stock: high to low") },
+            { value: "name", label: t("Product name") },
+          ]}
+          onChange={(next) => {
+            setSort(next);
+            setPage(1);
+          }}
+        />
       </div>
       {loading || pending ? (
         <AnalyticsSkeleton />
@@ -124,21 +121,18 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
                     {t("Threshold")}: {count(item.threshold)}
                   </small>
                 </div>
-                <span className={`analytics-status ${item.status}`}>
-                  <i aria-hidden="true" />
-                  {t(label[item.status])}
-                </span>
+                <Pill tone={item.status === "low" ? "warn" : "bad"}>{t(label[item.status])}</Pill>
                 <div className="analytics-row-actions">
                   <Link
-                    className="analytics-button"
+                    className="sc-btn"
                     href={inventoryHref(item.sku || item.title)}
                     aria-label={`${t("Adjust stock")} · ${item.title} · ${item.variant || ""}`}
                   >
-                    <SlidersHorizontal className="size-3.5" />
+                    <SlidersHorizontal aria-hidden="true" />
                     {t("Adjust stock")}
                   </Link>
                   <Link
-                    className="analytics-text-link"
+                    className="sc-link"
                     href={`/dashboard/products/${item.productId}`}
                     aria-label={`${t("View product")} · ${item.title}`}
                   >
@@ -155,21 +149,21 @@ export default function InventoryAlertCenter({ revision }: { revision: number })
             <div>
               <button
                 type="button"
-                className="analytics-button"
+                className="sc-btn is-icon"
                 aria-label={t("Previous page")}
                 disabled={page === 1}
                 onClick={() => setPage((n) => n - 1)}
               >
-                <ChevronLeft className="size-4 rtl:rotate-180" />
+                <ChevronLeft className="dashboard-directional" aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className="analytics-button"
+                className="sc-btn is-icon"
                 aria-label={t("Next page")}
                 disabled={page >= pages}
                 onClick={() => setPage((n) => n + 1)}
               >
-                <ChevronRight className="size-4 rtl:rotate-180" />
+                <ChevronRight className="dashboard-directional" aria-hidden="true" />
               </button>
             </div>
           </div>

@@ -1,799 +1,967 @@
 /*
- * Settings area: store settings, security, users, activity and reviews.
- * One quiet system: thin borders, labels above inputs, helper text under
- * them, one primary action. Sizes: 13px controls, 12px helper text minimum.
+ * Settings: the store's own settings, users, activity, security and billing.
+ * One frame for all of them (the approved picture): the list of sections, and
+ * beside it one plain row for each setting. Phones show the list first and
+ * every section as a page of its own.
  */
 
-.dashboard-theme-scope .sc-set {
-  --sc-set-line: var(--color-border);
-  --sc-set-ink: var(--color-foreground);
-  --sc-set-quiet: var(--color-muted-foreground);
-  --sc-set-accent: var(--color-primary);
-  --sc-set-danger: var(--color-destructive);
-  --sc-set-success: var(--color-success);
-  --sc-set-warning: var(--color-warning);
-  min-width: 0;
-}
+/* ------------------------------------------------------------------ frame */
 
-/* ---------- Panels ---------- */
-.dashboard-theme-scope .sc-set-panel {
-  min-width: 0;
-  background: var(--color-card);
-  border: 1px solid var(--sc-set-line);
-  border-radius: 0.75rem;
-  box-shadow: none;
+.dashboard-theme-scope .dashboard-main:has(.sc-set) > .dashboard-related-links {
+  /* The list of sections already leads there. */
+  display: none;
 }
-.dashboard-theme-scope .sc-set-panel + .sc-set-panel {
-  margin-block-start: 1rem;
+.dashboard-theme-scope .sc-set.sc-set {
+  gap: 0;
 }
-.dashboard-theme-scope .sc-set-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-  padding: 1rem 1.25rem;
-  border-block-end: 1px solid var(--sc-set-line);
+.dashboard-theme-scope .sc-set-top .dashboard-page-header {
+  margin-block-end: 0 !important;
 }
-.dashboard-theme-scope .sc-set-panel-head > div {
-  min-width: 0;
-  flex: 1 1 16rem;
+.dashboard-theme-scope :is(.sc-set-back, .sc-set-phone-title) {
+  display: none;
 }
-.dashboard-theme-scope .sc-set-panel-title {
-  margin: 0;
-  color: var(--sc-set-ink);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.dashboard-theme-scope .sc-set-panel-desc {
-  margin: 0.25rem 0 0;
-  color: var(--sc-set-quiet);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-.dashboard-theme-scope .sc-set-panel-body {
-  padding: 1.25rem;
-}
-.dashboard-theme-scope .sc-set-panel-body.is-flush {
-  padding: 0;
-}
-
-/* ---------- Form rows: section text beside its fields on wide screens ---------- */
-.dashboard-theme-scope .sc-set-group {
-  display: grid;
-  gap: 1rem 2rem;
-  padding: 1.25rem;
-}
-.dashboard-theme-scope .sc-set-group + .sc-set-group {
-  border-block-start: 1px solid var(--sc-set-line);
-}
-@media (min-width: 1100px) {
-  .dashboard-theme-scope .sc-set-group {
-    grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
-  }
-}
-.dashboard-theme-scope .sc-set-group-title {
-  margin: 0;
-  color: var(--sc-set-ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-set-group-desc {
-  margin: 0.25rem 0 0;
-  color: var(--sc-set-quiet);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-.dashboard-theme-scope .sc-set-fields {
-  display: grid;
-  gap: 1rem;
+.dashboard-theme-scope .sc-set-main {
   min-width: 0;
 }
-@media (min-width: 640px) {
-  .dashboard-theme-scope .sc-set-fields.is-two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .dashboard-theme-scope .sc-set-fields .is-wide {
-    grid-column: 1 / -1;
-  }
-}
-
-/* ---------- Fields ---------- */
-.dashboard-theme-scope .sc-set-field {
-  display: block;
-  min-width: 0;
-}
-.dashboard-theme-scope .sc-set-label {
-  display: block;
-  margin-block-end: 0.375rem;
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-.dashboard-theme-scope .sc-set-help {
-  display: block;
-  margin-block-start: 0.375rem;
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-.dashboard-theme-scope .sc-set-input {
-  width: 100%;
-  min-width: 0;
-  height: 2.5rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--sc-set-line);
-  border-radius: 0.5rem;
-  background: var(--color-background);
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  outline: none;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-.dashboard-theme-scope textarea.sc-set-input {
-  height: auto;
-  min-height: 5.5rem;
-  padding-block: 0.5rem;
-  line-height: 1.5;
-  resize: vertical;
-}
-.dashboard-theme-scope .sc-set-input::placeholder {
-  color: color-mix(in oklab, var(--sc-set-quiet) 70%, transparent);
-}
-.dashboard-theme-scope .sc-set-input:hover:not(:disabled) {
-  border-color: color-mix(in oklab, var(--sc-set-line) 55%, var(--sc-set-quiet));
-}
-.dashboard-theme-scope .sc-set-input:focus-visible {
-  border-color: var(--sc-set-accent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sc-set-accent) 18%, transparent);
-}
-.dashboard-theme-scope .sc-set-input:disabled {
-  cursor: not-allowed;
-  background: var(--color-muted);
-  color: var(--sc-set-quiet);
-}
-.dashboard-theme-scope .sc-set-readonly {
-  display: flex;
-  align-items: center;
-  min-height: 2.5rem;
-  padding-inline: 0.75rem;
-  border: 1px dashed var(--sc-set-line);
-  border-radius: 0.5rem;
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-}
-
-/* ---------- Buttons local to this area ---------- */
-.dashboard-theme-scope .sc-set-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 2.5rem;
-  padding-inline: 0.875rem;
-  border: 1px solid var(--sc-set-line);
-  border-radius: 0.5rem;
-  background: var(--color-card);
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-.dashboard-theme-scope .sc-set-btn:hover:not(:disabled) {
-  background: var(--color-muted);
-}
-.dashboard-theme-scope .sc-set-btn:focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: 2px;
-}
-.dashboard-theme-scope .sc-set-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-.dashboard-theme-scope .sc-set-btn.is-primary {
-  border-color: var(--sc-set-accent);
-  background: var(--sc-set-accent);
-  color: var(--color-primary-foreground, #fff);
-}
-.dashboard-theme-scope .sc-set-btn.is-primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--sc-set-accent) 88%, black);
-}
-.dashboard-theme-scope .sc-set-btn.is-danger {
-  border-color: color-mix(in oklab, var(--sc-set-danger) 45%, var(--sc-set-line));
-  color: var(--sc-set-danger);
-}
-.dashboard-theme-scope .sc-set-btn.is-danger:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--sc-set-danger) 8%, transparent);
-}
-.dashboard-theme-scope .sc-set-btn.is-quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--sc-set-quiet);
-}
-.dashboard-theme-scope .sc-set-btn.is-quiet:hover:not(:disabled) {
-  background: var(--color-muted);
-  color: var(--sc-set-ink);
-}
-.dashboard-theme-scope .sc-set-icon-btn {
-  min-width: 2.5rem;
-  padding-inline: 0;
-}
-.dashboard-theme-scope .sc-set-btn svg {
-  width: 0.9375rem;
-  height: 0.9375rem;
-  flex: none;
-}
-
-/* ---------- Settings layout: section list + one form ---------- */
-.dashboard-theme-scope .sc-set-layout {
-  display: grid;
-  gap: 1rem;
+.dashboard-theme-scope .sc-set-form {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+  container: settings / inline-size;
 }
-@media (min-width: 1024px) {
-  .dashboard-theme-scope .sc-set-layout {
-    grid-template-columns: 13.5rem minmax(0, 1fr);
-    gap: 1.5rem;
-    align-items: start;
-  }
-}
-.dashboard-theme-scope .sc-set-nav {
-  min-width: 0;
-}
-.dashboard-theme-scope .sc-set-nav-list {
-  display: flex;
-  gap: 0.25rem;
+.dashboard-theme-scope .sc-set-nav ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-block-end: 1px solid var(--sc-set-line);
 }
-.dashboard-theme-scope .sc-set-nav-list::-webkit-scrollbar {
-  display: none;
+.dashboard-theme-scope .sc-set-nav-group > p {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
 }
 .dashboard-theme-scope .sc-set-nav-item {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0;
-  background: transparent;
-  color: var(--sc-set-quiet);
-  font-size: 0.8125rem;
+  width: 100%;
+  align-items: center;
+  color: var(--sc-ink2);
+  font-size: 13.5px;
   font-weight: 500;
+  line-height: 21px;
   text-align: start;
-  white-space: nowrap;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
 }
-.dashboard-theme-scope .sc-set-nav-item:hover {
-  color: var(--sc-set-ink);
+.dashboard-theme-scope .sc-set-nav-item > span:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.dashboard-theme-scope .sc-set-nav-item > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ds-faint);
 }
 .dashboard-theme-scope .sc-set-nav-item:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: -2px;
 }
-.dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"] {
-  color: var(--sc-set-ink);
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0.5rem;
-  inset-block-end: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--sc-set-accent);
-}
-.dashboard-theme-scope .sc-set-nav-hint,
-.dashboard-theme-scope .sc-set-nav-short {
-  display: none;
-}
-/* Phones: all four sections stay visible as equal columns with short labels,
- * instead of a scrolling row that hides the last section off-screen. */
-@media (max-width: 639px) {
-  .dashboard-theme-scope .sc-set-nav-list {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    overflow: visible;
-  }
-  .dashboard-theme-scope .sc-set-nav-item {
-    width: 100%;
-    align-items: center;
-    padding-inline: 0.25rem;
-    text-align: center;
-  }
-  .dashboard-theme-scope .sc-set-nav-full {
-    display: none;
-  }
-  .dashboard-theme-scope .sc-set-nav-short {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
+
 @media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-set-layout {
+    display: grid;
+    align-items: start;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 28px;
+    padding-block-start: 16px;
+  }
   .dashboard-theme-scope .sc-set-nav {
     position: sticky;
-    inset-block-start: 5.5rem;
+    inset-block-start: 16px;
   }
-  .dashboard-theme-scope .sc-set-nav-list {
-    flex-direction: column;
-    gap: 0.125rem;
-    overflow: visible;
-    border-block-end: 0;
+  .dashboard-theme-scope .sc-set-nav-group > p {
+    padding: 10px 10px 4px;
   }
   .dashboard-theme-scope .sc-set-nav-item {
-    width: 100%;
-    min-height: 0;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-    white-space: normal;
+    padding: 7px 10px;
+    border-radius: 8px;
   }
   .dashboard-theme-scope .sc-set-nav-item:hover {
-    background: var(--color-muted);
+    background: var(--ds-hover);
+    color: var(--color-foreground);
   }
-  .dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"] {
-    background: var(--color-muted);
+  .dashboard-theme-scope .sc-set-nav-item[aria-current] {
+    border: 1px solid var(--color-border);
+    background: var(--sc-sub);
+    color: var(--color-foreground);
   }
-  .dashboard-theme-scope .sc-set-nav-item[aria-pressed="true"]::after {
-    inset-inline: 0 auto;
-    inset-block: 0.5rem;
-    width: 2px;
-    height: auto;
-  }
-  .dashboard-theme-scope .sc-set-nav-hint {
-    display: block;
-    margin-block-start: 0.125rem;
-    color: var(--sc-set-quiet);
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.4;
+  .dashboard-theme-scope :is(.sc-set-nav-item > svg, .sc-set-appearance, .sc-set-list-foot) {
+    display: none;
   }
 }
 
-/* Logo block */
+/* -------------------------------------------------------------- one setting */
+
+.dashboard-theme-scope .sc-set-row {
+  display: grid;
+  gap: 10px;
+  padding-block: 20px;
+  border-block-end: 1px solid var(--ds-line-soft);
+}
+@container settings (min-width: 600px) {
+  .dashboard-theme-scope .sc-set-row {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@container settings (min-width: 600px) and (max-width: 720px) {
+  .dashboard-theme-scope .sc-set-row {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+}
+.dashboard-theme-scope .sc-set-row-name {
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-set-row-name > :is(h2, h3, label) {
+  display: block;
+  margin: 0;
+  color: var(--color-foreground);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 21px;
+}
+.dashboard-theme-scope .sc-set-row-name > p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dashboard-theme-scope .sc-set-row-field {
+  min-width: 0;
+}
+.dashboard-theme-scope .sc-set-stack {
+  display: grid;
+  max-width: 560px;
+  gap: 14px;
+}
+
+/* ------------------------------------------------------------------ fields */
+
+.dashboard-theme-scope .sc-set-field {
+  min-width: 0;
+  max-width: 420px;
+}
+.dashboard-theme-scope .sc-set-field.is-short {
+  max-width: 200px;
+}
+.dashboard-theme-scope .sc-set-field input[type="number"] {
+  appearance: textfield;
+}
+.dashboard-theme-scope :is(.sc-set-pair, .sc-set-trio) {
+  display: grid;
+  max-width: 560px;
+  gap: 14px 10px;
+}
+@container settings (min-width: 460px) {
+  .dashboard-theme-scope .sc-set-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .sc-set-trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .sc-set-pair > .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+.dashboard-theme-scope
+  :is(.sc-set-pair, .sc-set-trio, .sc-set-stack, .sc-set-name)
+  .sc-set-field:not(.is-short) {
+  max-width: none;
+}
+.dashboard-theme-scope .sc-set-field > :is(label, .sc-set-label) {
+  display: block;
+  margin-block-end: 6px;
+  color: var(--sc-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.dashboard-theme-scope .sc-set-field > label.sr-only {
+  margin: 0;
+}
+.dashboard-theme-scope .sc-set-help {
+  display: block;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dashboard-theme-scope .sc-set-help.is-bad {
+  margin-block-start: 6px;
+  color: var(--sc-bad);
+}
+.dashboard-theme-scope .sc-set-field > .sc-set-help {
+  margin-block-start: 6px;
+}
+.dashboard-theme-scope .sc-set-input.sc-set-input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--color-card);
+  box-shadow: none;
+  color: var(--color-foreground);
+  font-size: 13.5px;
+}
+.dashboard-theme-scope textarea.sc-set-input.sc-set-input {
+  height: auto;
+  min-height: 64px;
+  padding-block: 8px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.dashboard-theme-scope .sc-set-input.sc-set-input::placeholder {
+  color: var(--ds-faint);
+}
+.dashboard-theme-scope .sc-set-input.sc-set-input:focus-visible {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+.dashboard-theme-scope .sc-set-input.sc-set-input[aria-invalid="true"] {
+  border-color: var(--sc-bad);
+}
+.dashboard-theme-scope .sc-set-input.sc-set-input:disabled {
+  background: var(--sc-sub);
+  color: var(--color-muted-foreground);
+  cursor: not-allowed;
+}
+/* Numbers and addresses written left to right stay on the reading side. */
+[dir="rtl"] .dashboard-theme-scope .sc-set-field .sc-set-input[dir="ltr"] {
+  text-align: right;
+}
+[dir="rtl"]
+  .dashboard-theme-scope
+  .sc-set-pair
+  > .sc-set-field:nth-child(2)
+  > .sc-set-input[dir="ltr"][type="text"] {
+  text-align: left;
+}
+
+/* The store's name with its domain beside it. */
+.dashboard-theme-scope .sc-set-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.dashboard-theme-scope .sc-set-name > .sc-set-field {
+  flex: 0 1 420px;
+}
+.dashboard-theme-scope .sc-set-name > .sc-set-help > bdi {
+  display: block;
+  color: var(--sc-ink2);
+}
+[dir="rtl"] .dashboard-theme-scope .sc-set-name > .sc-set-help > bdi {
+  text-align: right;
+}
+
+/* A tick with its own explanation. */
+.dashboard-theme-scope .sc-set-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.dashboard-theme-scope .sc-set-check > input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--color-primary);
+}
+.dashboard-theme-scope .sc-set-check > span > :first-child {
+  display: block;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-set-check:has(input:disabled) {
+  color: var(--color-muted-foreground);
+  cursor: not-allowed;
+}
+/* What the numbers above come to. */
+.dashboard-theme-scope .sc-set-example {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--sc-sub);
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+.dashboard-theme-scope .sc-set-example > strong {
+  color: var(--color-foreground);
+  font-weight: 500;
+}
+
+/* -------------------------------------------------------------------- logo */
+
 .dashboard-theme-scope .sc-set-logo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: 10px 12px;
 }
 .dashboard-theme-scope .sc-set-logo-frame {
   display: grid;
-  place-items: center;
-  width: 8.5rem;
-  height: 5.5rem;
+  width: 56px;
+  height: 56px;
   flex: none;
+  place-items: center;
   overflow: hidden;
-  padding: 0.5rem;
-  border: 1px solid var(--sc-set-line);
-  border-radius: 0.625rem;
-  background: var(--color-muted);
-  color: var(--sc-set-quiet);
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-card);
 }
-.dashboard-theme-scope .sc-set-logo-frame img {
+.dashboard-theme-scope .sc-set-logo-frame > img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
 }
-.dashboard-theme-scope .sc-set-logo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  min-width: 0;
-}
 .dashboard-theme-scope .sc-set-pending {
   display: grid;
-  gap: 0.75rem;
-  margin-block-start: 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--sc-set-line);
-  border-radius: 0.625rem;
-  background: var(--color-muted);
+  max-width: 560px;
+  gap: 12px;
+  margin-block-start: 14px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.dashboard-theme-scope .sc-set-pending > p {
+  margin: 0;
 }
 .dashboard-theme-scope .sc-set-pending-actions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
-/* Save bar at the end of the form: the only save action. It follows the
- * screen only while there is something to save (contextual save bar). */
-.dashboard-theme-scope .sc-set-savebar {
-  position: static;
-  inset-block-end: calc(76px + env(safe-area-inset-bottom));
-  z-index: 20;
+/* ------------------------------------------------------------------ colour */
+
+.dashboard-theme-scope .sc-set-colors {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-block-start: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--sc-set-line);
-  border-radius: 0.75rem;
-  background: var(--color-card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  gap: 8px;
+}
+.dashboard-theme-scope .sc-set-color.sc-set-color {
+  position: relative;
+  width: 30px;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color);
+  cursor: pointer;
+}
+.dashboard-theme-scope .sc-set-color[aria-pressed="true"],
+.dashboard-theme-scope .sc-set-color[data-chosen] {
+  box-shadow:
+    0 0 0 2px var(--color-card),
+    0 0 0 4px var(--color);
+}
+.dashboard-theme-scope .sc-set-color:is(:focus-visible, :focus-within) {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 5px;
+}
+/* Black on a black page. */
+.dark .dashboard-theme-scope .sc-set-color {
+  border: 1px solid color-mix(in oklab, var(--color-foreground) 30%, transparent);
+}
+.dashboard-theme-scope .sc-set-color.is-own {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--ds-faint);
+  background: var(--color, transparent);
+  color: var(--sc-ink2);
+}
+.dashboard-theme-scope .sc-set-color.is-own[data-chosen] {
+  border-style: solid;
+  border-color: transparent;
+}
+.dashboard-theme-scope .sc-set-color.is-own[data-chosen] > svg {
+  display: none;
+}
+.dashboard-theme-scope .sc-set-color.is-own > svg {
+  width: 14px;
+  height: 14px;
+}
+.dashboard-theme-scope .sc-set-color.is-own > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dashboard-theme-scope .sc-set-input.sc-set-input.is-hex {
+  width: 120px;
+  margin-inline-start: 8px;
+  text-align: left;
+  text-transform: uppercase;
+}
+.dashboard-theme-scope .sc-set-samples {
+  display: flex;
+  gap: 10px;
+  margin-block-start: 12px;
+}
+.dashboard-theme-scope .sc-set-sample {
+  max-width: 220px;
+  flex: 1;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: white;
+  color: rgb(17 17 17);
+}
+.dashboard-theme-scope .sc-set-sample[data-tone="dark"] {
+  background: rgb(17 17 17);
+  color: white;
+}
+.dashboard-theme-scope .sc-set-sample > p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  opacity: 0.7;
+}
+.dashboard-theme-scope .sc-set-sample-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-block-start: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-set-sample-button {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+/* ---------------------------------------------------------------- save bar */
+
+.dashboard-theme-scope .sc-set-savebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 16px;
+}
+.dashboard-theme-scope .sc-set-savebar > p {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-set-savebar.is-dirty > p {
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .sc-set-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sc-warn);
 }
 @media (min-width: 1024px) {
-  .dashboard-theme-scope .sc-set-savebar {
-    inset-block-end: 1rem;
-  }
-}
-.dashboard-theme-scope .sc-set-savebar.is-dirty {
-  position: sticky;
-  border-color: color-mix(in oklab, var(--sc-set-accent) 40%, var(--sc-set-line));
-}
-.dashboard-theme-scope .sc-set-savebar-text {
-  min-width: 0;
-  flex: 1 1 14rem;
-}
-.dashboard-theme-scope .sc-set-savebar-text strong {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-set-savebar-text span {
-  display: block;
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-}
-.dashboard-theme-scope .sc-set-savebar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-/* Phones: one compact row; it only follows the screen once there is something to save. */
-@media (max-width: 639px) {
-  .dashboard-theme-scope .sc-set-savebar {
-    flex-wrap: nowrap;
-    padding-block: 0.5rem;
-    padding-inline: 0.75rem 0.5rem;
-  }
-  .dashboard-theme-scope .sc-set-savebar-text {
-    flex: 1 1 auto;
-  }
-  .dashboard-theme-scope .sc-set-savebar-text span:not(.is-important) {
-    display: none;
-  }
-  .dashboard-theme-scope .sc-set-savebar-actions .dashboard-button {
-    min-height: 2.5rem;
-    white-space: nowrap;
+  /* Something to save: the bar stays in view until it is saved. */
+  .dashboard-theme-scope .sc-set-savebar.is-dirty {
+    position: sticky;
+    z-index: 20;
+    inset-block-end: 0;
+    background: var(--color-card);
   }
 }
 
-/* ---------- Status dots and notices ---------- */
-.dashboard-theme-scope .sc-set-dot {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  flex: none;
-  border-radius: 999px;
-  background: var(--sc-set-quiet);
-}
-.dashboard-theme-scope .sc-set-dot.is-ok {
-  background: var(--sc-set-success);
-}
-.dashboard-theme-scope .sc-set-dot.is-warn {
-  background: var(--sc-set-warning);
-}
-.dashboard-theme-scope .sc-set-dot.is-danger {
-  background: var(--sc-set-danger);
-}
-.dashboard-theme-scope .sc-set-notice {
-  margin-block-end: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--sc-set-line);
-  border-inline-start: 3px solid var(--sc-set-quiet);
-  border-radius: 0.5rem;
-  background: var(--color-card);
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-set-notice.is-warn {
-  border-inline-start-color: var(--sc-set-warning);
-}
-.dashboard-theme-scope .sc-set-notice.is-danger {
-  border-inline-start-color: var(--sc-set-danger);
-}
-.dashboard-theme-scope .sc-set-notice p {
-  margin: 0;
-}
-.dashboard-theme-scope .sc-set-notice p + p {
-  margin-block-start: 0.25rem;
-  color: var(--sc-set-quiet);
-}
-.dashboard-theme-scope .sc-set-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.5rem;
-  border: 1px solid var(--sc-set-line);
-  border-radius: 999px;
-  color: var(--sc-set-ink);
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
+/* ------------------------------------------------- lists inside a setting */
 
-/* ---------- Key/value status list (security overview) ---------- */
-.dashboard-theme-scope .sc-set-status {
-  display: grid;
-  margin: 0;
-}
-@media (min-width: 900px) {
-  .dashboard-theme-scope .sc-set-status {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.dashboard-theme-scope .sc-set-status-item {
-  min-width: 0;
-  padding: 1rem 1.25rem;
-  border-block-start: 1px solid var(--sc-set-line);
-}
-.dashboard-theme-scope .sc-set-status-item:first-child {
-  border-block-start: 0;
-}
-@media (min-width: 900px) {
-  .dashboard-theme-scope .sc-set-status-item:nth-child(2) {
-    border-block-start: 0;
-  }
-  .dashboard-theme-scope .sc-set-status-item:nth-child(even) {
-    border-inline-start: 1px solid var(--sc-set-line);
-  }
-}
-.dashboard-theme-scope .sc-set-status dt {
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-.dashboard-theme-scope .sc-set-status dd {
-  margin: 0;
-}
-.dashboard-theme-scope .sc-set-status-value {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-block-start: 0.25rem;
-  color: var(--sc-set-ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-set-status-detail {
-  margin-block-start: 0.25rem;
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-/* ---------- Rows (passkeys, sessions, events, records) ---------- */
-.dashboard-theme-scope .sc-set-rows {
+.dashboard-theme-scope .sc-set-list {
   margin: 0;
   padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
   list-style: none;
 }
-.dashboard-theme-scope .sc-set-row {
+.dashboard-theme-scope .sc-set-item {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 6px 12px;
+  padding: 11px 14px;
+}
+.dashboard-theme-scope .sc-set-item + .sc-set-item {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-set-item-main {
   min-width: 0;
-  padding: 0.875rem 1.25rem;
-  border-block-start: 1px solid var(--sc-set-line);
+  flex: 1 1 200px;
 }
-.dashboard-theme-scope .sc-set-row:first-child {
-  border-block-start: 0;
+/* The buttons of a row stay on its line. */
+.dashboard-theme-scope .sc-set-item:has(> .sc-set-item-actions) {
+  flex-wrap: nowrap;
 }
-.dashboard-theme-scope .sc-set-row-main {
-  min-width: 0;
-  flex: 1 1 14rem;
-}
-.dashboard-theme-scope .sc-set-row-title {
-  color: var(--sc-set-ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
+.dashboard-theme-scope .sc-set-item-main > strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
-.dashboard-theme-scope .sc-set-row-title a {
-  color: var(--sc-set-accent);
+.dashboard-theme-scope .sc-set-item-main > strong > a {
+  color: var(--color-foreground);
 }
-.dashboard-theme-scope .sc-set-row-title a:hover {
-  text-decoration: underline;
+.dashboard-theme-scope .sc-set-item-main > strong > a:hover {
+  color: var(--color-primary);
 }
-.dashboard-theme-scope .sc-set-row-meta {
-  margin-block-start: 0.125rem;
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+.dashboard-theme-scope .sc-set-item-main > p {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
 }
-.dashboard-theme-scope .sc-set-row-time {
+.dashboard-theme-scope .sc-set-item > time {
   flex: none;
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
   white-space: nowrap;
 }
-.dashboard-theme-scope .sc-set-row-actions {
+@container settings (min-width: 600px) {
+  .dashboard-theme-scope .sc-set-item > time {
+    min-width: 136px;
+    text-align: end;
+  }
+}
+.dashboard-theme-scope .sc-set-item-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex: none;
+  gap: 4px;
+}
+.dashboard-theme-scope .sc-set-item > .sc-avatar > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ds-faint);
 }
 .dashboard-theme-scope .sc-set-rename {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 8px;
 }
-.dashboard-theme-scope .sc-set-rename .sc-set-input {
-  flex: 1 1 12rem;
+.dashboard-theme-scope .sc-set-rename > .sc-set-input.sc-set-input {
+  flex: 1 1 180px;
+}
+/* A page that is one list: it starts where the first setting would. */
+.dashboard-theme-scope .sc-set-form.is-list {
+  padding-block-start: 10px;
+}
+.dashboard-theme-scope .sc-btn.is-end {
+  margin-inline-start: auto;
+}
+.dashboard-theme-scope .sc-set-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.dashboard-theme-scope .sc-set-state + .sc-set-help {
+  margin-block-start: 6px;
+}
+.dashboard-theme-scope .sc-set-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 12px;
+}
+.dashboard-theme-scope .sc-set-tools > p {
+  min-width: 0;
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-set-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 12px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-set-pager > span {
+  flex: 1;
 }
 
-/* Empty, loading and error blocks keep the panel's footprint. */
+/* ---------------------------------------------- notes, empty, error, loading */
+
+.dashboard-theme-scope .sc-set-notice {
+  margin-block: 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--sc-sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-set-notice.is-warn {
+  background: var(--sc-warn-soft);
+}
+.dashboard-theme-scope .sc-set-notice.is-bad {
+  background: var(--sc-bad-soft);
+  color: var(--sc-bad);
+}
+.dashboard-theme-scope .sc-set-notice > p {
+  margin: 0;
+}
 .dashboard-theme-scope .sc-set-empty {
-  padding: 2.5rem 1.25rem;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 40px 16px;
   text-align: center;
 }
-.dashboard-theme-scope .sc-set-empty strong {
-  display: block;
-  color: var(--sc-set-ink);
-  font-size: 0.875rem;
+.dashboard-theme-scope .sc-set-empty > strong {
+  font-size: 14px;
   font-weight: 600;
 }
-.dashboard-theme-scope .sc-set-empty p {
-  max-width: 32rem;
-  margin: 0.25rem auto 0;
-  color: var(--sc-set-quiet);
-  font-size: 0.8125rem;
-  line-height: 1.5;
+.dashboard-theme-scope .sc-set-empty > p {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
-/* Load errors: the message reads as an error (danger color + icon), not as
- * an empty list. The color passes 4.5:1 on the card in light and dark. */
-.dashboard-theme-scope .sc-set-empty.is-error strong,
-.dashboard-theme-scope .sc-set-empty.is-error .sc-set-error-icon {
-  color: var(--sc-set-danger);
+.dashboard-theme-scope .sc-set-empty > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--ds-faint);
 }
-.dashboard-theme-scope .sc-set-error-icon {
-  display: block;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0 auto 0.5rem;
+.dashboard-theme-scope .sc-set-empty.is-error > :is(svg, strong) {
+  color: var(--sc-bad);
 }
-.dashboard-theme-scope .sc-set-empty .sc-set-btn {
-  margin-block-start: 1rem;
+.dashboard-theme-scope .sc-set-empty > :is(.sc-btn, .sc-set-empty-actions) {
+  margin-block-start: 10px;
+}
+.dashboard-theme-scope .sc-set-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 .dashboard-theme-scope .sc-set-skeleton {
-  height: 0.75rem;
-  border-radius: 999px;
-  background: var(--color-muted);
+  display: block;
+  height: 12px;
+  margin-block: 5px;
+  border-radius: 6px;
+  background: var(--sc-art);
   animation: sc-set-pulse 1.4s ease-in-out infinite;
 }
-.dashboard-theme-scope .sc-set-skeleton.is-short {
-  width: 40%;
-  margin-block-start: 0.5rem;
+.dashboard-theme-scope .sc-set-skeleton.is-thin {
+  height: 9px;
+}
+.dashboard-theme-scope .sc-set-skeleton.is-field {
+  width: 100%;
+  max-width: 420px;
+  height: 36px;
+  margin: 0;
+  border-radius: 8px;
 }
 @keyframes sc-set-pulse {
   50% {
     opacity: 0.55;
   }
 }
+
+/* The code asked for before a passkey changes. */
+.dashboard-theme-scope .sc-set-field .sc-set-code.sc-set-input.sc-set-input {
+  height: 44px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ phones */
+
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .sc-set[data-list] :is(.sc-set-form, .sc-set-savebar:not(.is-dirty)),
+  .dashboard-theme-scope .sc-set[data-list] .dashboard-page-actions,
+  .dashboard-theme-scope .sc-set:not([data-list]) .sc-set-nav {
+    display: none;
+  }
+
+  /* The list: a box for each group. */
+  .dashboard-theme-scope .sc-set-nav {
+    display: grid;
+    gap: 14px;
+  }
+  .dashboard-theme-scope .sc-set-nav-group > p {
+    margin-block-end: 6px;
+  }
+  .dashboard-theme-scope .sc-set-nav-group > ul {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope .sc-set-nav-group li + li {
+    border-block-start: 1px solid var(--ds-line-soft);
+  }
+  .dashboard-theme-scope .sc-set-nav-item {
+    min-height: 49px;
+    padding: 13px 14px;
+    color: var(--color-foreground);
+  }
+  .dashboard-theme-scope .sc-set-appearance .sc-set-nav-item {
+    min-height: 47px;
+  }
+  .dashboard-theme-scope .sc-set-nav-value {
+    flex: none;
+    color: var(--sc-ink2);
+    font-weight: 400;
+  }
+  .dashboard-theme-scope .sc-set-switch {
+    position: relative;
+    width: 34px;
+    height: 20px;
+    flex: none;
+    border-radius: 10px;
+    background: var(--color-border);
+    transition: background-color 0.12s ease;
+  }
+  .dashboard-theme-scope .sc-set-switch::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: white;
+    transition: inset-inline-start 0.12s ease;
+  }
+  .dashboard-theme-scope [aria-checked="true"] > .sc-set-switch {
+    background: var(--color-primary);
+  }
+  .dashboard-theme-scope [aria-checked="true"] > .sc-set-switch::after {
+    inset-inline-start: 16px;
+  }
+  .dashboard-theme-scope .sc-set-list-foot {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-block-start: -6px;
+  }
+
+  /* One section: its own top bar in the place of the dashboard's. */
+  .dashboard-theme-scope:has(.sc-set:not([data-list])) .dashboard-phone-top {
+    display: none;
+  }
+  .dashboard-theme-scope .dashboard-main:has(.sc-set:not([data-list])) {
+    padding-block-start: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .sc-set:not([data-list]) .sc-set-top {
+    position: sticky;
+    z-index: 30;
+    inset-block-start: 0;
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    gap: 6px;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    background: var(--color-background);
+  }
+  .dashboard-theme-scope .sc-set:not([data-list]) .sc-set-top::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    height: 18px;
+    background:
+      radial-gradient(circle at 18px 18px, transparent 17.5px, var(--color-background) 18px) 0 0 /
+        18px 18px no-repeat,
+      radial-gradient(circle at 0 18px, transparent 17.5px, var(--color-background) 18px) 100% 0 /
+        18px 18px no-repeat;
+    pointer-events: none;
+  }
+  .dashboard-theme-scope .sc-set:not([data-list]) .sc-set-back {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    margin-inline-start: -12px;
+    border-radius: 10px;
+  }
+  .dashboard-theme-scope .sc-set-back > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .dashboard-theme-scope .sc-set-back:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: -2px;
+  }
+  .dashboard-theme-scope .sc-set:not([data-list]) .sc-set-phone-title {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dashboard-theme-scope .sc-set:not([data-list]) .sc-set-top .dashboard-page-header {
+    display: flex;
+    width: auto;
+    flex: none;
+    padding: 0;
+  }
+  .dashboard-theme-scope .sc-set-top .dashboard-page-header:not(:has(.dashboard-page-actions)) {
+    width: 0;
+  }
+  /* The top bar shows the name; the heading stays for screen readers. */
+  .dashboard-theme-scope .sc-set-plain > .dashboard-page-header.dashboard-page-header {
+    display: flex;
+    margin: 0;
+  }
+  .dashboard-theme-scope :is(.sc-set, .sc-set-plain) .dashboard-page-heading .dashboard-page-title {
+    min-width: 1px;
+  }
+  .dashboard-theme-scope .sc-set-top .dashboard-page-actions {
+    display: flex;
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
+  }
+  .dashboard-theme-scope
+    .sc-set-top
+    .dashboard-page-actions
+    .dashboard-button:not(.dashboard-button-primary) {
+    position: relative;
+    width: 44px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--sc-ink2);
+  }
+
+  /* Quiet actions keep their icon; the word stays for screen readers. */
+  .dashboard-theme-scope .sc-set-top .dashboard-button:not(.dashboard-button-primary) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dashboard-theme-scope .sc-set-top .dashboard-button {
+    box-shadow: none;
+  }
+  .dashboard-theme-scope .sc-set-top .dashboard-button:not(.dashboard-button-primary) > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .dashboard-theme-scope .sc-set-top .dashboard-page-heading {
+    position: absolute;
+  }
+
+  .dashboard-theme-scope .sc-set-row {
+    padding-block: 18px;
+  }
+  .dashboard-theme-scope .sc-set-row:last-child {
+    border: 0;
+  }
+  .dashboard-theme-scope .sc-set-input.sc-set-input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .dashboard-theme-scope .sc-set-form.is-list {
+    padding-block-start: 18px;
+  }
+  .dashboard-theme-scope .sc-set-check {
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .sc-set-check > input {
+    width: 20px;
+    height: 20px;
+    margin-block-start: 1px;
+  }
+  /* 44px places to tap around 30px dots. */
+  .dashboard-theme-scope .sc-set-colors {
+    gap: 14px;
+  }
+  .dashboard-theme-scope .sc-set-color::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+  }
+  .dashboard-theme-scope .sc-set-color.is-own > input {
+    z-index: 1;
+    inset: -7px;
+    width: 44px;
+    height: 44px;
+  }
+  .dashboard-theme-scope .sc-set-input.sc-set-input.is-hex {
+    margin-inline-start: 0;
+  }
+
+  .dashboard-theme-scope .sc-set-savebar {
+    padding-block: 10px;
+  }
+  .dashboard-theme-scope .sc-set-savebar > .sc-btn.is-primary {
+    min-width: 96px;
+  }
+  .dashboard-theme-scope .sc-set-savebar.is-dirty {
+    position: fixed;
+    z-index: 31;
+    inset-block-end: var(--dashboard-bottom-nav);
+    inset-inline: 0;
+    padding-inline: 14px;
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope .sc-set:has(.sc-set-savebar.is-dirty) {
+    padding-block-end: 64px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-theme-scope .sc-set-skeleton {
+  .dashboard-theme-scope :is(.sc-set-skeleton, .sc-set-switch, .sc-set-switch::after) {
     animation: none;
+    transition: none;
   }
 }
 
-/* Danger zone: separated, one outlined destructive action per row. */
-.dashboard-theme-scope .sc-set-panel.is-danger {
-  border-color: color-mix(in oklab, var(--sc-set-danger) 35%, var(--sc-set-line));
+/* Short messages stand above the save bar: they used to cover Save. */
+body:has(.sc-set-savebar) [data-sonner-toaster][data-y-position="bottom"] {
+  bottom: 5.5rem !important;
 }
-.dashboard-theme-scope .sc-set-panel.is-danger .sc-set-panel-title {
-  color: var(--sc-set-danger);
-}
-
-/* Footer status bar with pagination. */
-.dashboard-theme-scope .sc-set-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.625rem 1.25rem;
-  border-block-start: 1px solid var(--sc-set-line);
-  color: var(--sc-set-quiet);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-.dashboard-theme-scope .sc-set-pager {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Two-column grid of panels on wide screens. */
-.dashboard-theme-scope .sc-set-split {
-  display: grid;
-  gap: 1rem;
-  margin-block-start: 1rem;
-}
-.dashboard-theme-scope .sc-set-split > .sc-set-panel + .sc-set-panel {
-  margin-block-start: 0;
-}
-@media (min-width: 1280px) {
-  .dashboard-theme-scope .sc-set-split {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+@media (max-width: 1023px) {
+  body:has(.sc-set-savebar) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
-}
-
-/* Workspace list (users, activity) toolbar note. */
-.dashboard-theme-scope .sc-set-toolbar-note {
-  flex: 1 1 18rem;
-  min-width: 0;
-  margin: 0;
-  color: var(--sc-set-quiet);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-/* Reviews: feedback beside its response form on wide screens. */
-.dashboard-theme-scope .sc-set-feedback {
-  display: grid;
-  gap: 1rem 1.5rem;
-  padding: 1.25rem;
-  border-block-start: 1px solid var(--sc-set-line);
-}
-.dashboard-theme-scope .sc-set-feedback:first-child {
-  border-block-start: 0;
-}
-@media (min-width: 1100px) {
-  .dashboard-theme-scope .sc-set-feedback {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-.dashboard-theme-scope .sc-set-feedback-body {
-  margin: 0.75rem 0 0;
-  color: var(--sc-set-ink);
-  font-size: 0.875rem;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-set-feedback-form {
-  display: grid;
-  gap: 0.75rem;
-  min-width: 0;
-}
-.dashboard-theme-scope .sc-set-feedback-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-.dashboard-theme-scope .sc-set-feedback-actions .is-danger {
-  margin-inline-start: auto;
 }

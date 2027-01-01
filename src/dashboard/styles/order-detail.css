@@ -1,835 +1,736 @@
 /*
- * Order detail page and the order quick view drawer.
- *
- * Layout follows how store staff read an order: where it is and what comes
- * next (header + progress), what was bought and what is owed (items,
- * payment), then who gets it and where (customer, delivery). Quiet cards,
- * 1px borders, one accent for the next action, status colours only on
- * status. Sizes: 13px controls, 12px secondary text, nothing smaller.
- * Logical properties throughout so Arabic mirrors cleanly.
+ * One order or one invoice as a page (RecordPage), and the order's quick view.
+ * The bigger sister of the panel beside the orders list: the same rows, notices
+ * and sums, with the stages on top and the customer, payment, delivery and notes
+ * beside the products. Below 1024px nothing is boxed, the page has its own top
+ * bar and the buttons stay at the bottom. Pieces come from pages.css.
  */
 
-.dashboard-theme-scope .sc-od {
-  --sc-od-line: var(--color-border);
-  --sc-od-ink: var(--color-foreground);
-  --sc-od-quiet: var(--color-muted-foreground);
-  --sc-od-accent: var(--color-primary);
-  --sc-od-surface: var(--color-card);
-  --sc-od-sunken: var(--color-muted);
-  color: var(--sc-od-ink);
-  min-width: 0;
-}
-
-/* ---------- Header ---------- */
+/* ----------------------------------------------------------------- header */
 
 .dashboard-theme-scope .sc-od-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.875rem 1.5rem;
-  margin-block-end: 1.25rem;
-}
-.dashboard-theme-scope .sc-od-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  min-width: 0;
-}
-.dashboard-theme-scope .sc-od-back {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--sc-od-line);
-  border-radius: 0.5rem;
-  background: var(--sc-od-surface);
-  color: var(--sc-od-quiet);
-  transition:
-    color 120ms,
-    border-color 120ms;
-}
-.dashboard-theme-scope .sc-od-back:hover {
-  color: var(--sc-od-ink);
-  border-color: color-mix(in oklab, var(--sc-od-ink) 25%, var(--sc-od-line));
-}
-.dashboard-theme-scope .sc-od-back svg:dir(rtl) {
-  transform: scaleX(-1);
-}
-.dashboard-theme-scope .sc-od-title-row {
-  display: flex;
-  flex-wrap: wrap;
+  min-height: 36px;
   align-items: center;
-  gap: 0.375rem 0.625rem;
-  min-height: 2.5rem;
+  gap: 10px;
 }
-.dashboard-theme-scope .sc-od-title {
-  margin: 0;
-  font-size: 1.375rem;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--sc-od-ink);
+.dashboard-theme-scope .sc-od-top {
+  display: contents;
 }
-.dashboard-theme-scope .sc-od-meta {
-  margin: 0.125rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-meta strong {
-  font-weight: 500;
-  color: var(--sc-od-ink);
-}
-
-.dashboard-theme-scope .sc-od-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* ---------- Buttons ---------- */
-
-.dashboard-theme-scope .sc-od-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding-inline: 0.875rem;
-  border: 1px solid var(--sc-od-line);
-  border-radius: 0.5rem;
-  background: var(--sc-od-surface);
-  color: var(--sc-od-ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  transition:
-    background-color 120ms,
-    border-color 120ms,
-    color 120ms;
-}
-.dashboard-theme-scope .sc-od-btn:hover:not(:disabled) {
-  background: var(--sc-od-sunken);
-}
-.dashboard-theme-scope .sc-od-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-.dashboard-theme-scope .sc-od-btn:focus-visible,
-.dashboard-theme-scope .sc-od-back:focus-visible,
-.dashboard-theme-scope .sc-od-link:focus-visible {
-  outline: 2px solid var(--sc-od-accent);
-  outline-offset: 2px;
-}
-.dashboard-theme-scope .sc-od-btn svg {
-  width: 0.875rem;
-  height: 0.875rem;
-  flex-shrink: 0;
-}
-.dashboard-theme-scope .sc-od-btn.is-primary {
-  border-color: var(--sc-od-accent);
-  background: var(--sc-od-accent);
-  color: var(--color-primary-foreground);
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-od-btn.is-primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--sc-od-accent) 88%, black);
-}
-.dashboard-theme-scope .sc-od-btn.is-danger {
-  color: var(--color-destructive);
-}
-.dashboard-theme-scope .sc-od-btn.is-danger:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-destructive) 8%, var(--sc-od-surface));
-  border-color: color-mix(in oklab, var(--color-destructive) 35%, var(--sc-od-line));
-}
-.dashboard-theme-scope .sc-od-btn.is-block {
-  width: 100%;
-}
-
-/* ---------- Layout ---------- */
-
-.dashboard-theme-scope .sc-od-grid {
-  display: grid;
-  gap: 1rem;
-  align-items: start;
-}
-.dashboard-theme-scope .sc-od-col {
-  display: grid;
-  gap: 1rem;
+.dashboard-theme-scope .sc-od-header .dashboard-page-title {
   min-width: 0;
-}
-@media (min-width: 64rem) {
-  .dashboard-theme-scope .sc-od-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
-  }
-}
-
-/* ---------- Cards ---------- */
-
-.dashboard-theme-scope .sc-od-card {
-  min-width: 0;
-  border: 1px solid var(--sc-od-line);
-  border-radius: 0.75rem;
-  background: var(--sc-od-surface);
-  overflow: hidden;
-}
-.dashboard-theme-scope .sc-od-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-  padding: 0.875rem 1rem 0;
-}
-.dashboard-theme-scope .sc-od-card-title {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--sc-od-ink);
-}
-.dashboard-theme-scope .sc-od-card-sub {
-  margin: 0.125rem 0 0;
-  font-size: 0.75rem;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-card-body {
-  padding: 0.75rem 1rem 1rem;
-  font-size: 0.8125rem;
-}
-.dashboard-theme-scope .sc-od-section {
-  padding: 0.875rem 1rem;
-  border-block-start: 1px solid var(--sc-od-line);
-  font-size: 0.8125rem;
-}
-.dashboard-theme-scope .sc-od-section-label {
-  margin: 0 0 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-muted {
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-num {
-  font-variant-numeric: tabular-nums;
-}
-.dashboard-theme-scope .sc-od-link {
-  color: var(--sc-od-accent);
-  font-weight: 500;
-  border-radius: 0.25rem;
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-od-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* ---------- Progress ---------- */
-
-.dashboard-theme-scope .sc-od-progress-text {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-progress-text strong {
-  font-weight: 600;
-  color: var(--sc-od-ink);
-}
-.dashboard-theme-scope .sc-od-steps {
-  display: flex;
-  margin: 0.875rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.dashboard-theme-scope .sc-od-step {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  text-align: center;
-}
-/* Connector halves: start half links to the previous step, end half to the next. */
-.dashboard-theme-scope .sc-od-step::before,
-.dashboard-theme-scope .sc-od-step::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 0.5625rem;
-  height: 2px;
-  background: var(--sc-od-line);
-}
-.dashboard-theme-scope .sc-od-step::before {
-  inset-inline-start: 0;
-  inset-inline-end: 50%;
-}
-.dashboard-theme-scope .sc-od-step::after {
-  inset-inline-start: 50%;
-  inset-inline-end: 0;
-}
-.dashboard-theme-scope .sc-od-step:first-child::before,
-.dashboard-theme-scope .sc-od-step:last-child::after {
-  display: none;
-}
-.dashboard-theme-scope .sc-od-step:is([data-state="done"], [data-state="current"])::before,
-.dashboard-theme-scope .sc-od-step[data-state="done"]::after {
-  background: var(--sc-od-accent);
-}
-.dashboard-theme-scope .sc-od-dot {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid var(--sc-od-line);
-  border-radius: 999px;
-  background: var(--sc-od-surface);
-  color: var(--color-primary-foreground);
-}
-.dashboard-theme-scope .sc-od-dot svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-.dashboard-theme-scope .sc-od-step[data-state="done"] .sc-od-dot {
-  border-color: var(--sc-od-accent);
-  background: var(--sc-od-accent);
-}
-.dashboard-theme-scope .sc-od-step[data-state="current"] .sc-od-dot {
-  border-color: var(--sc-od-accent);
-  box-shadow: inset 0 0 0 3px var(--sc-od-surface);
-  background: var(--sc-od-accent);
-}
-.dashboard-theme-scope .sc-od-step-label {
-  max-width: 100%;
-  padding-inline: 0.125rem;
-  font-size: 0.75rem;
-  line-height: 1.3;
-  color: var(--sc-od-quiet);
-}
-/* Two columns beside the sidebar leave each step about 57px: a size that keeps
-   "Processing" on one line instead of breaking inside the word. */
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .dashboard-theme-scope .sc-od-step-label {
-    padding-inline: 0;
-    font-size: 0.6875rem;
-  }
-}
-.dashboard-theme-scope .sc-od-step[data-state="current"] .sc-od-step-label {
-  color: var(--sc-od-ink);
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-od-step[data-state="done"] .sc-od-step-label {
-  color: var(--sc-od-ink);
-}
-.dashboard-theme-scope .sc-od-steps[data-cancelled="true"] .sc-od-step-label {
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in oklab, var(--sc-od-quiet) 60%, transparent);
-}
-/* Phones: seven labels do not fit across 390px. Keep the dots, hide the
-   labels visually (screen readers still read the list) and rely on the
-   "Step 2 of 7" line above. */
-@media (max-width: 39.99rem) {
-  .dashboard-theme-scope .sc-od-step-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-}
-
-.dashboard-theme-scope .sc-od-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin-block-start: 0.875rem;
-  padding: 0.625rem 0.75rem;
-  border-radius: 0.5rem;
-  background: var(--sc-od-sunken);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-note svg {
-  flex-shrink: 0;
-  width: 0.875rem;
-  height: 0.875rem;
-  margin-block-start: 0.0625rem;
-}
-.dashboard-theme-scope .sc-od-note.is-danger {
-  background: color-mix(in oklab, var(--color-destructive) 8%, var(--sc-od-surface));
-  color: var(--color-destructive);
-}
-.dashboard-theme-scope .sc-od-note.is-warning {
-  background: color-mix(in oklab, var(--color-warning) 12%, var(--sc-od-surface));
-  color: color-mix(in oklab, var(--color-warning) 55%, var(--sc-od-ink));
-}
-
-/* ---------- Items ---------- */
-
-.dashboard-theme-scope .sc-od-items {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.dashboard-theme-scope .sc-od-item {
-  padding: 0.875rem 1rem;
-  border-block-start: 1px solid var(--sc-od-line);
-}
-.dashboard-theme-scope .sc-od-item-row {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-}
-.dashboard-theme-scope .sc-od-thumb {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border: 1px solid var(--sc-od-line);
-  border-radius: 0.5rem;
-  background: var(--sc-od-sunken);
-  color: var(--sc-od-quiet);
-  overflow: hidden;
-}
-.dashboard-theme-scope .sc-od-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: 0.25rem;
-}
-.dashboard-theme-scope .sc-od-item-title {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--sc-od-ink);
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-od-item-title a:hover {
-  color: var(--sc-od-accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.dashboard-theme-scope .sc-od-item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.125rem 0.625rem;
-  margin-block-start: 0.1875rem;
-  font-size: 0.75rem;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-item-price {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.dashboard-theme-scope .sc-od-item-total {
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-od-item-unit {
-  margin-block-start: 0.1875rem;
-  font-size: 0.75rem;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-item-extra {
-  margin-block-start: 0.75rem;
-  margin-inline-start: 3.75rem;
-}
-.dashboard-theme-scope .sc-od-item-extra:empty {
-  display: none;
-}
-@media (max-width: 39.99rem) {
-  .dashboard-theme-scope .sc-od-item-extra {
-    margin-inline-start: 0;
-  }
-}
-
-/* ---------- Summary rows (payment) ---------- */
-
-.dashboard-theme-scope .sc-od-rows {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-}
-.dashboard-theme-scope .sc-od-rows > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 0.8125rem;
-}
-.dashboard-theme-scope .sc-od-rows dt {
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-rows dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-od-rows .is-total {
-  margin-block-start: 0.25rem;
-  padding-block-start: 0.75rem;
-  border-block-start: 1px solid var(--sc-od-line);
-  font-size: 0.9375rem;
-}
-.dashboard-theme-scope .sc-od-rows .is-total :is(dt, dd) {
-  color: var(--sc-od-ink);
-  font-weight: 600;
-}
-.dashboard-theme-scope .sc-od-rows .is-discount dd {
-  color: var(--color-success);
-}
-
-/* ---------- Form controls ---------- */
-
-.dashboard-theme-scope .sc-od-field {
-  display: grid;
-  gap: 0.375rem;
-  min-width: 0;
-}
-.dashboard-theme-scope .sc-od-field > span {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-input {
-  width: 100%;
-  min-height: 2.5rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--color-input, var(--sc-od-line));
-  border-radius: 0.5rem;
-  background: var(--sc-od-surface);
-  color: var(--sc-od-ink);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-.dashboard-theme-scope .sc-od-input:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--sc-od-accent) 45%, transparent);
-  outline-offset: 0;
-  border-color: var(--sc-od-accent);
-}
-.dashboard-theme-scope .sc-od-input:disabled {
-  cursor: not-allowed;
-  background: var(--sc-od-sunken);
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-static {
-  display: flex;
-  align-items: center;
-  min-height: 2.5rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-od-payment-row {
-  display: grid;
-  gap: 0.75rem;
-  align-items: end;
-}
-@media (min-width: 40rem) {
-  .dashboard-theme-scope .sc-od-payment-row {
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
-  }
-}
-.dashboard-theme-scope .sc-od-fee-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.625rem;
-}
-.dashboard-theme-scope .sc-od-fee-form > .sc-od-btn {
-  grid-column: 1 / -1;
-}
-
-/* ---------- Customer and info lists ---------- */
-
-.dashboard-theme-scope .sc-od-contact {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.8125rem;
-  min-width: 0;
-}
-.dashboard-theme-scope .sc-od-contact .sc-od-name {
-  font-size: 0.875rem;
-}
-.dashboard-theme-scope .sc-od-contact a:not(.sc-od-link) {
-  color: var(--sc-od-ink);
-}
-.dashboard-theme-scope .sc-od-contact a:not(.sc-od-link):hover {
-  color: var(--sc-od-accent);
-}
-.dashboard-theme-scope .sc-od-truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dashboard-theme-scope .sc-od-address {
-  margin: 0;
-  font-style: normal;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+.dashboard-theme-scope .sc-od-pills {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
 }
-.dashboard-theme-scope .sc-od-notes {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
+.dashboard-theme-scope .sc-od-meta {
+  min-width: 0;
+  flex: 1;
+  order: 1;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-od-top > .sc-more {
+  order: 2;
+  margin-inline-start: auto;
+}
+.dashboard-theme-scope .sc-od-bar {
+  display: flex;
+  flex: none;
+  order: 3;
+  gap: 8px;
 }
 
-/* ---------- Loading / empty / error ---------- */
+/* ----------------------------------------------------------------- stages */
 
-.dashboard-theme-scope .sc-od-skel {
-  border-radius: 0.375rem;
-  background: var(--sc-od-sunken);
-  animation: sc-od-pulse 1.4s ease-in-out infinite;
+.dashboard-theme-scope .sc-od-progress > ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
 }
-@keyframes sc-od-pulse {
-  50% {
-    opacity: 0.55;
-  }
+.dashboard-theme-scope .sc-od-progress li {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 12px 8px;
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
 }
-@media (prefers-reduced-motion: reduce) {
-  .dashboard-theme-scope .sc-od-skel {
-    animation: none;
-  }
+.dashboard-theme-scope .sc-od-progress li + li {
+  border-inline-start: 1px solid var(--ds-line-soft);
 }
-.dashboard-theme-scope .sc-od-state {
-  padding: 2rem 1.25rem;
-  text-align: center;
+.dashboard-theme-scope .sc-od-progress li > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
-.dashboard-theme-scope .sc-od-state h2 {
-  margin: 0;
-  font-size: 0.9375rem;
+.dashboard-theme-scope .sc-od-progress li > svg.sc-stage-arrow {
+  width: 12px;
+  height: 12px;
+}
+.dashboard-theme-scope .sc-od-progress li[data-state="done"] {
+  color: var(--sc-ink2);
+}
+.dashboard-theme-scope .sc-od-progress li[data-state="done"] > svg:first-child {
+  color: var(--sc-good);
+}
+.dashboard-theme-scope .sc-od-progress li[data-state="current"] {
+  background: var(--color-accent);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+  color: var(--color-primary);
   font-weight: 600;
 }
-.dashboard-theme-scope .sc-od-state p {
-  margin: 0.375rem auto 0;
-  max-width: 32rem;
-  font-size: 0.8125rem;
-  color: var(--sc-od-quiet);
+
+/* ---------------------------------------------------------------- columns */
+
+.dashboard-theme-scope .sc-od-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.dashboard-theme-scope .sc-od-col {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-od-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(288px, 27vw, 340px);
+    grid-template-rows: auto 1fr;
+  }
+  .dashboard-theme-scope .sc-od-grid > .sc-od-col:not(:first-child) {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+.dashboard-theme-scope .sc-od-card-head {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 18px;
+  border-block-end: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-od-card-head > h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .sc-od-card-body {
+  padding: 14px 18px;
+}
+.dashboard-theme-scope .sc-od-skel {
+  border-radius: 12px;
+  background: var(--color-muted);
+}
+
+/* ------------------------------------------------------- products and sums */
+
+.dashboard-theme-scope .sc-od-lines > li {
+  padding: 12px 18px;
+  border-block-end: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .sc-od-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 7.5rem;
+  align-items: center;
+  gap: 2px 12px;
+}
+.dashboard-theme-scope .sc-od-line-title {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  font-weight: 500;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.dashboard-theme-scope .sc-od-state .sc-od-actions {
-  justify-content: center;
-  margin-block-start: 1rem;
+/* A long Latin name that wraps still lines up with the Arabic column. */
+[dir="rtl"] .dashboard-theme-scope .sc-od-line-title {
+  text-align: right;
+}
+.dashboard-theme-scope .sc-od-line-title > a:hover,
+.dashboard-theme-scope .sc-od-name:hover,
+.dashboard-theme-scope .sc-od-email:hover {
+  color: var(--color-primary);
+}
+.dashboard-theme-scope
+  :is(.sc-od-line-title > a, .sc-od-name, .sc-od-email, .sc-od-back):focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+.dashboard-theme-scope .sc-od-line-unit {
+  color: var(--color-muted-foreground);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-od-line-total {
+  justify-self: end;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-od-totals {
+  padding: 12px 18px 14px;
+}
+.dashboard-theme-scope .sc-od-totals > .sc-sums {
+  display: grid;
+  width: min(100%, 300px);
+  gap: 4px;
+  margin-block-start: 0;
+  margin-inline-start: auto;
+  padding-block-start: 0;
+  border: 0;
+  font-size: 13px;
+}
+.dashboard-theme-scope .sc-od-totals .is-total {
+  margin-block-start: 4px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--ds-line-soft);
+  font-size: 15px;
+}
+.dashboard-theme-scope .sc-od-card-body > .sc-sums.is-plain {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-foreground);
+  font-size: 13.5px;
 }
 
-/* ---------- Device / warranty block (inside an item) ---------- */
-
+/* Warranty and devices, under the product's name. */
 .dashboard-theme-scope .sc-od-device-wrap {
   display: grid;
-  gap: 0.5rem;
-  font-size: 0.8125rem;
-}
-.dashboard-theme-scope .sc-od-device-wrap .sc-od-terms {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--sc-od-quiet);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  gap: 8px;
+  margin-block-start: 10px;
+  margin-inline-start: 60px;
+  font-size: 12.5px;
 }
 .dashboard-theme-scope .sc-od-device {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--sc-od-line);
-  border-radius: 0.5rem;
-  background: var(--sc-od-surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sc-sub);
 }
 .dashboard-theme-scope .sc-od-ids {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0;
-  font-size: 0.75rem;
+  gap: 2px 14px;
 }
 .dashboard-theme-scope .sc-od-ids > div {
   display: flex;
-  gap: 0.375rem;
   min-width: 0;
+  gap: 6px;
 }
 .dashboard-theme-scope .sc-od-ids dt {
-  color: var(--sc-od-quiet);
+  color: var(--color-muted-foreground);
 }
 .dashboard-theme-scope .sc-od-ids dd {
-  margin: 0;
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-}
-.dashboard-theme-scope .sc-od-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  justify-self: start;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--sc-od-quiet);
-}
-.dashboard-theme-scope .sc-od-tag::before {
-  content: "";
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 999px;
-  background: currentColor;
-}
-.dashboard-theme-scope .sc-od-tag.is-ok {
-  color: var(--color-success);
 }
 .dashboard-theme-scope .sc-od-inline-form {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.5rem;
+  gap: 8px;
 }
-.dashboard-theme-scope .sc-od-inline-form .sc-od-input {
-  flex: 1 1 10rem;
+.dashboard-theme-scope .sc-od-inline-form > :is(.sc-od-input, .sc-od-field) {
   width: auto;
-}
-.dashboard-theme-scope .sc-od-inline-form .sc-od-field {
-  flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 22rem;
+  flex: 1 1 11rem;
 }
 
-/* ---------- Delivery location ---------- */
+/* ----------------------------------------------------------------- fields */
 
+.dashboard-theme-scope .sc-od-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.dashboard-theme-scope .sc-od-field > span:first-child {
+  color: var(--sc-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-notice + .sc-od-field {
+  margin-block-start: 12px;
+}
+.dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select, .sc-od-input) {
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  padding-inline: 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 13.5px;
+}
+.dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select, .sc-od-input):focus-visible {
+  border-color: var(--color-primary) !important;
+  outline: none;
+  /* The general field rule in pro.css is more specific and sets no shadow. */
+  box-shadow: 0 0 0 3px var(--color-accent) !important;
+}
+.dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select):disabled {
+  background: var(--sc-sub);
+  color: var(--color-muted-foreground);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.dashboard-theme-scope .sc-od-select {
+  position: relative;
+  display: block;
+}
+.dashboard-theme-scope .sc-od-select > select {
+  padding-inline-end: 34px;
+  appearance: none;
+  background-image: none;
+  text-overflow: ellipsis;
+}
+.dashboard-theme-scope .sc-od-select > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 11px;
+  width: 15px;
+  height: 15px;
+  margin-block: auto;
+  color: var(--sc-ink2);
+  pointer-events: none;
+}
+.dashboard-theme-scope .sc-od-fee {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.dashboard-theme-scope .sc-od-note {
+  display: flex;
+  gap: 8px;
+  margin-block-start: 10px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .sc-od-note > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-block-start: 2px;
+}
+
+/* ------------------------------------------- customer, address and history */
+
+.dashboard-theme-scope .sc-od-name {
+  color: var(--color-foreground);
+  font-weight: 500;
+}
+.dashboard-theme-scope .sc-od-email {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-block-start: 8px;
+  overflow: hidden;
+  color: var(--sc-ink2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .sc-od-address {
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .sc-od-notes {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dashboard-theme-scope .sc-od-notes + p {
+  margin-block-start: 8px;
+}
+.dashboard-theme-scope [data-testid="order-location-missing"] {
+  margin-block-start: 4px;
+}
 .dashboard-theme-scope .sc-od-location {
   display: grid;
-  gap: 0.625rem;
+  gap: 8px;
+  margin-block-start: 10px;
 }
 .dashboard-theme-scope .sc-od-location-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.75rem;
-  color: var(--sc-od-quiet);
+  gap: 2px 12px;
 }
-.dashboard-theme-scope .sc-od-location-head strong {
+.dashboard-theme-scope .sc-od-location-head > strong {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  font-size: 0.8125rem;
+  gap: 6px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--sc-od-ink);
 }
-.dashboard-theme-scope .sc-od-location iframe {
+.dashboard-theme-scope .sc-od-location > iframe {
   width: 100%;
-  border: 1px solid var(--sc-od-line);
-  border-radius: 0.5rem;
-  background: var(--sc-od-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--sc-sub);
 }
-.dashboard-theme-scope .sc-od-location .sc-od-actions > * {
+.dashboard-theme-scope .sc-od-location-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboard-theme-scope .sc-od-location-links > .sc-btn {
   flex: 1 1 auto;
 }
-
-/* ---------- Quick view drawer ---------- */
-
-.dashboard-theme-scope .sc-od-drawer {
-  max-inline-size: 35rem;
-  border-inline-start: 1px solid var(--sc-od-line);
-  background: var(--sc-od-surface);
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--sc-od-ink) 4%, transparent),
-    0 16px 40px color-mix(in oklab, black 14%, transparent);
-}
-.dashboard-theme-scope .sc-od-drawer-head {
+.dashboard-theme-scope .sc-od-log > li {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  border-block-end: 1px solid var(--sc-od-line);
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 5px;
+  padding-inline-start: 20px;
 }
-.dashboard-theme-scope .sc-od-drawer-title {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.3;
+.dashboard-theme-scope .sc-od-log > li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 13px;
+  inset-inline-start: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ds-faint);
 }
-.dashboard-theme-scope .sc-od-drawer-body > .sc-od-section:first-child {
-  border-block-start: 0;
+.dashboard-theme-scope .sc-od-log > li:first-child::before {
+  background: var(--color-primary);
 }
-.dashboard-theme-scope .sc-od-drawer-body .sc-od-item {
-  padding-inline: 0;
+.dashboard-theme-scope .sc-od-log > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block: 24px -9px;
+  inset-inline-start: 5px;
+  width: 1px;
+  background: var(--color-border);
 }
-.dashboard-theme-scope .sc-od-drawer-body .sc-od-items > .sc-od-item:first-child {
-  border-block-start: 0;
-  padding-block-start: 0.25rem;
+.dashboard-theme-scope .sc-od-log .grow {
+  flex: 1;
+  min-width: 0;
 }
-.dashboard-theme-scope .sc-od-drawer-body .sc-od-items > .sc-od-item:last-child {
-  padding-block-end: 0;
-}
-.dashboard-theme-scope .sc-od-drawer-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  padding: 0.875rem 1.25rem;
-  padding-block-end: max(0.875rem, env(safe-area-inset-bottom));
-  border-block-start: 1px solid var(--sc-od-line);
-  background: var(--sc-od-surface);
+.dashboard-theme-scope .sc-od-log time {
+  flex: none;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
 }
 
-/* ---------- Phones ---------- */
+/* ------------------------------------------------------------- quick view */
 
-@media (max-width: 39.99rem) {
-  .dashboard-theme-scope .sc-od-title {
-    font-size: 1.1875rem;
+.dashboard-theme-scope .sc-od-quick {
+  position: fixed;
+  z-index: 95;
+  inset: 0;
+  display: block;
+}
+.dashboard-theme-scope .sc-od-quick-back {
+  position: absolute;
+  inset: 0;
+  background: rgb(18 20 24 / 0.45);
+}
+.dashboard-theme-scope .sc-od-quick > .sc-od-drawer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  width: min(100%, 480px);
+  max-width: none;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--color-border);
+  outline: none;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .sc-od-drawer > .sc-side-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.dashboard-theme-scope .sc-od-drawer > .sc-dialog-foot {
+  padding-block-end: max(12px, env(safe-area-inset-bottom, 0px));
+}
+.dashboard-theme-scope .sc-od-drawer > .sc-dialog-foot > .sc-btn {
+  flex: 1;
+}
+
+/* ---------------------------------------------------------- below 1024px */
+
+.dashboard-theme-scope .sc-od-progress > p,
+.dashboard-theme-scope .sc-od-back {
+  display: none;
+}
+@media (min-width: 1024px) {
+  /* The strip says it with colours; screen readers get the sentence. */
+  .dashboard-theme-scope .sc-od-progress > p {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .dashboard-theme-scope .sc-od-progress li {
+    padding-inline: 8px;
+  }
+  .dashboard-theme-scope .sc-od-progress .sc-stage-arrow {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  /* The record has its own top bar and buttons: the dashboard's step aside. */
+  .dashboard-theme-scope:has(.sc-od) :is(.dashboard-phone-top, .dashboard-mobile-nav),
+  .dashboard-theme-scope .dashboard-main:has(.sc-od) .dashboard-section-links {
+    display: none;
+  }
+  .dashboard-theme-scope:has(.sc-od) {
+    --dashboard-bottom-nav: 0px;
+  }
+  .dashboard-theme-scope:has(.sc-od[data-bar]) .dashboard-chat-alert {
+    --chat-alert-lift: 5rem;
+  }
+  body:has(.sc-od[data-bar]) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+  }
+  .dashboard-theme-scope .dashboard-main:has(.sc-od) {
+    min-height: 100dvh;
+    padding-block: 0 24px;
+    border: 0;
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .sc-od[data-bar] {
+    padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px));
   }
   .dashboard-theme-scope .sc-od-header {
-    margin-block-end: 1rem;
+    display: contents;
   }
-  .dashboard-theme-scope .sc-od-actions.is-page {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-  /* The next step comes first and spans the row: it is the action staff
-     take most. */
-  .dashboard-theme-scope .sc-od-actions.is-page > .is-primary {
-    grid-column: 1 / -1;
-    order: -1;
-  }
-  .dashboard-theme-scope .sc-od-actions.is-page > .sc-od-btn {
-    width: 100%;
-    min-height: 2.75rem;
-  }
-  .dashboard-theme-scope .sc-od-card-head,
-  .dashboard-theme-scope .sc-od-card-body,
-  .dashboard-theme-scope .sc-od-section,
-  .dashboard-theme-scope .sc-od-item {
-    padding-inline: 0.875rem;
-  }
-  .dashboard-theme-scope .sc-od-item-row {
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-    gap: 0.625rem;
-  }
-  .dashboard-theme-scope .sc-od-thumb {
-    width: 2.75rem;
-    height: 2.75rem;
-  }
-  .dashboard-theme-scope .sc-od-drawer-head,
-  .dashboard-theme-scope .sc-od-drawer-foot {
-    padding-inline: 1rem;
-  }
-  /* Customer name, phone and email are tap targets on phones: give each
-     link a full 40px row instead of a 20px line of text. */
-  .dashboard-theme-scope .sc-od-contact a {
+  .dashboard-theme-scope .sc-od-top {
+    position: sticky;
+    z-index: 30;
+    inset-block-start: 0;
     display: flex;
+    min-height: 56px;
     align-items: center;
-    min-height: 2.5rem;
+    gap: 8px;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    background: var(--color-background);
   }
-  .dashboard-theme-scope .sc-od-contact a.sc-od-truncate {
+  /* The page's own rounded edge, under the bar. */
+  .dashboard-theme-scope .sc-od-top::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    height: 18px;
+    background:
+      radial-gradient(circle at 18px 18px, transparent 17.5px, var(--color-background) 18px) 0 0 /
+        18px 18px no-repeat,
+      radial-gradient(circle at 0 18px, transparent 17.5px, var(--color-background) 18px) 100% 0 /
+        18px 18px no-repeat;
+    pointer-events: none;
+  }
+  .dashboard-theme-scope .sc-od-header .dashboard-page-title {
+    font-size: 17px;
+  }
+  .dashboard-theme-scope .sc-od-word,
+  .dashboard-theme-scope .sc-od-pills > :nth-child(2) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .dashboard-theme-scope .sc-od-back {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    margin-inline: -12px -6px;
+    border-radius: 10px;
+  }
+  .dashboard-theme-scope .sc-od-back > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .dashboard-theme-scope .sc-od-top > .sc-more {
+    margin-inline-end: -10px;
+  }
+  .dashboard-theme-scope .sc-od-top > .sc-more > .sc-btn {
+    border-color: transparent;
+    background: transparent;
+  }
+  .dashboard-theme-scope .sc-od-meta {
+    flex: none;
+    order: 0;
+    margin-block: 2px -6px;
+    font-size: 12.5px;
+  }
+  .dashboard-theme-scope .sc-od-bar {
+    position: fixed;
+    z-index: 31;
+    inset-block-end: 0;
+    inset-inline: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope .sc-od-bar > .sc-btn {
+    min-width: 0;
+    flex: 1;
+  }
+  .dashboard-theme-scope .sc-od-bar > .sc-btn.is-primary {
+    flex: 1.4;
+  }
+
+  /* Seven names do not fit: a bar of seven parts under the sentence. */
+  .dashboard-theme-scope .sc-od-progress > p {
     display: block;
-    line-height: 2.5rem;
+    color: var(--color-muted-foreground);
+    font-size: 13px;
+  }
+  .dashboard-theme-scope .sc-od-progress strong {
+    color: var(--color-foreground);
+    font-weight: 600;
+  }
+  .dashboard-theme-scope .sc-od-progress > ol {
+    gap: 4px;
+    margin-block-start: 8px;
+    border: 0;
+    border-radius: 0;
+  }
+  .dashboard-theme-scope .sc-od-progress li {
+    position: relative;
+    display: block;
+    height: 4px;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--ds-line-soft);
+    box-shadow: none;
+    color: transparent;
+  }
+  .dashboard-theme-scope .sc-od-progress li + li {
+    border: 0;
+  }
+  .dashboard-theme-scope .sc-od-progress li > span {
+    position: absolute;
+  }
+  .dashboard-theme-scope .sc-od-progress li > svg {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-od-progress li[data-state="done"] {
+    background: var(--sc-good);
+  }
+  .dashboard-theme-scope .sc-od-progress li[data-state="current"] {
+    background: var(--color-primary);
+    color: transparent;
+  }
+
+  /* Nothing boxed: headings and rows on the page, a line between the parts. */
+  .dashboard-theme-scope :is(.sc-od-grid, .sc-od-col) {
+    gap: 0;
+  }
+  .dashboard-theme-scope .sc-od-card {
+    padding-block: 14px;
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+    border-radius: 0;
+    background: none;
+  }
+  .dashboard-theme-scope .sc-od-card-head {
+    min-height: 0;
+    padding: 0 0 8px;
+    border: 0;
+  }
+  .dashboard-theme-scope :is(.sc-od-card-body, .sc-od-totals) {
+    padding: 0;
+  }
+  .dashboard-theme-scope .sc-od-totals {
+    padding-block-start: 10px;
+  }
+  .dashboard-theme-scope .sc-od-totals > .sc-sums {
+    width: 100%;
+  }
+  .dashboard-theme-scope .sc-od-lines > li {
+    padding: 8px 0;
+  }
+  .dashboard-theme-scope .sc-od-line {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .dashboard-theme-scope .sc-od-line > .sc-thumb,
+  .dashboard-theme-scope .sc-od-line > .grow {
+    grid-row: span 2;
+  }
+  .dashboard-theme-scope .sc-od-line-total {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: end;
+  }
+  .dashboard-theme-scope .sc-od-line-unit {
+    grid-row: 2;
+    grid-column: 3;
+    align-self: start;
+    justify-self: end;
+    font-size: 11.5px;
+  }
+  .dashboard-theme-scope .sc-od .sc-notice:has(> .sc-link) {
+    padding-block: 0;
+  }
+  .dashboard-theme-scope .sc-od-email {
+    margin-block: 0 -10px;
+    line-height: 44px;
+  }
+  .dashboard-theme-scope .sc-od-name {
+    padding-block: 11px;
+    margin-block: -11px;
+  }
+  .dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select, .sc-od-input) {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 639px) {
+  .dashboard-theme-scope .sc-od-device-wrap {
+    margin-inline-start: 0;
+  }
+  .dashboard-theme-scope .sc-od-inline-form > .sc-btn {
+    flex: 1 0 auto;
+  }
+}
+@media (pointer: coarse) and (min-width: 1024px) {
+  .dashboard-theme-scope :is(.sc-od-field input, .sc-od-field select, .sc-od-input) {
+    height: 44px;
+    font-size: 16px;
   }
 }

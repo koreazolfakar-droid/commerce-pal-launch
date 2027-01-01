@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
+import { switchDashboardLanguage, toggleDashboardTheme } from "./helpers/dashboard-account.mjs";
 const { browser, context, id } = await createDashboardBrowser();
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:5173";
 const products = Array.from({ length: 45 }, (_, index) => ({
@@ -72,14 +73,14 @@ try {
   await page.getByRole("button", { name: "Phone 00", exact: false }).first().waitFor();
   // Status filters are tabs with counts (one row instead of a select plus summary cards).
   const statusTabs = page.getByRole("navigation", { name: "Product status", exact: true });
-  await page.getByRole("button", { name: "AR", exact: true }).click();
+  await switchDashboardLanguage(page);
   await page
     .getByRole("navigation", { name: "حالة المنتج", exact: true })
     .getByRole("button", { name: /^مسودة/ })
     .click();
   await page.getByRole("button", { name: "Phone 25", exact: false }).first().waitFor();
   assert.equal(await page.getByRole("button", { name: "Phone 00", exact: false }).count(), 0);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await switchDashboardLanguage(page);
   assert.equal(
     await statusTabs.getByRole("button", { name: /^Draft/ }).getAttribute("aria-pressed"),
     "true",
@@ -99,7 +100,9 @@ try {
   assert.ok(csv.includes("Phone 44"));
   assert.ok(!csv.includes("Phone 43"));
   await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Stock", { exact: true }).selectOption("low");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Phone 00", exact: false }).first().waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Phone 01", exact: false }).count(),
@@ -137,8 +140,14 @@ try {
   );
   assert.ok(new Date(periods.at(-1).p_end) - new Date(periods.at(-1).p_start) < 7 * 86400000);
   const attention = page.waitForURL(/attention=out/);
-  await page.getByRole("button", { name: "Out of stock", exact: false }).click();
+  // "Needs you" and the stock alerts both open the out-of-stock list.
+  await page.getByRole("button", { name: "Out of stock", exact: false }).first().click();
   await attention;
+  // The stock-alert row below opens the same list.
+  await page.goto(`${origin}/dashboard`);
+  const attentionRow = page.waitForURL(/attention=out/);
+  await page.locator(".dashboard-attention-row").first().click();
+  await attentionRow;
   await page.getByRole("button", { name: "Search workspace", exact: true }).click();
   const command = page.getByRole("dialog", { name: "Workspace command center", exact: true });
   const search = command.getByRole("combobox", { name: "Search workspace", exact: true });
@@ -155,8 +164,8 @@ try {
       path: process.env.SPACE_CALL_AUDIT_SCREENSHOT_DIR + "/products-desktop.png",
       fullPage: true,
     });
-  await page.getByRole("button", { name: "Switch to dark mode", exact: true }).click();
-  await page.getByRole("button", { name: "AR", exact: true }).click();
+  await toggleDashboardTheme(page);
+  await switchDashboardLanguage(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => scrollTo(0, 0));
   await page.waitForFunction(

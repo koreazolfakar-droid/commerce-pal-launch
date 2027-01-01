@@ -19,7 +19,7 @@ test("AI visual refresh is scoped to the assistant dialog, not global dashboard 
     assert.ok(styles.includes(className), className + " missing from stylesheet");
   }
   assert.match(styles, /\.dashboard-theme-scope\.dashboard-ai-dialog\.spacecall-ai-modal/);
-  assert.match(styles, /--ai-accent: #535dcc/);
+  assert.match(styles, /--ai-accent: var\(--color-primary\)/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
 });
 

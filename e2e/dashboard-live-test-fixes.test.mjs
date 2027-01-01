@@ -98,11 +98,10 @@ test("supplier mapping counts items, names options and lines up its columns", as
   const data = await read("src/dashboard/data/supplierMapping.ts");
   assert.match(mapping, /L\("Products and options", "المنتجات وخياراتها"\)/);
   assert.doesNotMatch(mapping, /md:grid-cols-\[1\.6fr_\.5fr_1\.2fr_\.6fr_\.5fr_auto\]/);
-  assert.equal(
-    (mapping.match(/MAPPING_COLUMNS/g) ?? []).length,
-    3,
-    "defined once, used by header and rows",
-  );
+  // One real table: the header and every row have the same six columns.
+  const table = mapping.slice(mapping.indexOf("<table"), mapping.indexOf("</table>"));
+  assert.equal((table.match(/<th>/g) ?? []).length, 6, "six headings");
+  assert.equal((table.match(/<td[ >]/g) ?? []).length, 6, "six cells in a row");
   assert.match(data, /variantTitle: variant\.title/);
   assert.match(mapping, /product\.variantTitle/);
 });

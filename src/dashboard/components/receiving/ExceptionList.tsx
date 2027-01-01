@@ -1,4 +1,5 @@
-import { Link2, PackageX } from "lucide-react";
+import Thumb from "@/dashboard/components/page/Thumb";
+import { Link2 } from "lucide-react";
 import type { ScanException } from "@/dashboard/data/receivingScan";
 import { useLanguage } from "@/dashboard/i18n";
 import { formatDateTime } from "@/dashboard/lib/format";
@@ -21,51 +22,46 @@ export function ExceptionList({
   const ar = lang === "ar";
   const L = (en: string, arabic: string) => (ar ? arabic : en);
   return (
-    <ul className="divide-y divide-border">
+    <ul className="rc-items">
       {items.map((item) => (
-        <li key={item.scanId} className="flex flex-wrap items-center gap-3 py-3">
-          <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted">
-            {item.product?.imageUrl ? (
-              <img
-                src={item.product.imageUrl}
-                alt=""
-                className="size-full object-cover"
-                loading="lazy"
-              />
-            ) : (
-              <PackageX className="size-5 text-muted-foreground" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1 basis-44 text-sm">
-            <p className="break-words font-semibold">
-              {item.product?.title ?? <span dir="ltr">{item.code}</span>}
-              {item.times > 1 ? (
-                <span className="ms-2 text-xs font-normal text-muted-foreground" dir="ltr">
-                  ×{item.times}
-                </span>
+        <li key={item.scanId}>
+          <div className="rc-item-top">
+            <Thumb src={item.product?.imageUrl} size={44} />
+            <div className="grow">
+              <span className="sc-strong">
+                <bdi>{item.product?.title ?? item.code}</bdi>
+                {item.times > 1 ? (
+                  <bdi dir="ltr" className="sc-muted ms-2">
+                    ×{item.times}
+                  </bdi>
+                ) : null}
+              </span>
+              <span className="sc-bad rc-item-note">{OUTCOME_TEXT[item.result][ar ? 1 : 0]}</span>
+              <span className="sc-sub-line">
+                {showOrder ? (
+                  <>
+                    <bdi dir="ltr">{item.poNumber}</bdi> · <bdi>{item.supplierName}</bdi> ·{" "}
+                  </>
+                ) : null}
+                {formatDateTime(item.lastAt, lang)}
+              </span>
+            </div>
+            <div className="rc-item-actions">
+              {onLink && item.result === "unknown_code" ? (
+                <button type="button" className="sc-btn" onClick={() => onLink(item)}>
+                  <Link2 aria-hidden="true" />
+                  {L("Link", "ربط")}
+                </button>
               ) : null}
-            </p>
-            <p className="text-xs text-destructive">{OUTCOME_TEXT[item.result][ar ? 1 : 0]}</p>
-            <p className="text-xs text-muted-foreground">
-              {showOrder ? `${item.poNumber} · ${item.supplierName} · ` : ""}
-              {formatDateTime(item.lastAt, lang)}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            {onLink && item.result === "unknown_code" ? (
-              <button type="button" className="dashboard-button" onClick={() => onLink(item)}>
-                <Link2 className="size-4" aria-hidden="true" />
-                {L("Link", "ربط")}
+              {onOpenOrder ? (
+                <button type="button" className="sc-btn" onClick={() => onOpenOrder(item)}>
+                  {L("Open order", "فتح الطلب")}
+                </button>
+              ) : null}
+              <button type="button" className="sc-btn is-ghost" onClick={() => onDismiss(item)}>
+                {L("Close", "إغلاق")}
               </button>
-            ) : null}
-            {onOpenOrder ? (
-              <button type="button" className="dashboard-button" onClick={() => onOpenOrder(item)}>
-                {L("Open order", "فتح الطلب")}
-              </button>
-            ) : null}
-            <button type="button" className="dashboard-button" onClick={() => onDismiss(item)}>
-              {L("Close", "إغلاق")}
-            </button>
+            </div>
           </div>
         </li>
       ))}

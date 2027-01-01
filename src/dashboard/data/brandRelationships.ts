@@ -44,7 +44,7 @@ export async function loadBrandRelationships(brandId: string) {
   if (lines.error) throw new Error(lines.error.message);
   const [orders, collections] = await Promise.all([
     loadRowsByIds((lines.data ?? []).map((line) => line.purchase_order_id), (ids) => supabase.from("store_purchase_orders").select("id,supplier_id,status,created_at").in("id", ids)),
-    loadRowsByIds(memberships.map((item) => item.collection_id), (ids) => supabase.from("store_collections").select("id,title,handle,is_active").in("id", ids)),
+    loadRowsByIds(memberships.map((item) => item.collection_id), (ids) => supabase.from("store_collections").select("id,title,title_ar,handle,is_active").in("id", ids)),
   ]);
   if (orders.error) throw new Error(orders.error.message);
   if (collections.error) throw new Error(collections.error.message);

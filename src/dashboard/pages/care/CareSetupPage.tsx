@@ -1,4 +1,7 @@
-import { AlertTriangle, Loader2, Pencil, Plus, Power, RefreshCw, Shapes } from "lucide-react";
+import { CareNotice } from "@/dashboard/components/care/CareNotice";
+import Pill from "@/dashboard/components/page/Pill";
+import { dashboardLocale } from "@/dashboard/lib/format";
+import { Loader2, Pencil, Plus, Power, RefreshCw, Shapes } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -15,7 +18,7 @@ import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { CareDialog } from "@/dashboard/components/care/CareDialog";
 import { careInputClass } from "@/dashboard/components/care/CareFieldInput";
 import { CareFormField } from "@/dashboard/components/care/CareFormField";
-import { CareGate } from "@/dashboard/components/care/CareGate";
+import { CareGate, CareLoading } from "@/dashboard/components/care/CareGate";
 import {
   CARE_CATALOG_MESSAGES,
   CARE_CATALOG_SECTIONS,
@@ -266,29 +269,21 @@ function CareSetup() {
   }
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Care / Setup"
-        title="Repair setup"
-        description="Device categories, types, brands, models and the questions asked at intake."
-      >
+    <div className="sc-page has-late-actions">
+      <PageHeader eyebrow="Care / Setup" title="Repair setup">
         <button
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="dashboard-button"
+          className="sc-btn is-ghost"
         >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+          <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
           {t("Refresh")}
         </button>
       </PageHeader>
 
-      <div className="dashboard-catalog-panel overflow-hidden rounded-2xl border border-border bg-card">
-        <div
-          role="tablist"
-          aria-label={t("Catalog sections")}
-          className="flex gap-1 overflow-x-auto border-b border-border px-3 pt-3 scrollbar-none"
-        >
+      <div className="cr-stack">
+        <div role="tablist" aria-label={t("Catalog sections")} className="cr-tabs">
           {CARE_CATALOG_SECTIONS.map((value) => {
             const selected = section === value;
             const count = counts[value];
@@ -314,53 +309,44 @@ function CareSetup() {
                   setSection(next);
                   document.getElementById(tabId(next))?.focus();
                 }}
-                className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 pb-3 pt-1 text-[12px] font-semibold ${
-                  selected
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
+                className={`sc-list-tab${selected ? " is-active" : ""}`}
               >
                 {t(CARE_CATALOG_SECTION_LABELS[value])}
-                <span className="min-w-6 rounded-full bg-muted px-1.5 py-0.5 text-center text-[10px] tabular-nums text-muted-foreground">
-                  {count === undefined ? "–" : count.toLocaleString(lang === "ar" ? "ar" : "en")}
+                <span className="sc-list-tab-count">
+                  {count === undefined ? "–" : count.toLocaleString(dashboardLocale(lang))}
                 </span>
               </button>
             );
           })}
         </div>
 
-        <div id={panelId} role="tabpanel" aria-labelledby={tabId(section)}>
-          <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
-            <p className="min-w-0 flex-1 text-[12px] text-muted-foreground">
-              {t(CARE_CATALOG_SECTION_HINTS[section])}
-            </p>
+        <div id={panelId} role="tabpanel" aria-labelledby={tabId(section)} className="cr-stack">
+          <div className="cr-bar">
+            <p className="grow sc-muted">{t(CARE_CATALOG_SECTION_HINTS[section])}</p>
             <button
               type="button"
               onClick={() => setEditing({ id: null, draft: catalogDraft(kind, null) })}
               disabled={!catalog}
-              className="dashboard-button dashboard-button-primary"
+              className="sc-btn is-primary"
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <Plus aria-hidden="true" />
               {t(CARE_CATALOG_ADD_LABELS[kind])}
             </button>
           </div>
 
           {loadError ? (
-            <div
-              role="alert"
-              className="m-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
+            <CareNotice
+              tone="bad"
+              action={
+                <button type="button" onClick={() => void load()} className="sc-link">
+                  {t("Try again")}
+                </button>
+              }
             >
-              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">{careErrorMessage(loadError, lang)}</span>
-              <button type="button" onClick={() => void load()} className="dashboard-button">
-                {t("Try again")}
-              </button>
-            </div>
+              {careErrorMessage(loadError, lang)}
+            </CareNotice>
           ) : !catalog ? (
-            <div className="grid place-items-center px-6 py-14 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-              <span className="sr-only">{t("Loading…")}</span>
-            </div>
+            <CareLoading />
           ) : (
             sectionTable()
           )}
@@ -386,18 +372,16 @@ function CareSetup() {
 
 function NameCell({ primary, secondary }: { primary: string; secondary?: string }) {
   return (
-    <div className="min-w-0">
-      <div className="break-words font-semibold text-foreground">{primary}</div>
-      {secondary ? (
-        <div className="break-words text-[11px] text-muted-foreground">{secondary}</div>
-      ) : null}
-    </div>
+    <>
+      <span className="sc-strong break-words">{primary}</span>
+      {secondary ? <span className="sc-sub-line break-words">{secondary}</span> : null}
+    </>
   );
 }
 
 function Code({ children }: { children: ReactNode }) {
   return (
-    <code dir="ltr" className="break-all rounded bg-muted px-1.5 py-0.5 text-[11px]">
+    <code dir="ltr" className="cr-code">
       {children}
     </code>
   );
@@ -417,70 +401,54 @@ function CatalogTable<T extends { id: string; is_active: boolean }>({
   const { t } = useCareText();
   if (!items.length) {
     return (
-      <div className="px-6 py-14 text-center">
-        <Shapes className="mx-auto size-8 text-slate-300" aria-hidden="true" />
-        <div className="mt-3 text-sm font-bold text-foreground">{t("Nothing here yet.")}</div>
-        <div className="mx-auto mt-1 max-w-md text-[12px] text-muted-foreground">
-          {t("Entries you add here are offered to staff at intake.")}
+      <div className="sc-box sc-empty">
+        <Shapes className="size-8" aria-hidden="true" />
+        <div>
+          <h2 className="sc-side-title">{t("Nothing here yet.")}</h2>
+          <p>{t("Entries you add here are offered to staff at intake.")}</p>
         </div>
       </div>
     );
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="sc-box sc-table-box cr-list">
       <DashboardResponsiveTable>
-        <table className="w-full min-w-[760px] text-start">
-          <thead className="bg-muted/40">
-            <tr className="border-b border-border text-[10px] uppercase tracking-[.12em] text-slate-400">
+        <table className="sc-table">
+          <thead>
+            <tr>
               {headers.map((header, index) => (
-                <th key={header} className={`${index ? "px-3" : "px-5"} py-3 text-start`}>
+                <th key={header} scope="col">
                   {header}
                 </th>
               ))}
-              <th className="px-3 py-3 text-start">{t("Status")}</th>
-              <th className="px-5 py-3 text-start">{t("Actions")}</th>
+              <th scope="col">{t("Status")}</th>
+              <th scope="col">{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => {
               const { onEdit, onToggle, busy } = actions(item);
               return (
-                <tr
-                  key={item.id}
-                  className="border-b border-border text-[12px] last:border-0 max-md:!grid-cols-1"
-                >
+                <tr key={item.id}>
                   {cells(item).map((cell, index) => (
-                    <td key={index} className={`${index ? "px-3" : "px-5"} py-3`}>
-                      {cell}
-                    </td>
+                    <td key={index}>{cell}</td>
                   ))}
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        item.is_active
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
+                  <td>
+                    <Pill tone={item.is_active ? "good" : "neutral"}>
                       {item.is_active ? t("Active") : t("Inactive")}
-                    </span>
+                    </Pill>
                   </td>
-                  <td className="px-5 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={onEdit} className="dashboard-button">
-                        <Pencil className="size-3.5" aria-hidden="true" />
+                  <td>
+                    <div className="cr-row-actions">
+                      <button type="button" onClick={onEdit} className="sc-btn">
+                        <Pencil aria-hidden="true" />
                         {t("Edit")}
                       </button>
-                      <button
-                        type="button"
-                        onClick={onToggle}
-                        disabled={busy}
-                        className="dashboard-button"
-                      >
+                      <button type="button" onClick={onToggle} disabled={busy} className="sc-btn">
                         {busy ? (
-                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                          <Loader2 className="animate-spin" aria-hidden="true" />
                         ) : (
-                          <Power className="size-3.5" aria-hidden="true" />
+                          <Power aria-hidden="true" />
                         )}
                         {item.is_active ? t("Deactivate") : t("Activate")}
                       </button>
@@ -606,7 +574,7 @@ function CatalogEditor({
             ? options.onChange(event.target.value)
             : change({ [key]: event.target.value })
         }
-        className={`${careInputClass} disabled:opacity-60`}
+        className={careInputClass}
       />
     </CareFormField>
   );
@@ -646,12 +614,12 @@ function CatalogEditor({
   );
 
   const checkbox = (key: "isActive" | "isRequired", label: string) => (
-    <label className="flex min-h-10 items-center gap-2 self-end text-[12px] font-semibold">
+    <label className="cr-check">
       <input
         type="checkbox"
         checked={Boolean((draft as Record<string, unknown>)[key])}
         onChange={(event) => change({ [key]: event.target.checked })}
-        className="size-4 rounded border-border"
+        className="sc-check"
       />
       {label}
     </label>
@@ -714,7 +682,7 @@ function CatalogEditor({
                 maxLength={1000}
                 rows={3}
                 onChange={(event) => change({ description: event.target.value })}
-                className={`${careInputClass} h-auto py-2`}
+                className={careInputClass}
               />
             </CareFormField>
             {sortOrderInput()}
@@ -817,7 +785,7 @@ function CatalogEditor({
         return (
           <>
             {editing ? (
-              <p className="rounded-xl bg-muted px-3 py-2 text-[12px] text-muted-foreground sm:col-span-2">
+              <p className="sc-notice cr-wide" data-tone="neutral">
                 {t(
                   "The key, where the field applies and its answer type cannot change after it is created. Create a new field instead.",
                 )}
@@ -835,7 +803,7 @@ function CatalogEditor({
                 value={draft.scope}
                 disabled={editing}
                 onChange={(event) => change({ scope: event.target.value })}
-                className={`${careInputClass} disabled:opacity-60`}
+                className={careInputClass}
               >
                 <option value="">{t("Select…")}</option>
                 <optgroup label={t("Categories")}>
@@ -884,7 +852,7 @@ function CatalogEditor({
                 value={type}
                 disabled={editing}
                 onChange={(event) => change({ dataType: event.target.value as CareFieldType })}
-                className={`${careInputClass} disabled:opacity-60`}
+                className={careInputClass}
               >
                 {CARE_FIELD_TYPES.map((item) => (
                   <option key={item} value={item}>
@@ -908,7 +876,7 @@ function CatalogEditor({
                   rows={4}
                   dir="auto"
                   onChange={(event) => change({ options: event.target.value })}
-                  className={`${careInputClass} h-auto py-2`}
+                  className={careInputClass}
                 />
               </CareFormField>
             ) : null}
@@ -936,33 +904,31 @@ function CatalogEditor({
   return (
     <CareDialog
       title={t(title)}
-      eyebrow={t("Repair setup")}
+      subtitle={t("Repair setup")}
+      busy={saving}
       onClose={onClose}
       size="lg"
       footer={
         <>
-          <button type="button" onClick={onClose} className="dashboard-button">
+          <button type="button" onClick={onClose} disabled={saving} className="sc-btn is-tall">
             {t("Cancel")}
           </button>
           <button
             type="submit"
             form={formId}
             disabled={saving}
-            className="dashboard-button dashboard-button-primary"
+            className="sc-btn is-tall is-primary"
           >
-            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {t("Save")}
           </button>
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id={formId} noValidate onSubmit={submit} className="cr-form">
         {body()}
         {serverError ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-800 sm:col-span-2 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-          >
+          <p role="alert" className="sc-notice cr-wide" data-tone="bad">
             {serverError}
           </p>
         ) : null}

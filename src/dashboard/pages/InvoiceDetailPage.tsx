@@ -1,10 +1,23 @@
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "wouter";
-import { ArrowLeft, Ban, CreditCard, Loader2, Printer, RotateCcw } from "lucide-react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Link, useLocation } from "wouter";
+import { Ban, ChevronRight, Info, Loader2, Printer, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "@/dashboard/lib/toast";
-import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import DashboardModal from "@/dashboard/components/DashboardModal";
+import { dashboardListHref } from "@/dashboard/lib/listContext";
+import { customerNameLabel } from "@/dashboard/lib/orderLabels";
+import { shownVariantTitle } from "@/dashboard/lib/variantTitle";
+import Dialog from "@/dashboard/components/page/Dialog";
+import RecordPage, { RecordCard, RecordSkeleton } from "@/dashboard/components/orders/RecordPage";
+import InvoiceStatusPill from "@/dashboard/components/billing/InvoiceStatusPill";
 import { BillingPrintRoot, InvoiceDocument } from "@/dashboard/components/billing/InvoiceDocument";
 import {
   printBillingDocument,
@@ -13,6 +26,7 @@ import {
 import { ReturnDialog } from "@/dashboard/components/billing/ReturnDialog";
 import { TenderEditor } from "@/dashboard/components/billing/TenderEditor";
 import "@/dashboard/components/billing/billing.css";
+import "@/dashboard/styles/order-detail.css";
 import "@/dashboard/styles/sales-invoices.css";
 import {
   billingErrorMessage,
@@ -24,14 +38,15 @@ import {
   type Invoice,
 } from "@/dashboard/data/billing";
 import { useLanguage } from "@/dashboard/i18n";
-import { formatDateTime, formatMoney, METHOD_LABELS } from "@/dashboard/lib/billingFormat";
+import { formatMoney, METHOD_LABELS } from "@/dashboard/lib/billingFormat";
+import { formatDateTime } from "@/dashboard/lib/format";
 import { roundMoney, summarizeTenders, type PosTender } from "@/dashboard/lib/posCart";
-import { InvoiceStatusBadge } from "./InvoicesPage";
 
 export default function InvoiceDetailPage({ id }: { id: string }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
   const L = (en: string, arabic: string) => (ar ? arabic : en);
+  const [, navigate] = useLocation();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   useDashboardRecordLabel(invoice?.number);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
@@ -41,51 +56,67 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
   const [docLang, setDocLang] = useState<"en" | "ar">(lang);
   const [dialog, setDialog] = useState<null | "return" | "pay" | "void">(null);
 
+  const version = useRef(0);
+
   const load = useCallback(async () => {
+    // A link leads from one invoice to another: a late answer must not bring back the first.
+    const request = ++version.current;
     setLoading(true);
     setError("");
+    setInvoice((current) => (current?.id === id ? current : null));
     try {
       const [nextInvoice, nextSettings] = await Promise.all([getInvoice(id), getBillingSettings()]);
+      if (request !== version.current) return;
       if (!nextInvoice) throw new Error(ar ? "الفاتورة غير موجودة." : "Invoice not found.");
       setInvoice(nextInvoice);
       setSettings(nextSettings);
     } catch (cause) {
-      setError(billingErrorMessage(cause, lang));
+      if (request === version.current) setError(billingErrorMessage(cause, lang));
     } finally {
-      setLoading(false);
+      if (request === version.current) setLoading(false);
     }
   }, [id, lang, ar]);
 
   useEffect(() => {
     void load();
+    return () => {
+      version.current += 1;
+    };
   }, [load]);
+  useEffect(() => setDialog(null), [id]);
 
+  const frame = {
+    title: invoice ? <bdi dir="ltr">{invoice.number}</bdi> : L("Invoice", "فاتورة"),
+    onBack: () => navigate(dashboardListHref("/dashboard/invoices")),
+    backLabel: L("All invoices", "كل الفواتير"),
+  };
   if (loading && !invoice) {
     return (
-      <div role="status" className="si-state">
-        <span className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />{" "}
-          {L("Loading…", "جارٍ التحميل…")}
-        </span>
-      </div>
+      <RecordPage {...frame} busy>
+        <RecordSkeleton label={L("Loading…", "جارٍ التحميل…")} />
+      </RecordPage>
     );
   }
   if (!invoice || !settings) {
     return (
-      <div role="alert" className="si-state si-side">
-        <div>
-          <h2>{L("This invoice could not be opened", "تعذّر فتح هذه الفاتورة")}</h2>
-          <p>{error}</p>
-          <div className="si-state-actions">
-            <button type="button" onClick={() => void load()} className="si-toolbar-button">
-              {L("Retry", "إعادة المحاولة")}
+      <RecordPage {...frame}>
+        <div role="alert" className="sc-box sc-empty">
+          <div>
+            <h2 className="sc-side-title">
+              {L("This invoice could not be opened", "تعذّر فتح هذه الفاتورة")}
+            </h2>
+            <p>{error}</p>
+          </div>
+          <div className="sc-side-row">
+            <button type="button" onClick={frame.onBack} className="sc-btn">
+              {frame.backLabel}
             </button>
-            <Link href="/dashboard/invoices" className="si-toolbar-button">
-              {L("All invoices", "كل الفواتير")}
-            </Link>
+            <button type="button" onClick={() => void load()} className="sc-btn is-primary">
+              <RefreshCw aria-hidden="true" /> {L("Retry", "إعادة المحاولة")}
+            </button>
           </div>
         </div>
-      </div>
+      </RecordPage>
     );
   }
 
@@ -102,54 +133,272 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
     invoice.paidTotal === 0 &&
     invoice.status !== "void";
   const due = roundMoney(invoice.total - invoice.paidTotal);
+  const money = (value: number) => formatMoney(value, invoice.currency);
+  const units = invoice.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const kindName = isInvoice ? L("Invoice", "فاتورة") : L("Credit note", "إشعار دائن");
 
   return (
-    <div>
-      <PageHeader
-        eyebrow={L("Sales / Invoices", "المبيعات / الفواتير")}
-        title={invoice.number}
-        description={`${isInvoice ? L("Invoice", "فاتورة") : L("Credit note", "إشعار دائن")} · ${formatDateTime(invoice.issuedAt, lang)}`}
-        badge={<InvoiceStatusBadge status={invoice.status} lang={lang} />}
-      >
-        <Link href="/dashboard/invoices" className="dashboard-button">
-          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />{" "}
-          {L("Invoices", "الفواتير")}
-        </Link>
-        {canPay ? (
+    <RecordPage
+      {...frame}
+      busy={loading}
+      pills={<InvoiceStatusPill status={invoice.status} lang={lang} />}
+      meta={`${kindName} · ${formatDateTime(invoice.issuedAt, lang)}`}
+      menuLabel={L("More invoice actions", "إجراءات أكثر للفاتورة")}
+      menu={[
+        canPay &&
+          canReturn && {
+            key: "return",
+            label: L("Return items", "إرجاع أصناف"),
+            icon: RotateCcw,
+            onSelect: () => setDialog("return"),
+          },
+        canVoid && {
+          key: "void",
+          label: L("Void", "إلغاء"),
+          icon: Ban,
+          danger: true,
+          onSelect: () => setDialog("void"),
+        },
+      ]}
+      actions={
+        <>
+          {canReturn && !canPay ? (
+            <button type="button" className="sc-btn" onClick={() => setDialog("return")}>
+              <RotateCcw aria-hidden="true" /> {L("Return items", "إرجاع أصناف")}
+            </button>
+          ) : null}
           <button
             type="button"
-            className="dashboard-button dashboard-button-primary"
-            onClick={() => setDialog("pay")}
+            className={`sc-btn${canPay ? "" : " is-primary"}`}
+            onClick={() => printBillingDocument(format)}
           >
-            <CreditCard className="size-3.5" aria-hidden="true" />{" "}
-            {L("Record payment", "تسجيل دفعة")}
+            <Printer aria-hidden="true" /> {L("Print", "طباعة")}
           </button>
-        ) : null}
-        {canReturn ? (
-          <button type="button" className="dashboard-button" onClick={() => setDialog("return")}>
-            <RotateCcw className="size-3.5" aria-hidden="true" /> {L("Return items", "إرجاع أصناف")}
+          {canPay ? (
+            <button type="button" className="sc-btn is-primary" onClick={() => setDialog("pay")}>
+              {L("Record payment", "تسجيل دفعة")}
+            </button>
+          ) : null}
+        </>
+      }
+    >
+      {error ? (
+        <div className="sc-notice" role="alert">
+          <span className="grow">{error}</span>
+          <button type="button" className="sc-link" onClick={() => void load()}>
+            {L("Retry", "إعادة المحاولة")}
           </button>
-        ) : null}
-        {canVoid ? (
-          <button type="button" className="dashboard-button" onClick={() => setDialog("void")}>
-            <Ban className="size-3.5" aria-hidden="true" /> {L("Void", "إلغاء")}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="dashboard-button"
-          onClick={() => printBillingDocument(format)}
-        >
-          <Printer className="size-3.5" aria-hidden="true" /> {L("Print", "طباعة")}
-        </button>
-      </PageHeader>
+        </div>
+      ) : null}
+      {invoice.reason ? (
+        <div className="sc-notice" data-tone="neutral">
+          <Info aria-hidden="true" />
+          <span className="grow">
+            {L("Reason", "السبب")}: <bdi>{invoice.reason}</bdi>
+          </span>
+        </div>
+      ) : null}
 
-      <div className="si-detail">
-        <section className="si-preview" aria-label={L("Document preview", "معاينة المستند")}>
-          <div className="si-preview-bar">
+      <div className="sc-od-grid">
+        <RecordCard
+          title={L("Items", "الأصناف")}
+          aside={
+            <span className="sc-muted">
+              {ar
+                ? `${units} ${units === 1 ? "قطعة" : "قطع"}`
+                : `${units} ${units === 1 ? "unit" : "units"}`}
+            </span>
+          }
+          flush
+        >
+          <ul className="sc-od-lines">
+            {invoice.lines.map((line) => (
+              <li key={line.id}>
+                <div className="sc-od-line is-plain">
+                  <div className="grow">
+                    <span className="sc-od-line-title" dir="auto">
+                      {line.title}
+                    </span>
+                    <span className="sc-sub-line">
+                      {[
+                        shownVariantTitle(line.variantTitle) ? line.variantTitle : "",
+                        line.sku ? `SKU ${line.sku}` : "",
+                        ...line.serials,
+                      ]
+                        .filter(Boolean)
+                        .map((fact, index) => (
+                          <Fragment key={index}>
+                            {index ? " · " : null}
+                            <bdi>{fact}</bdi>
+                          </Fragment>
+                        ))}
+                    </span>
+                    {line.returnedQuantity > 0 ? (
+                      <span className="sc-sub-line sc-bad">
+                        {L("Returned", "رجع")} {line.returnedQuantity} {L("of", "من")}{" "}
+                        {line.quantity}
+                      </span>
+                    ) : null}
+                  </div>
+                  <bdi dir="ltr" className="sc-od-line-unit">
+                    {line.quantity} × {money(line.unitPrice)}
+                  </bdi>
+                  <bdi dir="ltr" className="sc-od-line-total">
+                    {money(line.lineTotal)}
+                  </bdi>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="sc-od-totals">
+            <dl className="sc-sums">
+              <div>
+                <dt>{L("Subtotal", "المجموع الفرعي")}</dt>
+                <dd>{money(invoice.subtotal)}</dd>
+              </div>
+              {invoice.discountTotal > 0 ? (
+                <div>
+                  <dt>{L("Discount", "الخصم")}</dt>
+                  <dd>
+                    <bdi dir="ltr">−{money(invoice.discountTotal)}</bdi>
+                  </dd>
+                </div>
+              ) : null}
+              {invoice.shippingTotal > 0 ? (
+                <div>
+                  <dt>{L("Delivery", "التوصيل")}</dt>
+                  <dd>{money(invoice.shippingTotal)}</dd>
+                </div>
+              ) : null}
+              {invoice.taxTotal > 0 ? (
+                <div>
+                  <dt>
+                    {invoice.taxLabel || L("Tax", "الضريبة")} <bdi>{invoice.taxRate}%</bdi>
+                    {invoice.taxInclusive ? L(" (included)", " (ضمن السعر)") : ""}
+                  </dt>
+                  <dd>{money(invoice.taxTotal)}</dd>
+                </div>
+              ) : null}
+              <div className="is-total">
+                <dt>{L("Total", "الإجمالي")}</dt>
+                <dd>{money(invoice.total)}</dd>
+              </div>
+            </dl>
+          </div>
+        </RecordCard>
+
+        <div className="sc-od-col">
+          <RecordCard title={L("Summary", "الملخص")}>
+            <dl className="sc-sums is-plain">
+              <div>
+                <dt>{L("Customer", "الزبون")}</dt>
+                <dd>
+                  <bdi>{customerNameLabel(invoice.customerName, lang)}</bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{L("Channel", "القناة")}</dt>
+                <dd>
+                  {invoice.channel === "pos" ? L("Register", "الصندوق") : L("Website", "الموقع")}
+                </dd>
+              </div>
+              <div>
+                <dt>{isInvoice ? L("Paid", "المدفوع") : L("Refunded", "المسترد")}</dt>
+                <dd>{money(invoice.paidTotal)}</dd>
+              </div>
+              {isInvoice && invoice.creditedTotal > 0 ? (
+                <div>
+                  <dt>{L("Credited", "المرتجع")}</dt>
+                  <dd>
+                    <bdi dir="ltr">−{money(invoice.creditedTotal)}</bdi>
+                  </dd>
+                </div>
+              ) : null}
+              {canPay ? (
+                <div className="is-total si-due">
+                  <dt>{L("Balance due", "المتبقي")}</dt>
+                  <dd>{money(due)}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </RecordCard>
+
+          {invoice.payments.length ? (
+            <RecordCard title={L("Payments", "الدفعات")}>
+              <ul className="si-ledger">
+                {invoice.payments.map((payment) => (
+                  <li key={payment.id}>
+                    <span className="grow">
+                      <span className="sc-strong">
+                        {payment.kind === "change"
+                          ? `${L("Change", "باقي")} · `
+                          : payment.kind === "refund"
+                            ? `${L("Refund", "استرداد")} · `
+                            : ""}
+                        {METHOD_LABELS[payment.method]?.[lang] ?? payment.method}
+                      </span>
+                      <span className="sc-sub-line">
+                        {formatDateTime(payment.createdAt, lang)}
+                        {payment.reference ? (
+                          <>
+                            {" · "}
+                            <bdi>{payment.reference}</bdi>
+                          </>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="sc-strong">
+                      {formatMoney(payment.amount, payment.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </RecordCard>
+          ) : null}
+
+          {invoice.orderId || invoice.originalInvoiceId ? (
+            <RecordCard title={L("Linked", "مرتبط")}>
+              <div className="si-links">
+                {invoice.orderId ? (
+                  <Link href={`/dashboard/orders/${invoice.orderId}`}>
+                    {L("Open order", "فتح الطلب")}{" "}
+                    {invoice.orderNumber ? <bdi dir="ltr">#{invoice.orderNumber}</bdi> : null}
+                    <ChevronRight className="dashboard-directional" aria-hidden="true" />
+                  </Link>
+                ) : null}
+                {invoice.originalInvoiceId ? (
+                  <Link href={`/dashboard/invoices/${invoice.originalInvoiceId}`}>
+                    {L("Original invoice", "الفاتورة الأصلية")}{" "}
+                    <bdi dir="ltr">{invoice.originalNumber}</bdi>
+                    <ChevronRight className="dashboard-directional" aria-hidden="true" />
+                  </Link>
+                ) : null}
+              </div>
+            </RecordCard>
+          ) : null}
+
+          {invoice.creditNotes.length ? (
+            <RecordCard title={L("Credit notes", "الإشعارات الدائنة")}>
+              <div className="si-links">
+                {invoice.creditNotes.map((note) => (
+                  <Link key={note.id} href={`/dashboard/invoices/${note.id}`}>
+                    <bdi dir="ltr">{note.number}</bdi>
+                    <strong className="sc-strong" dir="ltr">
+                      −{money(note.total)}
+                    </strong>
+                    <ChevronRight className="dashboard-directional" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </RecordCard>
+          ) : null}
+        </div>
+
+        <section className="sc-box sc-od-card" aria-label={L("Document preview", "معاينة المستند")}>
+          <div className="sc-od-card-head si-preview-head">
             <h2>{L("Preview", "المعاينة")}</h2>
-            <div className="si-preview-controls">
-              <div role="radiogroup" aria-label={L("Format", "الشكل")} className="si-seg">
+            <div className="sc-chips">
+              <div role="radiogroup" aria-label={L("Format", "الشكل")} className="sc-seg">
                 {(["a4", "receipt"] as const).map((value) => (
                   <button
                     key={value}
@@ -165,7 +414,7 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
               <div
                 role="radiogroup"
                 aria-label={L("Document language", "لغة المستند")}
-                className="si-seg"
+                className="sc-seg"
               >
                 {(["ar", "en"] as const).map((value) => (
                   <button
@@ -185,121 +434,6 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
             <InvoiceDocument invoice={invoice} settings={settings} format={format} lang={docLang} />
           </DocumentPreview>
         </section>
-
-        <aside className="si-side">
-          <section>
-            <h2>{L("Summary", "الملخص")}</h2>
-            <dl className="si-dl">
-              <div>
-                <dt>{L("Customer", "الزبون")}</dt>
-                <dd>
-                  {invoice.customerName === "Walk-in customer" && ar
-                    ? "زبون مباشر"
-                    : invoice.customerName}
-                </dd>
-              </div>
-              <div>
-                <dt>{L("Channel", "القناة")}</dt>
-                <dd>
-                  {invoice.channel === "pos" ? L("Register", "الصندوق") : L("Website", "الموقع")}
-                </dd>
-              </div>
-              <div className="is-total">
-                <dt>{L("Total", "الإجمالي")}</dt>
-                <dd className="si-num">{formatMoney(invoice.total)}</dd>
-              </div>
-              <div>
-                <dt>{isInvoice ? L("Paid", "المدفوع") : L("Refunded", "المسترد")}</dt>
-                <dd className="si-num">{formatMoney(invoice.paidTotal)}</dd>
-              </div>
-              {isInvoice && invoice.creditedTotal > 0 ? (
-                <div>
-                  <dt>{L("Credited", "المرتجع")}</dt>
-                  <dd className="si-num">−{formatMoney(invoice.creditedTotal)}</dd>
-                </div>
-              ) : null}
-              {canPay ? (
-                <div className="is-total is-due">
-                  <dt>{L("Balance due", "المتبقي")}</dt>
-                  <dd className="si-num">{formatMoney(due)}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </section>
-
-          {invoice.orderId || invoice.originalInvoiceId ? (
-            <section>
-              <h2>{L("Linked", "مرتبط")}</h2>
-              <div className="si-side-links">
-                {invoice.orderId ? (
-                  <Link href={`/dashboard/orders/${invoice.orderId}`} className="si-side-link">
-                    {L("Open order", "فتح الطلب")}{" "}
-                    {invoice.orderNumber ? (
-                      <span className="si-num" dir="ltr">
-                        #{invoice.orderNumber}
-                      </span>
-                    ) : null}
-                  </Link>
-                ) : null}
-                {invoice.originalInvoiceId ? (
-                  <Link
-                    href={`/dashboard/invoices/${invoice.originalInvoiceId}`}
-                    className="si-side-link"
-                  >
-                    {L("Original invoice", "الفاتورة الأصلية")}{" "}
-                    <span className="si-num" dir="ltr">
-                      {invoice.originalNumber}
-                    </span>
-                  </Link>
-                ) : null}
-              </div>
-            </section>
-          ) : null}
-
-          {invoice.creditNotes.length ? (
-            <section>
-              <h2>{L("Credit notes", "الإشعارات الدائنة")}</h2>
-              <ul className="si-ledger">
-                {invoice.creditNotes.map((note) => (
-                  <li key={note.id}>
-                    <Link
-                      href={`/dashboard/invoices/${note.id}`}
-                      className="si-link si-num"
-                      dir="ltr"
-                    >
-                      {note.number}
-                    </Link>
-                    <span className="si-num">−{formatMoney(note.total)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {invoice.payments.length ? (
-            <section>
-              <h2>{L("Payments", "الدفعات")}</h2>
-              <ul className="si-ledger">
-                {invoice.payments.map((payment) => (
-                  <li key={payment.id}>
-                    <span className="min-w-0">
-                      {payment.kind === "change"
-                        ? L("Change", "باقي")
-                        : payment.kind === "refund"
-                          ? L("Refund", "استرداد")
-                          : ""}{" "}
-                      {METHOD_LABELS[payment.method]?.[lang]}
-                      <span className="si-sub si-num">
-                        {formatDateTime(payment.createdAt, lang)}
-                      </span>
-                    </span>
-                    <span className="si-num">{formatMoney(payment.amount, payment.currency)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </aside>
       </div>
 
       <BillingPrintRoot>
@@ -343,7 +477,7 @@ export default function InvoiceDetailPage({ id }: { id: string }) {
           }}
         />
       ) : null}
-    </div>
+    </RecordPage>
   );
 }
 
@@ -432,37 +566,38 @@ function PaymentDialog({
   };
 
   return (
-    <DashboardModal
+    <Dialog
       title={ar ? "تسجيل دفعة" : "Record payment"}
-      subtitle={invoice.number}
+      subtitle={<bdi dir="ltr">{invoice.number}</bdi>}
+      busy={busy}
+      typed={tenders.length > 0}
       onClose={onClose}
-      size="lg"
-    >
-      <div className="grid gap-4">
-        <TenderEditor
-          amountDue={due}
-          settings={settings}
-          tenders={tenders}
-          onChange={setTenders}
-          mode="exact"
-          lang={lang}
-        />
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="dashboard-button h-11">
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={busy} className="sc-btn is-tall">
             {ar ? "إلغاء" : "Cancel"}
           </button>
           <button
             type="button"
             disabled={busy || !tenders.length || tooMuch}
             onClick={() => void save()}
-            className="dashboard-button dashboard-button-primary h-11"
+            className="sc-btn is-tall is-primary"
           >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {ar ? "حفظ الدفعة" : "Save payment"}
           </button>
-        </div>
-      </div>
-    </DashboardModal>
+        </>
+      }
+    >
+      <TenderEditor
+        amountDue={due}
+        settings={settings}
+        tenders={tenders}
+        onChange={setTenders}
+        mode="exact"
+        lang={lang}
+      />
+    </Dialog>
   );
 }
 
@@ -478,18 +613,38 @@ function VoidDialog({
   onSaved: (invoice: Invoice) => void;
 }) {
   const ar = lang === "ar";
+  const formId = useId();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <DashboardModal
+    <Dialog
       title={ar ? "إلغاء الفاتورة" : "Void invoice"}
       subtitle={ar ? "يبقى الرقم محفوظًا ومعلّمًا كملغى." : "The number is kept and marked void."}
+      busy={busy}
+      typed={Boolean(reason)}
       onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={busy} className="sc-btn is-tall">
+            {ar ? "رجوع" : "Back"}
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            disabled={busy || reason.trim().length < 2}
+            className="sc-btn is-tall is-danger"
+          >
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {ar ? "إلغاء الفاتورة" : "Void invoice"}
+          </button>
+        </>
+      }
     >
       <form
-        className="grid gap-4"
+        id={formId}
         onSubmit={async (event) => {
           event.preventDefault();
+          if (busy || reason.trim().length < 2) return;
           setBusy(true);
           try {
             onSaved(await voidInvoice(invoice.id, reason));
@@ -501,30 +656,16 @@ function VoidDialog({
           }
         }}
       >
-        <label className="si-field">
-          {ar ? "السبب" : "Reason"}
+        <label className="sc-od-field">
+          <span>{ar ? "السبب" : "Reason"}</span>
           <input
             autoFocus
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={500}
-            className="si-input"
           />
         </label>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="dashboard-button h-11">
-            {ar ? "رجوع" : "Back"}
-          </button>
-          <button
-            type="submit"
-            disabled={busy || reason.trim().length < 2}
-            className="dashboard-button h-11 border-rose-300 text-rose-700"
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-            {ar ? "إلغاء الفاتورة" : "Void invoice"}
-          </button>
-        </div>
       </form>
-    </DashboardModal>
+    </Dialog>
   );
 }

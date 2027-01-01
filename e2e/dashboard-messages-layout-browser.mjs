@@ -1,5 +1,6 @@
 // The Messages page uses the screen it is given: no unused side columns, no page scroll, one chat
 // header, bubbles that fit their text, and the customer panel open where there is room for it.
+// Its tools sit in two menus, as in the approved picture: the list's filters and the chat's "…".
 import assert from "node:assert/strict";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 
@@ -95,18 +96,20 @@ try {
   // Wide screen: the workspace fills the area beside the navigation and ends above the fold.
   const main = await box(page, ".dashboard-desktop-content");
   const shell = await box(page, ".scm-shell");
+  // The panel stands 8px from the edge and keeps 28px beside its content.
   assert.ok(
-    shell.x - main.x <= 32 && main.end - shell.end <= 32,
+    shell.x - main.x <= 32 && main.end - shell.end <= 38,
     "Unused columns beside the chat: " + JSON.stringify({ main, shell }),
   );
-  const topBar = await box(page, ".dashboard-header");
+  // Wide screens have no top bar, so the chats start at the top of the window.
+  assert.equal(await page.locator(".dashboard-header").isVisible(), false);
   assert.ok(
-    shell.y - topBar.bottom <= 32,
-    "The title must not take a row above the chats, " + (shell.y - topBar.bottom) + "px used",
+    shell.y >= 0 && shell.y <= 32,
+    "The title must not take a row above the chats, " + shell.y + "px used",
   );
   await page.locator(".scm-list").getByRole("heading", { name: "Messages", exact: true }).waitFor();
   assert.ok(
-    900 - shell.bottom >= 0 && 900 - shell.bottom <= 32,
+    900 - shell.bottom >= 0 && 900 - shell.bottom <= 38,
     "The chat must end at the bottom of the screen, ended at " + shell.bottom,
   );
   assert.equal(
@@ -121,16 +124,28 @@ try {
   for (const name of [
     "support-thread-sync",
     "support-conversation-options",
-    "support-additions-toggle",
+    "support-end-chat",
   ])
     await page.getByTestId("support-chat-header").getByTestId(name).waitFor();
+  await page.getByTestId("support-conversation-options").click();
+  for (const name of [
+    "support-additions-toggle",
+    "support-search-messages",
+    "support-block-toggle",
+  ])
+    await page.getByTestId("support-chat-header").getByTestId(name).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("support-search-messages").waitFor({ state: "detached" });
 
-  // A one-line message has its time beside it, not on an extra row.
+  // As drawn, a one-line message is its line and its time under it, and nothing more.
   const bubble = await box(page, ".support-message-bubble");
-  assert.ok(bubble.height <= 44, "A one-line bubble stays one line high, was " + bubble.height);
+  assert.ok(
+    bubble.height <= 62 && bubble.width <= 90,
+    "A one-line bubble fits its text, was " + JSON.stringify(bubble),
+  );
 
   // The customer panel is open by itself, and stays closed once staff close it.
-  await page.locator(profile).getByText("+96170000000", { exact: true }).waitFor();
+  await page.locator(profile).getByText("+961 70 000 000", { exact: true }).waitFor();
   await page.getByTestId("support-profile-close").click();
   await page.locator(profile).waitFor({ state: "detached" });
   await open(page, 1);
@@ -168,14 +183,22 @@ try {
   await page.getByTestId("support-profile-close").click();
   await page.locator(profile).waitFor({ state: "detached" });
 
+  // The approved picture is drawn at 1440: the panel stands beside the chat there and above.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator(profile).waitFor();
+  const panel = await box(page, profile);
+  assert.equal(Math.round(panel.width), 280);
+  assert.equal(Math.round(panel.bottom), Math.round((await box(page, ".scm-shell")).bottom));
+
   for (const [width, height] of [
-    [1440, 900],
+    [1366, 768],
     [1024, 768],
     [768, 1024],
     [390, 844],
     [320, 640],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.locator(profile).waitFor({ state: "detached" });
     await page.getByTestId("support-message-input").waitFor();
     assert.equal(
       await page.locator(profile).count(),
@@ -194,6 +217,16 @@ try {
       [true, true, true],
       "Overflow at " + width + ": " + JSON.stringify(size),
     );
+    // The chat's height follows the window through its resize listener, a frame later.
+    await page
+      .waitForFunction(
+        (limit) =>
+          document.querySelector("[data-support-staff-thread] form").getBoundingClientRect()
+            .bottom <= limit,
+        height,
+        { timeout: 2000 },
+      )
+      .catch(() => {});
     const form = await box(page, "[data-support-staff-thread] form");
     assert.ok(form.bottom <= height, "The reply box stays on screen at " + width);
   }

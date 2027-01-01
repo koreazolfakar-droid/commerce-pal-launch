@@ -49,7 +49,9 @@ for (const page of ["Customers", "Orders"]) {
       filter: "all",
       status: "all",
       paymentStatus: "all",
+      delivery: "all",
       sort: "newest",
+      details: {},
       requestVersion: { current: 0 },
       queryKey: "fixture-query",
       currentQuery: { current: "fixture-query" },
@@ -241,6 +243,7 @@ for (const [handler, args] of [
       const dependencies = {
         id: original.id, order: original, saving: false, loading: false, lang: "en",
         deliveryType: "free", deliveryFee: "0",
+        deliveryTyped: { current: false },
         mutationOrderId: { current: null },
         mounted: { current: true },
         requestVersion: { current: 0 },

@@ -10,7 +10,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "wouter";
+import { useSay } from "@/dashboard/hooks/useSay";
 import { useLanguage } from "@/dashboard/i18n";
+import Pill from "@/dashboard/components/page/Pill";
 import { percentageChange } from "@/dashboard/lib/analytics";
 import { dashboardLocale } from "@/dashboard/lib/format";
 import type { ReactNode } from "react";
@@ -40,7 +42,7 @@ export function Trend({
   return (
     <span title={t("Change vs previous period")} className="analytics-trend-group">
       <span className={`analytics-trend ${tone}`}>
-        <Icon aria-hidden="true" className="size-3.5" />
+        <Icon aria-hidden="true" />
         {Math.abs(change).toLocaleString(dashboardLocale(lang), {
           maximumFractionDigits: 1,
         })}
@@ -94,7 +96,7 @@ export function SmartKpi({
       <div className="analytics-kpi-heading">
         <span>{t(title)}</span>
         {href && (
-          <ChevronRight className="analytics-kpi-go size-4 rtl:rotate-180" aria-hidden="true" />
+          <ChevronRight className="analytics-kpi-go dashboard-directional" aria-hidden="true" />
         )}
       </div>
       <div className="analytics-kpi-value">
@@ -103,10 +105,7 @@ export function SmartKpi({
       {(periodMetric || previous != null || statusLabel) && (
         <div className="analytics-kpi-footer">
           {statusLabel ? (
-            <span className={`analytics-kpi-status ${status}`}>
-              <TriangleAlert className="size-3.5" aria-hidden="true" />
-              {statusLabel}
-            </span>
+            <Pill tone={status === "critical" ? "bad" : "warn"}>{statusLabel}</Pill>
           ) : (
             <Trend
               current={current}
@@ -159,7 +158,7 @@ export function AnalyticsEmpty({ title, description }: { title: string; descript
   const { t } = useLanguage();
   return (
     <div className="analytics-empty">
-      <Inbox className="size-5" aria-hidden="true" />
+      <Inbox aria-hidden="true" />
       <h3>{t(title)}</h3>
       <p>{t(description)}</p>
     </div>
@@ -167,12 +166,16 @@ export function AnalyticsEmpty({ title, description }: { title: string; descript
 }
 export function AnalyticsError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useLanguage();
+  const say = useSay();
   return (
-    <div className="analytics-error" role="alert">
-      <strong>{t("Unable to load analytics.")}</strong>
-      <p>{t(message)}</p>
-      <button type="button" className="analytics-button" onClick={onRetry}>
-        <RefreshCw className="size-4" />
+    <div className="analytics-error sc-notice" data-tone="bad" role="alert">
+      <TriangleAlert aria-hidden="true" />
+      <div className="grow">
+        <strong>{t("Unable to load analytics.")}</strong>
+        <p>{say(message)}</p>
+      </div>
+      <button type="button" className="sc-btn" onClick={onRetry}>
+        <RefreshCw aria-hidden="true" />
         {t("Retry")}
       </button>
     </div>
@@ -199,7 +202,7 @@ export function AnalyticsSkeleton({ cards = 0 }: { cards?: number }) {
 }
 export function ProductThumbnail({ src }: { src: string }) {
   return (
-    <span className="analytics-thumbnail">
+    <span className="analytics-thumbnail sc-thumb">
       {src ? (
         <img
           src={src}
@@ -210,7 +213,7 @@ export function ProductThumbnail({ src }: { src: string }) {
           }}
         />
       ) : null}
-      <Package className="size-5" aria-hidden="true" />
+      <Package aria-hidden="true" />
     </span>
   );
 }

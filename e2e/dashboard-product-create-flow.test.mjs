@@ -126,13 +126,14 @@ test("new-product save and publish actions remain visible on mobile and desktop"
   const footerEnd = form.indexOf("</ProductSaveBar>", footer);
   assert.ok(footer > 0 && footerEnd > footer, "save bar is found");
   assert.ok(form.slice(footer, footerEnd).includes("{renderCreateActions()}"), "actions live inside the save bar");
-  // The bar ends the form and sticks in view above the bottom navigation. It has
-  // its own place in the page, so it never covers the last field.
+  // The bar ends the form and stays in view: in the page's top row on wide
+  // screens, at the bottom on phones, where the editor hides the navigation. It
+  // has its own place in the page, so it never covers the last field.
   assert.match(saveBar, /className="dashboard-product-footer pf-savebar"/);
   assert.doesNotMatch(saveBar, /IntersectionObserver|ResizeObserver/);
   assert.match(editorCss, /\.pf-savebar \{\s+position: sticky;/);
-  assert.match(editorCss, /--pf-nav: calc\(4\.5rem \+ env\(safe-area-inset-bottom, 0px\)\)/);
-  assert.match(editorCss, /inset-block-end: calc\(var\(--pf-nav\) \+ 0\.375rem\);/);
+  assert.match(editorCss, /:has\(\.pf-editor\)\s+:is\(\.dashboard-phone-top, \.dashboard-mobile-nav\)/);
+  assert.match(editorCss, /\.pf-savebar \{\s+inset-block-end: 0;/);
   assert.doesNotMatch(editorCss, /\.pf-savebar[^{]*\{[^}]*position: fixed/);
   assert.ok(!form.includes('renderCreateActions("header")'), "no second save bar in the header");
 

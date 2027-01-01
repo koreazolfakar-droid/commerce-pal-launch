@@ -1,4 +1,5 @@
-import { AlertTriangle, Link2, Loader2, Plus, Search, X } from "lucide-react";
+import { CareNotice } from "@/dashboard/components/care/CareNotice";
+import { Link2, Loader2, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "@/dashboard/lib/toast";
 import { Link, useLocation } from "wouter";
@@ -6,7 +7,7 @@ import { Link, useLocation } from "wouter";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import { CareFieldInput, careInputClass } from "@/dashboard/components/care/CareFieldInput";
 import { CareFormField } from "@/dashboard/components/care/CareFormField";
-import { CareGate } from "@/dashboard/components/care/CareGate";
+import { CareGate, CareLoading } from "@/dashboard/components/care/CareGate";
 import { CareSecretDialog } from "@/dashboard/components/care/CareSecretDialog";
 import { CARE_PORTAL_BUILD_ENABLED } from "@/lib/care/env";
 import { useCareAccess } from "@/dashboard/care/CareAccessContext";
@@ -103,11 +104,9 @@ export default function CareIntakePage() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="dashboard-catalog-panel min-w-0 rounded-2xl border border-border bg-card">
-      <h2 className="border-b border-border px-5 py-3 text-[13px] font-bold text-foreground">
-        {title}
-      </h2>
-      <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">{children}</div>
+    <section className="sc-box cr-card">
+      <h2 className="sc-side-title">{title}</h2>
+      <div className="cr-form">{children}</div>
     </section>
   );
 }
@@ -335,69 +334,47 @@ function CareIntake() {
   };
 
   if (catalogError) {
-    return (
-      <div
-        role="alert"
-        className="rounded-2xl border border-border bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-      >
-        {catalogError}
-      </div>
-    );
+    return <CareNotice tone="bad">{catalogError}</CareNotice>;
   }
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Care / Intake"
-        title="Receive a device"
-        description="Register the customer, the device and the problem."
-      >
-        <Link href={CARE_HREFS.queue} className="dashboard-button">
+    <div className="sc-page">
+      <PageHeader eyebrow="Care / Intake" title="Receive a device">
+        <Link href={CARE_HREFS.queue} className="sc-btn">
           {t("Back to repairs")}
         </Link>
       </PageHeader>
 
       {careEnabled === false ? (
-        <div
-          role="status"
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+        <CareNotice
+          action={
+            hasCareCapability(capabilities, "care.admin") ? (
+              <Link href={CARE_HREFS.settings} className="sc-link">
+                {t("Open repair settings")}
+              </Link>
+            ) : null
+          }
         >
-          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {t(
-              "Repair intake is switched off. Staff cannot receive devices until it is turned on.",
-            )}
-          </span>
-          {hasCareCapability(capabilities, "care.admin") ? (
-            <Link href={CARE_HREFS.settings} className="dashboard-button">
-              {t("Open repair settings")}
-            </Link>
-          ) : null}
-        </div>
+          {t("Repair intake is switched off. Staff cannot receive devices until it is turned on.")}
+        </CareNotice>
       ) : null}
 
       {!catalog ? (
-        <div
-          role="status"
-          className="grid min-h-[320px] place-items-center rounded-2xl border border-border bg-card"
-        >
-          <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
-          <span className="sr-only">{t("Loading…")}</span>
-        </div>
+        <CareLoading />
       ) : (
-        <form onSubmit={submit} noValidate className="grid gap-4">
-          <div className="grid gap-4 xl:grid-cols-2">
+        <form onSubmit={submit} noValidate className="cr-stack">
+          <div className="cr-flow">
             <Section title={t("Customer")}>
-              <div className="min-w-0 sm:col-span-2">
+              <div className="cr-wide">
                 {linked ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-[12px]">
-                    <Link2 className="size-3.5 text-primary" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate">
+                  <div className="cr-linked">
+                    <Link2 aria-hidden="true" />
+                    <span className="grow sc-one-line">
                       {t("Linked store customer:")} <strong>{linked.name}</strong>
                     </span>
                     <button
                       type="button"
-                      className="dashboard-button"
+                      className="sc-btn"
                       onClick={() => {
                         setLinked(null);
                         update((current) => ({ ...current, storeCustomerId: null }));
@@ -408,50 +385,35 @@ function CareIntake() {
                   </div>
                 ) : (
                   <div className="relative">
-                    <label
-                      htmlFor="care-customer-search"
-                      className="block text-[12px] font-semibold"
-                    >
+                    <label htmlFor="care-customer-search" className="cr-label">
                       {t("Find a store customer (optional)")}
                     </label>
-                    <div className="relative mt-1">
-                      <Search
-                        className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden="true"
-                      />
+                    <div className="sc-search mt-1.5">
+                      <Search aria-hidden="true" />
                       <input
                         id="care-customer-search"
                         type="search"
                         value={customerSearch}
                         onChange={(event) => setCustomerSearch(event.target.value)}
                         placeholder={t("Name, phone or email")}
-                        className={`${careInputClass} mt-0 ps-9`}
                       />
                     </div>
                     {customerSearch.trim().length >= 2 ? (
-                      <ul
-                        aria-label={t("Store customers")}
-                        className="mt-2 divide-y divide-border rounded-xl border border-border"
-                      >
+                      <ul aria-label={t("Store customers")} className="cr-results">
                         {searching ? (
-                          <li className="px-3 py-2 text-[12px] text-muted-foreground">
-                            {t("Searching…")}
-                          </li>
+                          <li className="sc-muted">{t("Searching…")}</li>
                         ) : customerResults.length ? (
                           customerResults.map((customer) => (
-                            <li
-                              key={customer.id}
-                              className="flex items-center justify-between gap-3 px-3 py-2"
-                            >
-                              <span className="min-w-0 text-[12px]">
-                                <strong className="block truncate">{customer.name}</strong>
-                                <span className="text-muted-foreground" dir="ltr">
-                                  {customer.phone}
+                            <li key={customer.id}>
+                              <span className="grow">
+                                <strong className="sc-one-line">{customer.name}</strong>
+                                <span className="sc-sub-line">
+                                  <bdi dir="ltr">{customer.phone}</bdi>
                                 </span>
                               </span>
                               <button
                                 type="button"
-                                className="dashboard-button"
+                                className="sc-btn"
                                 onClick={() => linkCustomer(customer)}
                               >
                                 {t("Link")}
@@ -459,9 +421,7 @@ function CareIntake() {
                             </li>
                           ))
                         ) : (
-                          <li className="px-3 py-2 text-[12px] text-muted-foreground">
-                            {t("No store customer found.")}
-                          </li>
+                          <li className="sc-muted">{t("No store customer found.")}</li>
                         )}
                       </ul>
                     ) : null}
@@ -539,7 +499,7 @@ function CareIntake() {
                   ))}
                 </select>
               </CareFormField>
-              <p className="text-[11px] text-muted-foreground sm:col-span-2">
+              <p className="cr-hint cr-wide">
                 {t("Add a phone, an email or a store customer so the customer can be reached.")}
               </p>
             </Section>
@@ -720,7 +680,7 @@ function CareIntake() {
                   onChange={(event) => setDevice({ description: event.target.value })}
                   maxLength={2000}
                   rows={2}
-                  className={`${careInputClass} h-auto py-2`}
+                  className={careInputClass}
                 />
               </CareFormField>
             </Section>
@@ -739,7 +699,7 @@ function CareIntake() {
                   onChange={(event) => setProblem("description", event.target.value)}
                   maxLength={4000}
                   rows={4}
-                  className={`${careInputClass} h-auto py-2`}
+                  className={careInputClass}
                   {...invalidProps("problem.description", "care-problem-description")}
                 />
               </CareFormField>
@@ -784,7 +744,7 @@ function CareIntake() {
                   onChange={(event) => setProblem("symptoms", event.target.value)}
                   maxLength={2000}
                   rows={2}
-                  className={`${careInputClass} h-auto py-2`}
+                  className={careInputClass}
                 />
               </CareFormField>
             </Section>
@@ -805,14 +765,14 @@ function CareIntake() {
                   maxLength={4000}
                   rows={2}
                   placeholder={t("Scratches, dents, missing screws…")}
-                  className={`${careInputClass} h-auto py-2`}
+                  className={careInputClass}
                 />
               </CareFormField>
-              <div className="min-w-0 sm:col-span-2">
-                <label htmlFor="care-accessory" className="block text-[12px] font-semibold">
+              <div className="cr-wide">
+                <label htmlFor="care-accessory" className="cr-label">
                   {t("Accessories")}
                 </label>
-                <div className="mt-1 flex gap-2">
+                <div className="cr-add">
                   <input
                     id="care-accessory"
                     value={accessory}
@@ -825,33 +785,27 @@ function CareIntake() {
                     }}
                     maxLength={120}
                     placeholder={t("Charger, case, SIM tray…")}
-                    className={`${careInputClass} mt-0 flex-1`}
+                    className={careInputClass}
                   />
                   <button
                     type="button"
-                    className="dashboard-button"
+                    className="sc-btn is-tall is-icon"
                     onClick={addAccessory}
                     disabled={!accessory.trim() || draft.accessories.length >= 50}
                     aria-label={t("Add accessory")}
                   >
-                    <Plus className="size-4" aria-hidden="true" />
+                    <Plus aria-hidden="true" />
                   </button>
                 </div>
                 {draft.accessories.length ? (
-                  <ul
-                    aria-label={t("Accessories received")}
-                    className="mt-2 flex flex-wrap gap-1.5"
-                  >
+                  <ul aria-label={t("Accessories received")} className="cr-tags">
                     {draft.accessories.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-center gap-1 rounded-full bg-muted py-1 pe-1 ps-2.5 text-[11px] font-semibold"
-                      >
+                      <li key={item}>
                         {item}
                         <button
                           type="button"
                           aria-label={`${t("Remove")} ${item}`}
-                          className="grid size-5 place-items-center rounded-full hover:bg-background"
+                          className="cr-tag-remove"
                           onClick={() =>
                             update((current) => ({
                               ...current,
@@ -859,16 +813,14 @@ function CareIntake() {
                             }))
                           }
                         >
-                          <X className="size-3" aria-hidden="true" />
+                          <X aria-hidden="true" />
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : null}
                 {errorFor("accessories") ? (
-                  <p className="mt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-                    {errorFor("accessories")}
-                  </p>
+                  <p className="cr-error">{errorFor("accessories")}</p>
                 ) : null}
               </div>
               <CareFormField
@@ -885,7 +837,7 @@ function CareIntake() {
                   }
                   maxLength={2000}
                   rows={2}
-                  className={`${careInputClass} h-auto py-2`}
+                  className={careInputClass}
                 />
               </CareFormField>
               <CareFormField id="care-priority" label={t("Priority")} error={errorFor("priority")}>
@@ -910,14 +862,14 @@ function CareIntake() {
             </Section>
           </div>
 
-          <div className="dashboard-catalog-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-4">
-            <div className="min-w-0 flex-1 text-[12px]">
+          <div className="cr-save">
+            <div className="grow">
               {summary ? (
-                <p role="alert" className="font-semibold text-rose-700 dark:text-rose-300">
+                <p role="alert" className="cr-error">
                   {summary}
                 </p>
               ) : (
-                <p className="text-muted-foreground">
+                <p className="sc-muted">
                   {t(
                     "The customer gets a reference and a tracking code after you receive the device.",
                   )}
@@ -927,9 +879,9 @@ function CareIntake() {
             <button
               type="submit"
               disabled={busy || careEnabled === false}
-              className="dashboard-button dashboard-button-primary"
+              className="sc-btn is-tall is-primary"
             >
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
               {t("Receive device")}
             </button>
           </div>

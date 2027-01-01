@@ -1,3 +1,4 @@
+import "@/dashboard/styles/product-variants.css";
 import { useId, useState } from "react";
 import { Check, ChevronDown, Pipette, Search, X } from "lucide-react";
 import { useLanguage } from "@/dashboard/i18n";
@@ -45,13 +46,11 @@ export default function ProductColorPicker({
     ? [...visible, selected]
     : visible;
   const selectedLabel = selected ? (ar ? selected.ar : selected.name) : value.trim();
-  const toolButton =
-    "inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary";
 
   return (
     <div className="dashboard-color-picker min-w-0 space-y-3">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-foreground">{t("Color")}</span>
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+        <span className="dashboard-color-label">{t("Color")}</span>
         {value.trim() ? (
           <span className="dashboard-color-chosen">
             <span
@@ -61,7 +60,7 @@ export default function ProductColorPicker({
             />
             <span className="min-w-0 truncate" dir="auto">{selectedLabel}</span>
             <button type="button" aria-label={ar ? "إزالة اللون" : "Clear color"} onClick={() => onChange("")}
-              className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+              className="dashboard-color-clear">
               <X aria-hidden="true" className="size-3.5" />
             </button>
           </span>
@@ -71,12 +70,11 @@ export default function ProductColorPicker({
       </div>
 
       {expanded ? (
-        <label className="relative block">
-          <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground" />
+        <label className="sc-search block">
+          <Search aria-hidden="true" />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
             aria-label={ar ? "بحث في الألوان" : "Search colors"}
-            placeholder={ar ? "ابحث مثل: تيتانيوم أو Blue" : "Search e.g. Titanium or Blue"}
-            className="h-10 w-full rounded-lg border border-border bg-card ps-9 pe-3 text-sm text-foreground outline-none focus:border-primary" />
+            placeholder={ar ? "ابحث مثل: تيتانيوم أو Blue" : "Search e.g. Titanium or Blue"} />
         </label>
       ) : null}
 
@@ -102,11 +100,11 @@ export default function ProductColorPicker({
       <div className="flex flex-wrap gap-2">
         <button type="button" aria-controls={paletteId} aria-expanded={expanded}
           onClick={() => { setExpanded((current) => !current); setQuery(""); }}
-          className={toolButton}>
+          className="sc-btn">
           {expanded ? (ar ? "الألوان الشائعة" : "Common colors") : (ar ? `كل الألوان (${PRODUCT_COLOR_PRESETS.length})` : `All colors (${PRODUCT_COLOR_PRESETS.length})`)}
           <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
         </button>
-        <button type="button" aria-expanded={sampling} onClick={() => setSampling(current => !current)} className={toolButton}>
+        <button type="button" aria-expanded={sampling} onClick={() => setSampling(current => !current)} className="sc-btn">
           <Pipette aria-hidden="true" className="size-4 text-primary" />
           {ar ? "من صورة المنتج" : "From product image"}
         </button>
@@ -116,19 +114,18 @@ export default function ProductColorPicker({
 
       <div className="dashboard-color-name-row">
       <div>
-        <label htmlFor={nameId} className="mb-1 block text-xs font-semibold text-foreground">
+        <label htmlFor={nameId} className="mb-1.5 block">
           {ar ? "اسم اللون الرسمي" : "Custom color name"}
-          <span className="ms-1 font-normal text-muted-foreground">{ar ? "(اختياري)" : "(optional)"}</span>
+          <span className="ms-1 text-muted-foreground">{ar ? "(اختياري)" : "(optional)"}</span>
         </label>
         <input id={nameId} type="text" value={value} onChange={(event) => onChange(event.target.value)}
           placeholder={ar ? "مثال: Deep Blue" : "e.g. Deep Blue"}
-          maxLength={80} dir="auto"
-          className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary" />
+          maxLength={80} dir="auto" />
       </div>
 
       {/* Exact shade by code: rarely needed, so folded. */}
       <details className="dashboard-color-custom rounded-lg">
-        <summary className="flex min-h-9 cursor-pointer items-center text-xs font-semibold text-muted-foreground hover:text-foreground">
+        <summary className="flex min-h-9 cursor-pointer items-center text-xs font-medium text-muted-foreground hover:text-foreground">
           {ar ? "درجة دقيقة (HEX / RGB)" : "Exact shade (HEX / RGB)"}
         </summary>
         <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -140,9 +137,9 @@ export default function ProductColorPicker({
           <label className="grid min-w-32 flex-1 gap-1 text-xs font-medium">
             HEX / RGB
             <input value={channels} onChange={(event) => setChannels(event.target.value)} dir="ltr" maxLength={23}
-              placeholder={selectedHex || "#2255AA / 34, 85, 170"} className="h-10 rounded-lg border border-border bg-card px-2" />
+              placeholder={selectedHex || "#2255AA / 34, 85, 170"} />
           </label>
-          <button type="button" disabled={!parseProductColorChannels(channels)} className="h-10 rounded-lg border border-border px-3 text-xs font-semibold disabled:opacity-50"
+          <button type="button" disabled={!parseProductColorChannels(channels)} className="sc-btn is-tall"
             onClick={() => {
               const hex = parseProductColorChannels(channels);
               if (hex) { applyHex(hex); setChannels(""); }

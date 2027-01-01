@@ -13,9 +13,6 @@ export default function CollectionSearchPreview({ input }: { input: CollectionIn
   ].filter(Boolean);
   return (
     <div className="sc-col-serp">
-      <p className="sc-col-serp-caption">
-        {tr("Preview of the search result", "معاينة نتيجة البحث")}
-      </p>
       <div className="sc-col-serp-result">
         <p className="sc-col-serp-address" dir="ltr">
           {new URL(SITE_URL).host} › collections › {input.handle || "…"}

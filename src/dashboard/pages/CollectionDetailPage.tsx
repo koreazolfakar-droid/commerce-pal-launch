@@ -1,6 +1,6 @@
 import "@/dashboard/styles/catalog.css";
 import "@/dashboard/styles/collections.css";
-import { ExternalLink, Loader2, Save, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Trash2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -12,11 +12,12 @@ import {
 } from "react";
 import { useLocation } from "wouter";
 import DashboardConfirmDialog from "@/dashboard/components/DashboardConfirmDialog";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import ContentAiAssist from "@/dashboard/components/ai/ContentAiAssist";
+import CollectionLoadError from "@/dashboard/components/collections/CollectionLoadError";
 import CollectionDetails from "@/dashboard/components/collections/CollectionDetails";
 import CollectionProducts from "@/dashboard/components/collections/CollectionProducts";
 import { useCollectionText } from "@/dashboard/components/collections/useCollectionText";
+import Pill from "@/dashboard/components/page/Pill";
 import {
   deleteDashboardCollection,
   getDashboardCollection,
@@ -288,7 +289,7 @@ function CollectionEditor({ id }: { id: string }) {
     <button
       type="button"
       onClick={() => navigate(dashboardListHref("/dashboard/collections"))}
-      className="sc-list-text-button"
+      className="sc-btn is-tall"
     >
       {t("Back to collections")}
     </button>
@@ -298,29 +299,31 @@ function CollectionEditor({ id }: { id: string }) {
       <div
         role="status"
         aria-label={tr("Loading collection", "جارٍ تحميل المجموعة")}
-        className="sc-catalog sc-col sc-col-loading"
+        className="sc-page sc-col sc-col-loading"
       >
-        <span className="sc-catalog-skeleton-line" />
-        <span className="sc-col-loading-block" />
-        <span className="sc-col-loading-block" />
+        <i />
+        <div>
+          <i />
+          <i />
+        </div>
       </div>
     );
   if (loadError)
     return (
-      <div className="sc-catalog sc-col space-y-4">
-        <DashboardLoadError
+      <div className="sc-page sc-col">
+        <CollectionLoadError
           message={message(loadError)}
           busy={loading}
           onRetry={() => void load()}
         />
-        {back}
+        <div>{back}</div>
       </div>
     );
   if (!collection)
     return (
-      <div className="sc-catalog sc-col">
-        <div className="sc-catalog-card sc-catalog-empty">
-          <p className="sc-catalog-empty-title">{t("Collection not found.")}</p>
+      <div className="sc-page sc-col">
+        <div className="sc-box sc-empty sc-catalog-empty">
+          <p>{t("Collection not found.")}</p>
           {back}
         </div>
       </div>
@@ -341,45 +344,51 @@ function CollectionEditor({ id }: { id: string }) {
   };
 
   return (
-    <div ref={page} className="sc-catalog sc-col">
-      <div className="sc-catalog-detail-head">
-        <div className="min-w-0">
-          <h1 ref={heading} tabIndex={-1} className="sc-catalog-detail-title">
+    <div ref={page} className="sc-page sc-col sc-col-detail" data-dirty={dirty || undefined}>
+      <header className="sc-col-head">
+        <div className="sc-col-heading">
+          <h1 ref={heading} tabIndex={-1}>
             <bdi>{tr(collection.title, collection.titleAr || collection.title)}</bdi>
           </h1>
-          <div className="sc-catalog-detail-meta">
-            <span className={`sc-catalog-status ${collection.isActive ? "is-on" : "is-off"}`}>
-              {collection.isActive ? t("Active") : t("Draft")}
-            </span>
-            {collection.isFeatured ? (
-              <span className="sc-catalog-flag">{t("Featured")}</span>
-            ) : null}
-            <span title={formatDateTime(collection.updatedAt, lang)}>
-              {tr("Updated", "آخر تحديث")} {formatShortTime(collection.updatedAt, lang)}
-            </span>
-          </div>
+          <Pill tone={collection.isActive ? "good" : "warn"}>
+            {collection.isActive ? t("Active") : t("Draft")}
+          </Pill>
+          {collection.isFeatured ? <Pill tone="info">{t("Featured")}</Pill> : null}
+          <span className="sc-muted" title={formatDateTime(collection.updatedAt, lang)}>
+            {tr("Updated", "آخر تحديث")} {formatShortTime(collection.updatedAt, lang)}
+          </span>
         </div>
         <div className="sc-catalog-detail-actions">
-          <ContentAiAssist
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
             disabled={busy}
-            entity="collection"
-            query={form.title}
-            values={form}
-            entityId={id}
-            onApply={(patch) => {
-              edit(patch);
-              setTab("details");
-            }}
-          />
+            className="sc-btn is-ghost is-danger"
+          >
+            <Trash2 aria-hidden="true" /> {t("Delete")}
+          </button>
+          <span className="sc-col-ai">
+            <ContentAiAssist
+              disabled={busy}
+              entity="collection"
+              query={form.title}
+              values={form}
+              entityId={id}
+              onApply={(patch) => {
+                edit(patch);
+                setTab("details");
+              }}
+            />
+          </span>
           {collection.isActive ? (
-            <a href={storePath} target="_blank" rel="noreferrer" className="sc-catalog-button">
-              <ExternalLink className="size-3.5" aria-hidden="true" />
+            <a href={storePath} target="_blank" rel="noreferrer" className="sc-btn is-ghost">
+              <ExternalLink aria-hidden="true" />
               {tr("Open in store", "فتح في المتجر")}
             </a>
           ) : (
             <button
               type="button"
-              className="sc-catalog-button"
+              className="sc-btn is-ghost"
               aria-disabled="true"
               aria-describedby="collection-hidden-note"
               title={tr(
@@ -387,7 +396,7 @@ function CollectionEditor({ id }: { id: string }) {
                 "المسودة ليس لها صفحة في المتجر. فعّل «نشط» واحفظ أولاً.",
               )}
             >
-              <ExternalLink className="size-3.5" aria-hidden="true" />
+              <ExternalLink aria-hidden="true" />
               {tr("Open in store", "فتح في المتجر")}
               <span id="collection-hidden-note" className="sr-only">
                 {tr(
@@ -397,29 +406,47 @@ function CollectionEditor({ id }: { id: string }) {
               </span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setDeleteOpen(true)}
-            disabled={busy}
-            className="sc-catalog-button is-danger"
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" /> {t("Delete")}
-          </button>
+          {/* "Add products" leads on the other tab while there is nothing to save. */}
           <button
             type="submit"
             form="collection-form"
             disabled={!dirty || busy}
-            className="dashboard-button dashboard-button-primary"
+            className={`sc-btn sc-col-save${dirty || tab === "details" ? " is-primary" : ""}`}
           >
-            {savingProfile ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="size-3.5" aria-hidden="true" />
-            )}
+            {savingProfile ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {savingProfile ? t("Saving...") : t("Save")}
           </button>
         </div>
-      </div>
+        {/* Wide screens keep it under the title; phones at the bottom, with its own Save. */}
+        {dirty ? (
+          <div className="sc-col-savebar" role="region" aria-label={t("Save")}>
+            <span className="sc-col-savebar-text">
+              <strong>{t("Unsaved collection changes")}</strong>
+              <span>{names(changed)}</span>
+            </span>
+            <button
+              type="button"
+              className="sc-btn"
+              disabled={busy}
+              onClick={() => {
+                setForm(saved);
+                setShowAllErrors(false);
+                setRefused(undefined);
+              }}
+            >
+              {tr("Discard", "تجاهل")}
+            </button>
+            <button
+              type="submit"
+              form="collection-form"
+              disabled={busy}
+              className="sc-btn is-primary sc-col-savebar-save"
+            >
+              {savingProfile ? t("Saving...") : t("Save")}
+            </button>
+          </div>
+        ) : null}
+      </header>
 
       {conflict ? (
         <div ref={attention} tabIndex={-1} role="alert" className="sc-col-notice">
@@ -444,10 +471,10 @@ function CollectionEditor({ id }: { id: string }) {
             </p>
           </div>
           <div className="sc-col-notice-actions">
-            <button type="button" className="sc-catalog-button" onClick={() => show(conflict)}>
+            <button type="button" className="sc-btn" onClick={() => show(conflict)}>
               {tr("Use their version", "اعتماد نسختهم")}
             </button>
-            <button type="button" className="sc-catalog-button is-primary" onClick={keepMyEdits}>
+            <button type="button" className="sc-btn" onClick={keepMyEdits}>
               {tr("Keep my edits", "الاحتفاظ بتعديلاتي")}
             </button>
           </div>
@@ -471,7 +498,7 @@ function CollectionEditor({ id }: { id: string }) {
       <div
         role="tablist"
         aria-label={tr("Collection sections", "أقسام المجموعة")}
-        className="sc-section-tabs sc-col-tabs"
+        className="sc-tabs-row sc-col-tabs"
       >
         {TABS.map((value) => (
           <button
@@ -530,35 +557,6 @@ function CollectionEditor({ id }: { id: string }) {
           />
         </form>
       </div>
-
-      {dirty ? (
-        <div className="dashboard-save-bar sc-col-savebar" role="region" aria-label={t("Save")}>
-          <span className="sc-col-savebar-text">
-            <strong>{t("Unsaved collection changes")}</strong>
-            <span>{names(changed)}</span>
-          </span>
-          <button
-            type="button"
-            className="sc-catalog-button"
-            disabled={busy}
-            onClick={() => {
-              setForm(saved);
-              setShowAllErrors(false);
-              setRefused(undefined);
-            }}
-          >
-            {tr("Discard", "تجاهل")}
-          </button>
-          <button
-            type="submit"
-            form="collection-form"
-            disabled={busy}
-            className="sc-catalog-button is-primary"
-          >
-            {savingProfile ? t("Saving...") : t("Save")}
-          </button>
-        </div>
-      ) : null}
 
       <DashboardConfirmDialog
         open={deleteOpen}

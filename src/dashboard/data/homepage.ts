@@ -224,6 +224,8 @@ function builderPayload(section: HomepageSection) {
 export async function loadDashboardHomepageWorkspace(): Promise<{
   sections: HomepageSection[];
   role: DashboardRole;
+  /** When the sections were last saved; every save stamps all of them. */
+  savedAt: string;
 }> {
   const role = await requireDashboardStaff();
   const { data, error } = await supabase
@@ -235,8 +237,10 @@ export async function loadDashboardHomepageWorkspace(): Promise<{
 
   throwIfError(error, "Loading homepage sections failed");
 
-  const sections = ((data ?? []) as CmsSectionRow[]).map((row, index) => mapRow(row, index + 1));
-  return { sections, role };
+  const rows = (data ?? []) as CmsSectionRow[];
+  const sections = rows.map((row, index) => mapRow(row, index + 1));
+  const savedAt = rows.reduce((last, row) => (row.updated_at > last ? row.updated_at : last), "");
+  return { sections, role, savedAt };
 }
 
 export async function saveDashboardHomepageSections(

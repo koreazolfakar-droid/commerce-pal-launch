@@ -294,8 +294,11 @@ describe("work and record pages", { concurrency: 2 }, () => {
             lang === "ar" ? "rtl" : "ltr",
           );
           if (record) {
-            const crumb = page.locator(".dashboard-breadcrumb [aria-current=page]");
-            await crumb.getByText(record).waitFor();
+            // The trail names the record; phones show its own top bar, or the line under it.
+            const names = page.locator(
+              ".dashboard-breadcrumb [aria-current=page], main h1, header h1, .sc-od-meta",
+            );
+            await names.getByText(record).filter({ visible: true }).first().waitFor();
           }
           for (const width of phone ? PHONE_WIDTHS : DESKTOP_WIDTHS) {
             await page.setViewportSize({ width, height: phone && width < 768 ? 844 : 900 });
@@ -313,12 +316,18 @@ describe("work and record pages", { concurrency: 2 }, () => {
   }
 });
 
-test("the phone bar holds every main place, POS included, and covers no save button", async () => {
+test("the phone bar reaches every main place, POS and messages included, and covers no save button", async () => {
   const page = await open({ lang: "ar", phone: true });
   await visit(page, "orders");
   const bar = page.locator(".dashboard-mobile-nav");
-  for (const label of ["الرئيسية", "الكاشير", "الطلبات", "المنتجات", "الرسائل", "المزيد"])
+  // Approved mockup: Home, Orders, New, Products, More. Messages sits in the
+  // top bar; the point of sale is "New sale" in the New sheet (and in More).
+  for (const label of ["الرئيسية", "الطلبات", "المنتجات", "المزيد"])
     await bar.getByText(label, { exact: true }).waitFor();
+  await page.locator(".dashboard-header-messages").waitFor();
+  await bar.getByRole("button", { name: "إنشاء جديد" }).click();
+  await page.getByRole("menuitem", { name: /بيع بالكاشير/ }).waitFor();
+  await page.keyboard.press("Escape");
   for (const [path, button] of [
     [`purchase-orders/new`, "حفظ مسودة أمر الشراء"],
     [`purchase-orders/${ids.draft}/edit`, "حفظ تعديلات المسودة"],
@@ -339,7 +348,10 @@ test("the phone bar holds every main place, POS included, and covers no save but
 test("a sale at the counter on an Arabic phone: amounts readable, change due shown", async () => {
   const page = await open({ lang: "ar", phone: true });
   await visit(page, "pos");
-  await page.locator("#dashboard-main dd").getByText(REGISTER).waitFor();
+  // The register's name is in the shift's details, behind the "open" mark.
+  await page.getByRole("button", { name: /^تفاصيل الوردية/ }).click();
+  await page.getByRole("dialog").getByText(REGISTER).waitFor();
+  await page.keyboard.press("Escape");
   await page.getByTestId("pos-scan").fill(`${prefix}-IP17PM`);
   await page.locator("#pos-results button:not([disabled])").first().click();
   await page
@@ -375,15 +387,19 @@ test("a sale at the counter on an Arabic phone: amounts readable, change due sho
 test("the sidebar opens at the current section and shows it as current", async () => {
   const page = await open();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await visit(page, "settings");
-  const seen = await page
-    .locator('.dashboard-sidebar-scroll [aria-current="page"]')
-    .evaluate((item) => {
-      const list = item.closest(".dashboard-sidebar-scroll").getBoundingClientRect();
-      const { top, bottom } = item.getBoundingClientRect();
-      return top >= list.top && bottom <= list.bottom;
-    });
-  assert.ok(seen, "Settings is scrolled out of the sidebar");
+  // The last destination of the scrolling list, and Settings in the footer below it.
+  for (const path of ["seo", "settings"]) {
+    await visit(page, path);
+    const seen = await page
+      .locator('#dashboard-sidebar-navigation [aria-current="page"]')
+      .evaluate((item) => {
+        const area = item.closest(".dashboard-sidebar-scroll") ?? item.closest("aside");
+        const list = area.getBoundingClientRect();
+        const { top, bottom } = item.getBoundingClientRect();
+        return bottom > top && top >= list.top && bottom <= Math.min(list.bottom, innerHeight);
+      });
+    assert.ok(seen, `${path} is scrolled out of the sidebar`);
+  }
   await page.context().close();
 });
 
@@ -413,7 +429,10 @@ async function useMenu(page, name, at) {
   assert.deepEqual(await outOfReach(), [], `${at}: entries of "${name}" out of reach`);
   assert.ok((await menu.boundingBox()).width >= 200, `${at}: the menu is squeezed`);
   // Below the see-through backdrop the bar at the top still lies over the list.
-  const covered = await page.locator(".dashboard-header").evaluate((header) => {
+  // Wide screens have no such bar: search and the account menu are in the sidebar.
+  const wide = page.viewportSize().width >= 1024;
+  assert.equal(await page.locator(".dashboard-header").isVisible(), !wide, `${at}: top bar`);
+  const covered = !wide && await page.locator(".dashboard-header").evaluate((header) => {
     const { left, top, width, height } = header.getBoundingClientRect();
     return [0.05, 0.15, 0.25, 0.5, 0.75, 0.95].some((part) => {
       const layers = document.elementsFromPoint(left + width * part, top + height / 2);
@@ -452,6 +471,9 @@ test("the three-dot menus of categories, brands and their products open whole", 
       ]) {
         await page.setViewportSize({ width, height });
         const at = `${path} in ${lang} at ${width}px`;
+        // Phones show the list or one record: go back to the list first.
+        const back = page.getByRole("button", { name: /^(Back to|العودة)/ });
+        if (await back.isVisible()) await back.click();
         for (const { name } of [rows[2], rows[0]]) await useMenu(page, name, at);
         // The first one's product, in the panel beside or below the list.
         await page
