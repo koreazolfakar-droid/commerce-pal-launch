@@ -1,0 +1,1243 @@
+/*
+ * The home page builder (/dashboard/homepage) and today's deals, as in the
+ * approved mockup: the page's parts in order beside the store itself in a phone,
+ * and the same inner screens as the collection editor. Buttons, pills, thumbs,
+ * menus and dialogs come from pages.css; this file holds what only these screens
+ * have. Every class starts with "hp-".
+ */
+
+.dashboard-theme-scope .hp-page {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.dashboard-theme-scope .hp-page h1 {
+  outline: none;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.dashboard-theme-scope .hp-page > .hp-head {
+  align-items: center;
+  margin-block-end: 0 !important;
+}
+.dashboard-theme-scope .hp-head > .dashboard-page-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.dashboard-theme-scope .hp-eyebrow {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dashboard-theme-scope .hp-head .dashboard-page-title {
+  white-space: nowrap;
+}
+.dashboard-theme-scope :is(.hp-state, .hp-bar),
+.dashboard-theme-scope .hp-add-phone.sc-btn {
+  display: none;
+}
+
+/* ------------------------------------------------ the list and the phone */
+
+.dashboard-theme-scope .hp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .hp-body {
+    margin-block-start: 2px;
+  }
+}
+@media (min-width: 1240px) {
+  .dashboard-theme-scope .hp-body {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+}
+.dashboard-theme-scope :is(.hp-list, .hp-rows) {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+.dashboard-theme-scope .hp-list-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-theme-scope .hp-list-head > h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .hp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.dashboard-theme-scope .hp-row[data-selected] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+/* The dots are the handle and the menu. */
+.dashboard-theme-scope .hp-row .hp-row-menu {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  height: 23px;
+  min-height: 0;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .hp-row button.hp-row-menu {
+  cursor: grab;
+}
+.dashboard-theme-scope .hp-row button.hp-row-menu::before {
+  content: "";
+  position: absolute;
+  inset: -10px -10px;
+}
+.dashboard-theme-scope .hp-row button.hp-row-menu:is(:hover, [aria-expanded="true"]) {
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .hp-row .hp-row-menu > svg {
+  width: 16px;
+  height: 16px;
+}
+.dashboard-theme-scope .hp-row-icon {
+  display: grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--sc-sub);
+  color: var(--sc-ink2);
+}
+.dashboard-theme-scope .hp-row[draggable="true"] .hp-row-icon {
+  cursor: grab;
+}
+.dashboard-theme-scope .hp-row-icon > svg {
+  width: 17px;
+  height: 17px;
+}
+.dashboard-theme-scope .hp-row-main {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  border-radius: 6px;
+  text-align: start;
+}
+.dashboard-theme-scope .hp-row-name {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .hp-row-detail.sc-sub-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .hp-row-word {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dashboard-theme-scope :is(.hp-row[data-off] .hp-row-word, .hp-row-word[data-quiet]) {
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .hp-row-edit.sc-link {
+  min-height: 24px;
+}
+.dashboard-theme-scope
+  :is(
+    .hp-row-main,
+    .hp-row-menu,
+    .hp-switch,
+    .hp-switch-row,
+    .hp-crumbs button,
+    .hp-types button,
+    .hp-rich-tools button,
+    .hp-products button,
+    .hp-device-screen
+  ):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* The switch: 34 by 20, with a 44px place to press. */
+.dashboard-theme-scope .hp-page .hp-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  border-radius: 10px;
+}
+.dashboard-theme-scope .hp-switch::after {
+  content: "";
+  position: absolute;
+  inset: -12px -5px;
+}
+.dashboard-theme-scope :is(.hp-switch, .hp-switch-row) > i {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--ds-faint);
+  transition: background-color 0.15s ease;
+}
+.dashboard-theme-scope :is(.hp-switch, .hp-switch-row) > i::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-card);
+  transition: inset-inline-start 0.15s ease;
+}
+.dashboard-theme-scope :is(.hp-switch, .hp-switch-row)[aria-checked="true"] > i {
+  background: var(--color-primary);
+}
+.dashboard-theme-scope :is(.hp-switch, .hp-switch-row)[aria-checked="true"] > i::after {
+  inset-inline-start: 16px;
+}
+.dashboard-theme-scope .hp-switch-row {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 14px;
+  border-radius: 8px;
+  text-align: start;
+}
+.dashboard-theme-scope .hp-switch-row > .grow {
+  flex: 1;
+  min-width: 0;
+}
+.dashboard-theme-scope .hp-switches {
+  display: grid;
+}
+
+.dashboard-theme-scope .hp-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .hp-foot > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+/* ------------------------------------------------------ the store, small */
+
+.dashboard-theme-scope .hp-preview {
+  padding: 14px;
+  background: var(--sc-sub);
+}
+.dashboard-theme-scope .hp-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block-end: 10px;
+}
+.dashboard-theme-scope .hp-preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .hp-preview .sc-btn.sc-btn.sc-btn.is-icon {
+  width: 28px;
+  min-height: 28px;
+}
+.dashboard-theme-scope .hp-preview .sc-seg > button {
+  min-height: 26px;
+}
+.dashboard-theme-scope .hp-device {
+  overflow: hidden;
+  width: 260px;
+  height: 560px;
+  margin: 0 auto;
+  /* A phone is black by day and by night. */
+  border: 8px solid var(--color-black);
+  border-radius: 34px;
+  background: var(--color-black);
+}
+.dark .dashboard-theme-scope .hp-device {
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.dashboard-theme-scope .hp-device[data-device="computer"] {
+  width: 100%;
+  max-width: 760px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.dashboard-theme-scope .hp-device-screen {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border-radius: 26px;
+  background: var(--color-white);
+}
+.dashboard-theme-scope [data-device="computer"] > .hp-device-screen {
+  border-radius: 9px;
+}
+.dashboard-theme-scope .hp-device-screen > iframe {
+  max-width: none;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* Drawn at its real width and shrunk from the left edge, in both languages. */
+.dashboard-theme-scope .hp-device-screen {
+  direction: ltr;
+}
+
+/* --------------------------------------------------------- inner screens */
+
+.dashboard-theme-scope .hp-crumbs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: -4px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+.dashboard-theme-scope .hp-crumbs > nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-theme-scope .hp-crumbs button[type="button"] {
+  min-height: 0;
+}
+.dashboard-theme-scope .hp-crumbs > nav > button {
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .hp-crumbs > nav > button:hover {
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .hp-crumbs > nav > span {
+  overflow: hidden;
+  color: var(--color-foreground);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-theme-scope .hp-crumbs svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.dashboard-theme-scope .hp-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.dashboard-theme-scope .hp-detail-name {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.dashboard-theme-scope .hp-detail-name > h1 {
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.dashboard-theme-scope .hp-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (min-width: 1024px) {
+  /* The name and Save stay in view on a long section. */
+  .dashboard-theme-scope .hp-detail-head {
+    position: sticky;
+    z-index: 30;
+    inset-block-start: 0;
+    margin-block: -8px;
+    padding-block: 8px;
+    background: var(--color-card);
+  }
+}
+.dashboard-theme-scope .hp-editor {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.dashboard-theme-scope :is(.hp-editor-main, .hp-editor-aside) {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 14px;
+}
+@media (min-width: 1100px) {
+  .dashboard-theme-scope .hp-editor {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+}
+@media (min-width: 1536px) {
+  .dashboard-theme-scope .hp-editor {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+.dashboard-theme-scope .hp-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 50px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-block-end: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .hp-card-head > h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .hp-card-body {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  padding: 14px 18px 18px;
+}
+.dashboard-theme-scope .hp-card-body > .sc-muted {
+  line-height: 1.55;
+}
+.dashboard-theme-scope .hp-card-note {
+  padding: 12px 18px;
+  line-height: 1.55;
+}
+.dashboard-theme-scope .hp-stack {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+/* ---------------------------------------------------------------- fields */
+
+.dashboard-theme-scope .hp-pair {
+  display: grid;
+  min-width: 0;
+  gap: 14px 12px;
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .hp-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-theme-scope .hp-field.is-wide {
+    grid-column: 1 / -1;
+  }
+}
+.dashboard-theme-scope .hp-field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+.dashboard-theme-scope .hp-field > :is(span, label) {
+  color: var(--sc-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .hp-field > small {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dashboard-theme-scope .hp-field > small.sc-bad {
+  color: var(--sc-bad);
+}
+.dashboard-theme-scope
+  :is(.hp-field > input, .hp-field > select, .hp-items-fields > :is(input, textarea)) {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  outline: none;
+  background-color: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 13.5px;
+}
+.dashboard-theme-scope .hp-items-fields > textarea {
+  height: auto;
+  padding-block: 8px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.dashboard-theme-scope
+  :is(.hp-field > input, .hp-field > select, .hp-items-fields > :is(input, textarea)):focus-visible,
+.dashboard-theme-scope .hp-rich:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+.dashboard-theme-scope .hp-field > input[aria-invalid="true"] {
+  border-color: var(--sc-bad);
+}
+.dashboard-theme-scope .hp-field > input[readonly] {
+  background-color: var(--sc-sub);
+  color: var(--color-muted-foreground);
+}
+/* One arrow for every list, at the end of the field in both directions. */
+.dashboard-theme-scope .hp-field > select {
+  padding-inline-end: 32px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  text-overflow: ellipsis;
+}
+[dir="rtl"] .dashboard-theme-scope .hp-field > select {
+  background-position: left 10px center;
+}
+/* Numbers of an Arabic page start where its words do, without the small arrows. */
+.dashboard-theme-scope .hp-field > input[type="number"] {
+  appearance: textfield;
+}
+.dashboard-theme-scope .hp-field > input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+[dir="rtl"] .dashboard-theme-scope .hp-field > input[type="number"] {
+  direction: ltr;
+  text-align: right;
+}
+.dashboard-theme-scope .hp-rich {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .hp-rich-tools {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-block-end: 1px solid var(--ds-line-soft);
+  background: var(--sc-sub);
+}
+.dashboard-theme-scope .hp-rich-tools > button[type="button"] {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--sc-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .hp-rich-tools > button:first-child {
+  font-weight: 700;
+}
+.dashboard-theme-scope .hp-rich-tools > button:nth-child(2) {
+  font-style: italic;
+}
+.dashboard-theme-scope .hp-rich-tools > button:hover {
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+.dashboard-theme-scope .hp-rich > textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 11px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-foreground);
+  font-size: 13.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.dashboard-theme-scope .hp-items {
+  display: grid;
+  gap: 12px;
+}
+.dashboard-theme-scope .hp-items > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.dashboard-theme-scope .hp-items-fields {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .hp-items-fields.is-trust {
+    grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+}
+.dashboard-theme-scope .hp-add-item.sc-btn {
+  justify-self: start;
+}
+.dashboard-theme-scope .hp-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 12px;
+}
+.dashboard-theme-scope :is(.hp-checks, .hp-picker-filters) > label:not(.sc-filter) {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dashboard-theme-scope .hp-checks > label > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The shared media picker, in the sizes of this page. */
+.dashboard-theme-scope .hp-media > div > div:first-child {
+  margin: 0 0 6px;
+  color: var(--sc-ink2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .hp-media > div > div:nth-child(2) > div:first-child {
+  width: 104px;
+  height: 104px;
+  border-color: var(--color-border);
+  border-radius: 10px;
+  background: var(--sc-art);
+  color: var(--ds-faint);
+}
+.dashboard-theme-scope .hp-media [data-media-actions] {
+  min-width: 0;
+  flex: 1;
+  flex-flow: row wrap;
+  align-content: flex-start;
+  gap: 6px;
+}
+.dashboard-theme-scope .hp-media [data-media-actions] > button {
+  height: auto;
+  min-height: 32px;
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.dashboard-theme-scope .hp-media [data-media-actions] > button:hover:not(:disabled) {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .hp-media [data-media-actions] > button:last-child:nth-of-type(n + 3) {
+  border-color: transparent;
+  color: var(--sc-bad);
+}
+.dashboard-theme-scope .hp-media [role="dialog"][class~="max-w-3xl"] {
+  max-width: 760px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-card);
+}
+
+/* -------------------------------------------------------------- products */
+
+.dashboard-theme-scope .hp-picker {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.dashboard-theme-scope .hp-products {
+  min-width: 0;
+  border: 1px solid var(--ds-line-soft);
+  border-radius: 10px;
+}
+.dashboard-theme-scope .hp-products.is-deals {
+  container: deals / inline-size;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.dashboard-theme-scope .hp-products > li:not(.hp-none) + li {
+  border-block-start: 1px solid var(--ds-line-soft);
+}
+.dashboard-theme-scope .hp-products > li:not(.hp-none),
+.dashboard-theme-scope .hp-products.is-choices > li > button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.dashboard-theme-scope .hp-products.is-deals > li {
+  padding: 8px 18px;
+}
+.dashboard-theme-scope .hp-products > li[draggable="true"] {
+  cursor: grab;
+}
+.dashboard-theme-scope .hp-products.is-choices > li:not(.hp-none) {
+  padding: 0;
+}
+.dashboard-theme-scope .hp-products.is-choices > li > button {
+  width: 100%;
+  border-radius: 9px;
+  text-align: start;
+}
+.dashboard-theme-scope .hp-products.is-choices > li > button:hover:not(:disabled) {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .hp-products.is-choices > li > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.dashboard-theme-scope .hp-products .grow {
+  flex: 1;
+  min-width: 0;
+}
+.dashboard-theme-scope .hp-products .sc-link {
+  min-height: 0;
+}
+.dashboard-theme-scope .hp-products .sc-link > svg {
+  width: 14px;
+  height: 14px;
+}
+.dashboard-theme-scope .hp-products .sc-link[data-added] {
+  color: var(--sc-good);
+}
+.dashboard-theme-scope .hp-products-place {
+  flex: none;
+  min-width: 14px;
+  color: var(--color-muted-foreground);
+  text-align: center;
+}
+.dashboard-theme-scope .hp-products-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.dashboard-theme-scope .hp-deal-discount.sc-btn {
+  margin-inline-end: 4px;
+}
+.dashboard-theme-scope .hp-deal-price {
+  display: inline-flex;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.dashboard-theme-scope .hp-deal-price > b {
+  font-weight: 500;
+}
+.dashboard-theme-scope .hp-deal-price > s {
+  color: var(--color-muted-foreground);
+}
+.dashboard-theme-scope .hp-none {
+  padding: 20px 18px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  text-align: center;
+}
+.dashboard-theme-scope .hp-readiness.sc-notice {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.dashboard-theme-scope .hp-readiness small {
+  display: block;
+  font-size: 12px;
+}
+.dashboard-theme-scope .hp-picker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.dashboard-theme-scope .hp-picker-count {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dashboard-theme-scope .hp-foot-count {
+  align-self: center;
+  margin-inline-end: auto;
+}
+.dashboard-theme-scope .hp-more.sc-btn {
+  justify-self: center;
+}
+.dashboard-theme-scope .hp-numbers.sc-seg {
+  justify-self: start;
+}
+.dashboard-theme-scope .hp-numbers.sc-seg > button {
+  min-width: 48px;
+}
+.dashboard-theme-scope .hp-sums {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sc-sub);
+}
+.dashboard-theme-scope .hp-sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--sc-ink2);
+}
+.dashboard-theme-scope .hp-sums > .is-total {
+  margin-block-start: 4px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------- add, draft, loading */
+
+.dashboard-theme-scope .hp-types {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .dashboard-theme-scope .hp-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.dashboard-theme-scope .hp-types > li > button {
+  display: flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  text-align: start;
+}
+.dashboard-theme-scope .hp-types > li > button:hover {
+  background: var(--ds-hover);
+}
+.dashboard-theme-scope .hp-types .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-theme-scope .hp-draft-modes {
+  display: flex;
+  justify-content: center;
+  margin-block-end: 12px;
+}
+.dashboard-theme-scope .hp-draft-page {
+  display: grid;
+  gap: 10px;
+  margin: 0 auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--sc-sub);
+}
+.dashboard-theme-scope .hp-draft-page[data-mode="tablet"] {
+  max-width: 560px;
+}
+.dashboard-theme-scope .hp-draft-page[data-mode="mobile"] {
+  max-width: 340px;
+}
+.dashboard-theme-scope .hp-draft {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+}
+.dashboard-theme-scope .hp-draft[data-background="mist"] {
+  background: var(--color-muted);
+}
+.dashboard-theme-scope .hp-draft:is([data-background="navy"], [data-background="purple"]) {
+  border-color: transparent;
+  background: var(--color-slate-950);
+  color: var(--color-white);
+}
+.dashboard-theme-scope .hp-draft[data-background="purple"] {
+  background: var(--color-violet-800);
+}
+.dashboard-theme-scope .hp-draft.is-line {
+  padding: 8px 14px;
+  font-size: 13px;
+  text-align: center;
+}
+.dashboard-theme-scope .hp-draft-tag {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-end: 10px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.dashboard-theme-scope .hp-draft-text {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  max-width: 420px;
+  justify-items: start;
+  gap: 4px;
+  padding-inline-end: 90px;
+}
+.dashboard-theme-scope .hp-draft[data-align="center"] .hp-draft-text {
+  margin-inline: auto;
+  padding-inline: 60px;
+  justify-items: center;
+  text-align: center;
+}
+.dashboard-theme-scope .hp-draft[data-align="right"] .hp-draft-text {
+  justify-items: end;
+  text-align: right;
+}
+.dashboard-theme-scope .hp-draft-text > h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.dashboard-theme-scope .hp-draft-text > p {
+  opacity: 0.8;
+  white-space: pre-line;
+}
+.dashboard-theme-scope .hp-draft-small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.dashboard-theme-scope .hp-draft-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+.dashboard-theme-scope .hp-draft-buttons > span {
+  padding: 5px 14px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dashboard-theme-scope .hp-draft > img {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 42%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.8;
+}
+.dashboard-theme-scope .hp-draft > img[data-side="left"] {
+  right: auto;
+  left: 0;
+}
+.dashboard-theme-scope .hp-draft :is(.hp-draft-grid, .hp-draft-words, .hp-draft-faq) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.dashboard-theme-scope .hp-draft .hp-draft-faq {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-theme-scope :is(.hp-draft-grid, .hp-draft-words) > li,
+.dashboard-theme-scope .hp-draft-faq > div {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 12px;
+}
+.dashboard-theme-scope .hp-draft-words > li > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-primary);
+}
+.dashboard-theme-scope .hp-draft-faq dt {
+  font-weight: 500;
+}
+.dashboard-theme-scope .hp-draft-note {
+  margin-block-start: 12px;
+  font-size: 12.5px;
+}
+
+.dashboard-theme-scope .hp-loading {
+  display: grid;
+  gap: 10px;
+}
+.dashboard-theme-scope .hp-loading > i {
+  height: 65px;
+  border-radius: 12px;
+  background: var(--sc-art);
+  animation: hp-pulse 1.4s ease-in-out infinite;
+}
+.dashboard-theme-scope .hp-loading > i:first-child {
+  width: min(16rem, 60%);
+  height: 48px;
+}
+@keyframes hp-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------------------------------------------------------------- phones */
+
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .hp-page .sc-foot .sc-link {
+    min-height: 0;
+  }
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .hp-page:not(.hp-detail) {
+    gap: 10px;
+  }
+  /* The top bar names the page; its state, its preview and its buttons follow the drawing. */
+  .dashboard-theme-scope .hp-page > .hp-head {
+    display: contents;
+  }
+  .dashboard-theme-scope
+    :is(.hp-head .hp-eyebrow, .hp-head .sc-pill, .hp-head .dashboard-page-actions) {
+    display: none;
+  }
+  .dashboard-theme-scope .hp-head > .dashboard-page-heading {
+    position: absolute;
+  }
+  .dashboard-theme-scope :is(.hp-list-head, .hp-preview, .hp-row-edit.sc-link) {
+    display: none;
+  }
+  .dashboard-theme-scope .hp-add-phone.sc-btn {
+    display: inline-flex;
+  }
+  .dashboard-theme-scope .hp-state {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--sc-good-soft);
+    color: var(--sc-good);
+    font-size: 12px;
+  }
+  .dashboard-theme-scope .hp-state[data-tone="warn"] {
+    background: var(--sc-warn-soft);
+    color: var(--sc-warn);
+  }
+  .dashboard-theme-scope .hp-state > .sc-link {
+    position: relative;
+    min-height: 0;
+  }
+  .dashboard-theme-scope .hp-state > .sc-link::after {
+    content: "";
+    position: absolute;
+    inset: -13px -12px;
+  }
+  .dashboard-theme-scope .hp-row {
+    gap: 10px;
+    padding: 12px;
+  }
+  .dashboard-theme-scope .hp-row[data-selected] {
+    border-color: var(--color-border);
+    box-shadow: none;
+  }
+  /* The menu sits before the switch; the word is left to the switch. */
+  .dashboard-theme-scope .hp-row > .sc-more {
+    order: 1;
+  }
+  .dashboard-theme-scope .hp-row > .hp-switch {
+    order: 2;
+  }
+  .dashboard-theme-scope .hp-row > span.hp-row-menu,
+  .dashboard-theme-scope .hp-row:has(.hp-switch) .hp-row-word {
+    display: none;
+  }
+  .dashboard-theme-scope .hp-row button.hp-row-menu {
+    width: 24px;
+    height: 38px;
+    margin-inline-end: 4px;
+  }
+  .dashboard-theme-scope .hp-row button.hp-row-menu::before {
+    inset: -3px -10px;
+  }
+  .dashboard-theme-scope .hp-row .sc-more-menu {
+    inset-inline: auto 0;
+  }
+  .dashboard-theme-scope .hp-foot {
+    order: 1;
+  }
+
+  /* The save bar takes the place of the menu bar while there is something to save. */
+  .dashboard-theme-scope .hp-bar {
+    position: fixed;
+    z-index: 45;
+    inset-inline: 0;
+    inset-block-end: 0;
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-card);
+  }
+  .dashboard-theme-scope .hp-bar > .sc-btn {
+    flex: 1;
+  }
+  .dashboard-theme-scope .hp-bar > .sc-btn.is-primary {
+    flex: 1.4;
+  }
+  .dashboard-theme-scope:has(.hp-bar) .dashboard-mobile-nav,
+  .dashboard-theme-scope .hp-detail-head .hp-save.sc-btn {
+    display: none;
+  }
+
+  .dashboard-theme-scope .hp-crumbs {
+    margin-block: -8px -4px;
+  }
+  .dashboard-theme-scope .hp-crumbs button[type="button"] {
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .hp-detail-name {
+    flex-basis: 100%;
+  }
+  .dashboard-theme-scope .hp-detail-name > h1 {
+    font-size: 19px;
+  }
+  .dashboard-theme-scope .hp-detail-actions {
+    width: 100%;
+    margin-inline: -12px;
+  }
+  /* Sections of a form, not boxes in a box. */
+  .dashboard-theme-scope .hp-editor {
+    gap: 0;
+  }
+  .dashboard-theme-scope :is(.hp-editor-main, .hp-editor-aside) {
+    gap: 0;
+  }
+  .dashboard-theme-scope .hp-editor :is(.hp-readiness, .hp-editor-main > .sc-notice) {
+    margin-block-end: 4px;
+  }
+  .dashboard-theme-scope .hp-card.sc-box {
+    padding-block: 6px 18px;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    background: none;
+  }
+  .dashboard-theme-scope .hp-editor-aside > .hp-card.sc-box:last-child {
+    border: 0;
+  }
+  .dashboard-theme-scope .hp-card-head {
+    padding-inline: 0;
+    border: 0;
+  }
+  .dashboard-theme-scope .hp-card-body,
+  .dashboard-theme-scope .hp-card-note {
+    padding: 0;
+  }
+  .dashboard-theme-scope .hp-card-note {
+    margin-block-end: 10px;
+  }
+  .dashboard-theme-scope :is(.hp-field > input, .hp-field > select, .hp-items-fields > input) {
+    height: 44px;
+    font-size: 16px;
+  }
+  .dashboard-theme-scope :is(.hp-rich > textarea, .hp-items-fields > textarea) {
+    font-size: 16px;
+  }
+  .dashboard-theme-scope .hp-rich-tools > button[type="button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dashboard-theme-scope :is(.hp-switch-row, .hp-media [data-media-actions] > button) {
+    min-height: 44px;
+  }
+  .dashboard-theme-scope :is(.hp-checks, .hp-picker-filters) > label:not(.sc-filter) {
+    min-height: 44px;
+  }
+  .dashboard-theme-scope .hp-page .sc-seg > button {
+    min-height: 40px;
+  }
+  .dashboard-theme-scope .hp-products.is-deals {
+    margin-inline: -14px;
+  }
+  .dashboard-theme-scope .hp-products.is-deals > li {
+    padding: 10px 14px;
+  }
+}
+/* A narrow list, on a phone or beside the settings: the buttons take a line of their own. */
+@container deals (max-width: 600px) {
+  .dashboard-theme-scope .hp-products.is-deals > li {
+    flex-wrap: wrap;
+  }
+  .dashboard-theme-scope .hp-products.is-deals .hp-products-tools {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .dashboard-theme-scope .hp-products.is-deals .hp-deal-discount {
+    margin-inline-end: auto;
+  }
+}
+@media (max-width: 479px) {
+  .dashboard-theme-scope .hp-picker .hp-products:not(.is-choices) > li {
+    gap: 8px;
+    padding-inline: 8px 0;
+  }
+  .dashboard-theme-scope .hp-picker .hp-products:not(.is-choices) .sc-btn.sc-btn.is-icon {
+    width: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme-scope :is(.hp-switch, .hp-switch-row) > i,
+  .dashboard-theme-scope :is(.hp-switch, .hp-switch-row) > i::after,
+  .dashboard-theme-scope .hp-loading > i {
+    animation: none;
+    transition: none;
+  }
+}

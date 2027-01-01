@@ -1,14 +1,71 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ExternalLink,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Plus, Search, Trash2 } from "lucide-react";
-import { useLanguage } from "@/dashboard/i18n";
+import { DealPriceEditor } from "@/dashboard/components/DealPriceEditor";
+import EditorHead from "@/dashboard/components/homepage/EditorHead";
+import { Card, DateField, SelectField, SwitchRow } from "@/dashboard/components/homepage/fields";
+import { DealsIcon, isSectionOn, productCount } from "@/dashboard/components/homepage/sectionText";
+import Dialog from "@/dashboard/components/page/Dialog";
+import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
 import type { DashboardProduct } from "@/dashboard/data/catalog";
 import type { HomepageSection } from "@/dashboard/data/homepageSections";
-import { DealPriceEditor } from "@/dashboard/components/DealPriceEditor";
+import { useLanguage } from "@/dashboard/i18n";
 import { formatMoney } from "@/dashboard/lib/format";
+import { localizeMessage } from "@/dashboard/lib/toast";
+import {
+  addDealProduct,
+  dealProductStatus,
+  matchesDealSearch,
+  moveDealProduct,
+} from "@/lib/dealsSelection";
 import { readDealsConfig } from "@/lib/homeDeals";
-import { addDealProduct, moveDealProduct, dealProductStatus, matchesDealSearch } from "@/lib/dealsSelection";
 
-export function DealsManager({ section, products, productsReady, loading, error, retry, update, save, saving, dirty, back }: {
+const MAX_DEALS = 10;
+const namesOf = (products: DashboardProduct[], read: (product: DashboardProduct) => string) =>
+  [...new Set(products.map(read).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const TONE: Record<ReturnType<typeof dealProductStatus>, PillTone> = {
+  discounted: "good",
+  "needs-discount": "warn",
+  unavailable: "neutral",
+  missing: "bad",
+};
+
+/** Now, and what it cost before when that is more. */
+function DealPrice({ product }: { product: DashboardProduct }) {
+  return (
+    <span className="hp-deal-price" dir="ltr">
+      <b>{formatMoney(product.price)}</b>
+      {product.compareAt !== null && product.compareAt > product.price ? (
+        <s>{formatMoney(product.compareAt)}</s>
+      ) : null}
+    </span>
+  );
+}
+
+export function DealsManager({
+  section,
+  products,
+  productsReady,
+  loading,
+  error,
+  retry,
+  update,
+  save,
+  saving,
+  dirty,
+  back,
+}: {
   section: HomepageSection;
   products: DashboardProduct[];
   productsReady: boolean;
@@ -23,9 +80,9 @@ export function DealsManager({ section, products, productsReady, loading, error,
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
-  const label = (en: string, arabic: string) => ar ? arabic : en;
+  const label = (en: string, arabic: string) => (ar ? arabic : en);
   const config = readDealsConfig(section.settings);
-  const [picking, setPicking] = useState(true);
+  const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
   const [discountedOnly, setDiscountedOnly] = useState(false);
   const [limit, setLimit] = useState(25);
@@ -34,162 +91,582 @@ export function DealsManager({ section, products, productsReady, loading, error,
   const [includeInactive, setIncludeInactive] = useState(false);
   const byId = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const selected = config.ids;
-  const brands = useMemo(() => [...new Set(products.map((p) => p.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [products]);
-  const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [products]);
-  const matches = useMemo(() => products
-    .filter((product) => includeInactive || product.status === "Active")
-    .filter((product) => !brand || product.brand === brand)
-    .filter((product) => !category || product.category === category)
-    .filter((product) => !discountedOnly || dealProductStatus(product) === "discounted")
-    .filter((product) => matchesDealSearch(product, query)), [products, query, discountedOnly, brand, category, includeInactive]);
-  const invalidDates = Boolean(config.startDate && config.endDate && config.startDate > config.endDate);
+  const brands = useMemo(() => namesOf(products, (product) => product.brand), [products]);
+  const categories = useMemo(() => namesOf(products, (product) => product.category), [products]);
+  const matches = useMemo(
+    () =>
+      products
+        .filter((product) => includeInactive || product.status === "Active")
+        .filter((product) => !brand || product.brand === brand)
+        .filter((product) => !category || product.category === category)
+        .filter((product) => !discountedOnly || dealProductStatus(product) === "discounted")
+        .filter((product) => matchesDealSearch(product, query)),
+    [products, query, discountedOnly, brand, category, includeInactive],
+  );
+  const discounted = useMemo(
+    () => products.filter((product) => dealProductStatus(product) === "discounted"),
+    [products],
+  );
+  const invalidDates = Boolean(
+    config.startDate && config.endDate && config.startDate > config.endDate,
+  );
   const today = new Date().toISOString().slice(0, 10);
-  const scheduled = (!config.startDate || today >= config.startDate) && (!config.endDate || today <= config.endDate);
-  const selectedDiscounted = selected.filter((id) => dealProductStatus(byId.get(id)) === "discounted").length;
-  const selectedNeedsDiscount = selected.filter((id) => dealProductStatus(byId.get(id)) === "needs-discount").length;
+  const scheduled =
+    (!config.startDate || today >= config.startDate) &&
+    (!config.endDate || today <= config.endDate);
+  const selectedDiscounted = selected.filter(
+    (id) => dealProductStatus(byId.get(id)) === "discounted",
+  ).length;
+  const selectedNeedsDiscount = selected.filter(
+    (id) => dealProductStatus(byId.get(id)) === "needs-discount",
+  ).length;
 
-  const parentHidden = !section.enabled || !section.showOnStorefront || section.status !== "published";
+  const parentHidden = !isSectionOn(section) || section.status !== "published";
   const changeIds = (ids: string[]) => update({ dealsProductIds: ids, dealsSource: "manual" });
-  const control = "min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground";
-  const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground disabled:opacity-50";
-  const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50";
+  const filtered = Boolean(query || brand || category || discountedOnly || includeInactive);
+  const clearFilters = () => {
+    setQuery("");
+    setBrand("");
+    setCategory("");
+    setDiscountedOnly(false);
+    setIncludeInactive(false);
+    setLimit(25);
+  };
+  const openPicker = () => {
+    clearFilters();
+    setPicking(true);
+  };
 
   function statusText(product?: DashboardProduct) {
     const status = dealProductStatus(product);
     if (status === "discounted") return label("Discounted", "مخفّض");
-    if (status === "needs-discount") return label("Needs discount", "يحتاج خصماً");
+    if (status === "needs-discount") return label("Needs discount", "بدو خصم");
     if (status === "unavailable") return label("Unavailable", "غير متاح");
-    return label("Not in catalog", "غير موجود في الكتالوج");
+    return label("Not in catalog", "مش بالكتالوج");
   }
 
-  return (
-    <fieldset disabled={saving} aria-busy={saving} className="m-0 min-w-0 space-y-4 border-0 p-0">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{label("Homepage builder", "إدارة الصفحة الرئيسية")}</button>
-          <h1 className="dashboard-page-title text-foreground">{label("Today's deals", "عروض اليوم")}</h1>
-          <p className="dashboard-page-description mt-1">{label("Select the products customers see in the offers section.", "اختر المنتجات التي يراها العملاء في قسم العروض.")}</p>
-        </div>
-        <button type="button" onClick={save} disabled={!dirty || invalidDates || saving} className={primary}>{saving ? label("Saving…", "جارٍ الحفظ…") : label("Save changes", "حفظ التغييرات")}</button>
-      </header>
-      {parentHidden && <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">{label("The parent homepage section is hidden or unpublished. Enable and publish it in Homepage Builder to show deals.", "قسم المنتجات المميزة مخفي أو غير منشور. فعّله وانشره من إدارة الصفحة الرئيسية لإظهار العروض.")}</p>}
-      <section data-testid="deals-publish-readiness" aria-label={label("Storefront visibility", "حالة الظهور في المتجر")} className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-4">
-        <h2 className="text-base font-semibold text-foreground">{label("Storefront visibility", "حالة الظهور في المتجر")}</h2>
-        {!config.enabled ? <p className="text-sm text-muted-foreground">{label("Hidden: the deals section is switched off.", "مخفي: قسم العروض غير مفعّل.")}</p>
-          : parentHidden ? <p className="text-sm text-muted-foreground">{label("Hidden: the parent homepage section is not published or enabled.", "مخفي: القسم الرئيسي غير منشور أو غير مفعّل.")}</p>
-          : !scheduled ? <p className="text-sm text-muted-foreground">{label("Hidden: outside the scheduled dates.", "مخفي: خارج فترة العرض المحددة.")}</p>
-          : config.manual && productsReady && selectedDiscounted === 0 ? <p role="status" className="break-words text-sm text-destructive">{label("Hidden: no selected product has a catalog discount. Set a discount (%) below and save your selection.", "مخفي: لا يوجد منتج مختار بسعر مخفّض. حدّد نسبة الخصم أدناه واحفظ اختيارك.")}</p>
-          : <p className="text-sm text-muted-foreground">{label("Enabled. Only eligible discounted products appear on the storefront.", "مفعّل. تظهر فقط المنتجات المخفّضة المؤهلة في المتجر.")}</p>}
-        {config.manual && productsReady && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>{selectedDiscounted}/{selected.length} {label("with catalog discount", "لديها خصم في الكتالوج")}</span>
-          <span>{selectedNeedsDiscount} {label("need a discount", "تحتاج خصماً")}</span>
-        </div>}
-        {dirty && <p className="text-xs text-muted-foreground">{label("Selection or display settings have unsaved changes.", "اختيار المنتجات أو إعدادات العرض فيها تغييرات غير محفوظة.")}</p>}
-        <p className="text-xs text-muted-foreground">{label("Actual visibility also depends on active variants and stock. Prices are not changed by saving display settings.", "الظهور الفعلي يعتمد أيضاً على الإصدارات النشطة والمخزون. حفظ إعدادات العرض لا يغيّر الأسعار.")}</p>
-        <a href="/#deals" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline">{label("View storefront", "عرض المتجر")}</a>
-      </section>
-      <section className="space-y-4 rounded-xl border border-border bg-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-foreground">{label("Products", "المنتجات")} <span className="text-sm font-normal text-muted-foreground">({selected.length}/10)</span></h2>
-          <button type="button" className={primary} onClick={() => { setPicking(true); setQuery(""); setBrand(""); setCategory(""); setDiscountedOnly(false); setIncludeInactive(false); setLimit(25); }}>
-            <Plus aria-hidden className="size-4" />{label("Add items", "إضافة منتجات")}
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={action} aria-pressed={!config.manual} onClick={() => update({ dealsSource: "automatic" })}>
-            {!config.manual && <Check aria-hidden className="size-4" />}{label("Automatic", "تلقائي")}
-          </button>
-          <button type="button" className={action} aria-pressed={config.manual} onClick={() => { update({ dealsSource: "manual" }); if (!selected.length) setPicking(true); }}>
-            {config.manual && <Check aria-hidden className="size-4" />}{label("Manual", "يدوي")}
-          </button>
-        </div>
-        {productsReady && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="tabular-nums">{products.length} {label("catalog products", "منتج في الكتالوج")}{label(", ", "، ")}{products.filter((p) => dealProductStatus(p) === "discounted").length} {label("discounted", "مخفّض")}</span><button type="button" disabled={loading} onClick={retry} className={action}>{label("Refresh catalog", "تحديث الكتالوج")}</button></div>}
-        {!config.manual && <p className="text-xs text-muted-foreground">{label("Automatic mode shows current discounts. Adding an item switches to manual mode.", "الوضع التلقائي يعرض الخصومات الحالية. إضافة منتج تنقلك إلى الوضع اليدوي.")}</p>}
-        {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"><span className="text-sm text-destructive">{label("Could not load products.", "تعذّر تحميل المنتجات.")} {error}</span><button type="button" className={action} disabled={loading} onClick={retry}>{label("Retry", "إعادة المحاولة")}</button></div> : !productsReady && <p role="status" className="text-sm text-muted-foreground">{label("Loading catalog…", "جارٍ تحميل الكتالوج…")}</p>}
-        {config.manual && selected.length === 0 && <p className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">{label("No items selected. Tap Add items to choose products.", "لم تختر منتجات بعد. اضغط إضافة منتجات.")}</p>}
-        {selected.length > 0 && (
-          <ol className="divide-y divide-border rounded-lg border border-border">
-            {selected.map((id, index) => {
-              const product = byId.get(id);
-              return (
-                <li key={id} className="min-w-0 space-y-3 p-3">
-                  <div className="flex min-w-0 flex-wrap items-center gap-3">
-                  <span className="text-xs text-muted-foreground">{index + 1}</span>
-                  {product?.image && <img src={product.image} alt="" loading="lazy" className="size-12 shrink-0 rounded-md border border-border object-contain" />}
-                  <div className="min-w-0 flex-[1_1_120px]">
-                    <p className="break-words text-sm font-medium text-foreground">{product?.name ?? label("Product", "منتج")}</p>
-                    {product && <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"><span className="tabular-nums" dir="ltr">{formatMoney(product.price)}{product.compareAt !== null && product.compareAt > product.price ? <s className="ms-1.5">{formatMoney(product.compareAt)}</s> : null}</span><span className="sc-sf-pill" data-tone={dealProductStatus(product) === "discounted" ? "success" : dealProductStatus(product) === "needs-discount" ? "warning" : undefined}>{statusText(product)}</span></p>}
-                    {!product && productsReady && <p className="text-xs text-muted-foreground">{statusText()}</p>}
+  // One sentence: do customers see the deals now, and if not, why.
+  const [visible, why, problem] = !config.enabled
+    ? [false, label("Hidden: the deals section is switched off.", "مخفية: قسم العروض مطفي.")]
+    : parentHidden
+      ? [
+          false,
+          label(
+            "Hidden: the parent homepage section is not published or enabled.",
+            "مخفية: قسم «الأكثر مبيعاً» اللي بيحملها مخفي أو مسودة. شغّلو من أقسام الصفحة.",
+          ),
+          true,
+        ]
+      : !scheduled
+        ? [false, label("Hidden: outside the scheduled dates.", "مخفية: برّا التواريخ اللي حددتها.")]
+        : config.manual && productsReady && selectedDiscounted === 0
+          ? [
+              false,
+              label(
+                "Hidden: no selected product has a catalog discount. Set a discount (%) and save your selection.",
+                "مخفية: ما في ولا منتج مختار عليه خصم. حدّد الخصم واحفظ اختيارك.",
+              ),
+              true,
+            ]
+          : [
+              true,
+              label(
+                "Enabled. Only eligible discounted products appear on the storefront.",
+                "شغّالة. بالمتجر بيبيّنوا بس المنتجات المخفّضة والمتوفرة.",
+              ),
+            ];
 
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    <button type="button" aria-label={label("Move up", "تحريك للأعلى")} disabled={index === 0} onClick={() => changeIds(moveDealProduct(selected, index, -1))} className={action}><ArrowUp aria-hidden className="size-4" /></button>
-                    <button type="button" aria-label={label("Move down", "تحريك للأسفل")} disabled={index === selected.length - 1} onClick={() => changeIds(moveDealProduct(selected, index, 1))} className={action}><ArrowDown aria-hidden className="size-4" /></button>
-                    <button type="button" aria-label={label("Remove item", "إزالة المنتج")} onClick={() => changeIds(selected.filter((value) => value !== id))} className={action}><Trash2 aria-hidden className="size-4" /></button>
-                  </div>
-                  </div>
-                  {product?.status === "Active" && <DealPriceEditor productId={id} onSaved={retry} />}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {picking && (
-          <div className="space-y-3 rounded-lg border border-border bg-background p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold text-foreground">{label("Choose products", "اختيار المنتجات")}</h3>
-              <button type="button" onClick={() => setPicking(false)} className={action}>{label("Done", "تم")}</button>
+  const saveButton = (extra = "") => (
+    <button
+      type="button"
+      className={`sc-btn is-primary ${extra}`}
+      onClick={save}
+      disabled={!dirty || invalidDates || saving}
+      aria-busy={saving}
+    >
+      {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+      {saving ? label("Saving…", "عم نحفظ…") : label("Save changes", "حفظ التعديلات")}
+    </button>
+  );
+
+  const catalogError = error ? (
+    <div role="alert" className="sc-notice" data-tone="bad">
+      <span className="grow">
+        {label("Could not load products.", "ما قدرنا نحمّل المنتجات.")} {localizeMessage(error)}
+      </span>
+      <button type="button" className="sc-link" disabled={loading} onClick={retry}>
+        {label("Retry", "حاول مرة تانية")}
+      </button>
+    </div>
+  ) : !productsReady ? (
+    <p role="status" className="sc-muted sc-inline">
+      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+      {label("Loading catalog…", "عم نحمّل الكتالوج…")}
+    </p>
+  ) : null;
+
+  return (
+    <fieldset disabled={saving} aria-busy={saving} className="sc-page hp-page hp-detail">
+      <EditorHead
+        title={label("Today's deals", "عروض اليوم")}
+        icon={<DealsIcon />}
+        onBack={back}
+        pills={
+          <>
+            <Pill tone={visible ? "good" : problem ? "warn" : "neutral"}>
+              {visible ? label("Shown", "ظاهرة") : label("Hidden", "مخفية")}
+            </Pill>
+            <span className="sc-muted" role="status">
+              {dirty
+                ? label("Unsaved changes", "في تعديلات ما انحفظت")
+                : label("All changes saved", "كل شي محفوظ")}
+            </span>
+          </>
+        }
+      >
+        <a href="/#deals" target="_blank" rel="noopener noreferrer" className="sc-btn is-ghost">
+          <ExternalLink aria-hidden="true" />
+          {label("View storefront", "افتح المتجر")}
+        </a>
+        {saveButton("hp-save")}
+      </EditorHead>
+
+      <div className="hp-editor">
+        <div className="hp-editor-main">
+          <section
+            data-testid="deals-publish-readiness"
+            aria-label={label("Storefront visibility", "حالة الظهور بالمتجر")}
+            className="sc-notice hp-readiness"
+            data-tone={visible ? "good" : problem ? undefined : "neutral"}
+          >
+            <span className="grow" role="status">
+              {why}
+              {config.manual && productsReady && selected.length ? (
+                <small>
+                  {selectedDiscounted}/{selected.length}{" "}
+                  {label("with catalog discount", "عليهن خصم بالكتالوج")}
+                  {selectedNeedsDiscount
+                    ? ` · ${selectedNeedsDiscount} ${label("need a discount", "بدهن خصم")}`
+                    : ""}
+                </small>
+              ) : null}
+            </span>
+          </section>
+
+          <section className="sc-box hp-card">
+            <div className="hp-card-head">
+              <h2>
+                {label("Products", "المنتجات")}{" "}
+                {config.manual ? (
+                  <span className="sc-muted">
+                    {selected.length}/{MAX_DEALS}
+                  </span>
+                ) : null}
+              </h2>
+              <div
+                className="sc-seg"
+                role="group"
+                aria-label={label("How products are chosen", "طريقة اختيار المنتجات")}
+              >
+                <button
+                  type="button"
+                  aria-pressed={!config.manual}
+                  onClick={() => update({ dealsSource: "automatic" })}
+                >
+                  {label("Automatic", "تلقائي")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={config.manual}
+                  onClick={() => {
+                    update({ dealsSource: "manual" });
+                    if (!selected.length) openPicker();
+                  }}
+                >
+                  {label("Manual", "يدوي")}
+                </button>
+              </div>
+              <button type="button" className="sc-btn" onClick={openPicker}>
+                <Plus aria-hidden="true" />
+                {label("Add items", "إضافة منتجات")}
+              </button>
             </div>
-            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3">
-              <Search aria-hidden className="size-4 text-muted-foreground" />
-              <input aria-label={label("Search catalog", "بحث في الكتالوج")} placeholder={label("Name, brand, SKU…", "اسم المنتج، العلامة، SKU…")} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(25); }} className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none" />
-            </label>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="grid gap-1 text-xs text-foreground">{label("Brand", "العلامة التجارية")}<select className={control} value={brand} onChange={(e) => { setBrand(e.target.value); setLimit(25); }}><option value="">{label("All brands", "كل العلامات")}</option>{brands.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-              <label className="grid gap-1 text-xs text-foreground">{label("Category", "الفئة")}<select className={control} value={category} onChange={(e) => { setCategory(e.target.value); setLimit(25); }}><option value="">{label("All categories", "كل الفئات")}</option>{categories.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={includeInactive} onChange={(e) => { setIncludeInactive(e.target.checked); setLimit(25); }} />{label("Include inactive products", "إظهار المنتجات غير النشطة")}</label>
-              <button type="button" className={action} onClick={() => { setQuery(""); setBrand(""); setCategory(""); setDiscountedOnly(false); setIncludeInactive(false); setLimit(25); }}>{label("Reset filters", "مسح الفلاتر")}</button>
-            </div>
-            <p role="status" className="text-xs text-muted-foreground">{matches.length} {label("matching products", "نتيجة مطابقة")}</p>
-            <label className="flex items-center gap-2 text-sm text-foreground"><input type="checkbox" checked={discountedOnly} onChange={(e) => { setDiscountedOnly(e.target.checked); setLimit(25); }} />{label("Discounted products only", "المنتجات المخفّضة فقط")}</label>
-            <p className="text-xs text-muted-foreground">{label("You can select any active product. Only in-stock products with a real discount will appear in the store.", "يمكنك اختيار أي منتج نشط. يظهر في المتجر فقط المنتج المتوفر الذي لديه خصم حقيقي.")}</p>
-            {productsReady && !matches.length && <p className="p-3 text-sm text-muted-foreground">{label("No matching products. Change the search or filter.", "لا توجد نتائج. غيّر البحث أو الفلتر.")}</p>}
-            <div className="max-h-[26rem] divide-y divide-border overflow-y-auto">
-              {matches.slice(0, limit).map((product) => {
-                const added = selected.includes(product.id);
-                return (
-                  <button key={product.id} type="button" disabled={!added && (selected.length >= 10 || product.status !== "Active")} aria-pressed={added} onClick={() => changeIds(added ? selected.filter((id) => id !== product.id) : addDealProduct(selected, product.id))} className="flex min-h-14 w-full items-center gap-3 px-2 py-2 text-start text-foreground hover:bg-muted disabled:opacity-50">
-                    {product.image && <img src={product.image} alt="" loading="lazy" className="size-10 shrink-0 rounded-md object-contain" />}
-                    <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{product.name}</span><span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground"><span className="tabular-nums" dir="ltr">{formatMoney(product.price)}</span><span>{statusText(product)}</span><span className="tabular-nums">{label("Stock", "المخزون")}: {product.stock}</span></span></span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">{added ? <Check aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}{added ? label("Added", "تمت الإضافة") : product.status !== "Active" ? label("Inactive", "غير نشط") : label("Add", "إضافة")}</span>
+            <p className="hp-card-note sc-muted">
+              {config.manual
+                ? label(
+                    "Customers see them in this order. Only discounted, in-stock products appear.",
+                    "الزباين بيشوفوهن بهالترتيب. بيبيّنوا بس المخفّضين والمتوفرين.",
+                  )
+                : label(
+                    `The store takes up to ${config.count} of the discounted products by itself. Adding an item switches to manual mode.`,
+                    `المتجر بياخد لحالو لحد ${config.count} من المخفّضين. إذا ضفت منتج بتنتقل للوضع اليدوي.`,
+                  )}
+              {!config.manual && selected.length
+                ? label(
+                    ` Your own list of ${selected.length} is kept for manual mode.`,
+                    ` قائمتك (${productCount(selected.length, true)}) محفوظة للوضع اليدوي.`,
+                  )
+                : ""}
+            </p>
+            {catalogError ? <div className="hp-card-body">{catalogError}</div> : null}
+            {config.manual && !selected.length ? (
+              <p className="hp-none">
+                {label(
+                  "No items selected. Press Add items to choose products.",
+                  "ما اخترت منتجات بعد. اكبس «إضافة منتجات».",
+                )}
+              </p>
+            ) : null}
+            {config.manual && selected.length ? (
+              <ol className="hp-products is-deals">
+                {selected.map((id, index) => {
+                  const product = byId.get(id);
+                  const name = product?.name ?? label("Product", "منتج");
+                  return (
+                    <li key={id}>
+                      <span className="hp-products-place">{index + 1}</span>
+                      <Thumb src={product?.image} size={44} />
+                      <div className="grow">
+                        <bdi className="sc-one-line sc-strong">{name}</bdi>
+                        {product ? <DealPrice product={product} /> : null}
+                      </div>
+                      {productsReady ? (
+                        <Pill tone={TONE[dealProductStatus(product)]}>{statusText(product)}</Pill>
+                      ) : null}
+                      <div className="hp-products-tools">
+                        {product?.status === "Active" ? (
+                          <DealPriceEditor productId={id} productName={name} onSaved={retry} />
+                        ) : null}
+                        <button
+                          type="button"
+                          className="sc-btn is-icon is-ghost"
+                          aria-label={`${label("Move up", "نقل لأعلى")}: ${name}`}
+                          disabled={index === 0}
+                          onClick={() => changeIds(moveDealProduct(selected, index, -1))}
+                        >
+                          <ArrowUp aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="sc-btn is-icon is-ghost"
+                          aria-label={`${label("Move down", "نقل لأسفل")}: ${name}`}
+                          disabled={index === selected.length - 1}
+                          onClick={() => changeIds(moveDealProduct(selected, index, 1))}
+                        >
+                          <ArrowDown aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="sc-btn is-icon is-ghost"
+                          aria-label={`${label("Remove item", "إزالة المنتج")}: ${name}`}
+                          onClick={() => changeIds(selected.filter((value) => value !== id))}
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : null}
+            {!config.manual && productsReady ? (
+              discounted.length ? (
+                <ul
+                  className="hp-products is-deals"
+                  aria-label={label("Discounted products", "المنتجات المخفّضة")}
+                >
+                  {discounted.slice(0, limit).map((product) => (
+                    <li key={product.id}>
+                      <Thumb src={product.image} size={44} />
+                      <div className="grow">
+                        <bdi className="sc-one-line sc-strong">{product.name}</bdi>
+                        <DealPrice product={product} />
+                      </div>
+                      <span className="sc-muted">
+                        {product.stock > 0
+                          ? label(`${product.stock} in stock`, `${product.stock} بالمخزون`)
+                          : label("Out of stock", "خالص")}
+                      </span>
+                      <div className="hp-products-tools">
+                        <DealPriceEditor
+                          productId={product.id}
+                          productName={product.name}
+                          onSaved={retry}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="hp-none">
+                  {label(
+                    "No product has a discount now, so the section stays empty.",
+                    "ما في ولا منتج عليه خصم هلق، فالقسم بيضل فاضي.",
+                  )}
+                </p>
+              )
+            ) : null}
+            {productsReady ? (
+              <div className="sc-foot is-inside">
+                <span>
+                  {label(
+                    `${products.length} catalog products, ${discounted.length} discounted`,
+                    `${products.length} منتج بالكتالوج، ${discounted.length} عليهن خصم`,
+                  )}
+                </span>
+                <span className="sc-foot-end">
+                  <button type="button" className="sc-link" disabled={loading} onClick={retry}>
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={loading ? "size-3.5 animate-spin" : "size-3.5"}
+                    />
+                    {label("Refresh catalog", "تحديث الكتالوج")}
                   </button>
-                );
-              })}
+                </span>
+              </div>
+            ) : null}
+          </section>
+        </div>
+
+        <div className="hp-editor-aside">
+          <Card title={label("Display settings", "إعدادات العرض")}>
+            <div className="hp-switches">
+              <SwitchRow
+                title={label("Show deals on homepage", "العروض ظاهرة بالصفحة الرئيسية")}
+                checked={config.enabled}
+                onChange={(value) => update({ dealsEnabled: value })}
+              />
+              <SwitchRow
+                title={label("Show countdown when scheduled", "عد تنازلي لما يكون في آخر يوم")}
+                checked={config.countdown}
+                onChange={(value) => update({ dealsCountdown: value })}
+              />
             </div>
-            {matches.length > limit && <button type="button" className={action} onClick={() => setLimit((n) => n + 25)}>{label("Show more products", "عرض المزيد")}</button>}
-            {selected.length >= 10 && <p role="status" className="text-xs text-muted-foreground">{label("10-product limit reached.", "وصلت إلى الحد الأقصى: 10 منتجات.")}</p>}
+            <SelectField
+              label={label("Layout", "طريقة العرض")}
+              value={config.layout}
+              options={[
+                { value: "grid", label: label("Grid", "شبكة") },
+                { value: "carousel", label: label("Carousel", "تمرير أفقي") },
+              ]}
+              onChange={(value) => update({ dealsLayout: value })}
+            />
+            {!config.manual ? (
+              <SelectField
+                label={label("Maximum automatic offers", "أكتر عدد للعروض التلقائية")}
+                value={String(config.count)}
+                options={Array.from({ length: MAX_DEALS }, (_, index) => ({
+                  value: String(index + 1),
+                  label: String(index + 1),
+                }))}
+                onChange={(value) => update({ dealsCount: Number(value) })}
+              />
+            ) : null}
+          </Card>
+          <Card
+            title={label("Schedule (optional)", "الجدولة (اختياري)")}
+            note={label(
+              "Only controls homepage visibility, not product prices. Days are in UTC.",
+              "بتتحكّم بظهور القسم بس، مش بالأسعار. الأيام بتوقيت UTC.",
+            )}
+          >
+            <DateField
+              label={label("Start date (UTC)", "تاريخ البداية (UTC)")}
+              value={config.startDate}
+              onChange={(value) => update({ dealsStartDate: value })}
+            />
+            <DateField
+              label={label("Last visible day (UTC)", "آخر يوم للظهور (UTC)")}
+              value={config.endDate}
+              onChange={(value) => update({ dealsEndDate: value })}
+              error={
+                invalidDates
+                  ? label(
+                      "End date must be on or after start date.",
+                      "تاريخ النهاية لازم ما يكون قبل البداية.",
+                    )
+                  : undefined
+              }
+            />
+          </Card>
+        </div>
+      </div>
+
+      {dirty || saving ? (
+        <div className="hp-bar" role="region" aria-label={label("Save changes", "حفظ التعديلات")}>
+          <button type="button" className="sc-btn" onClick={back}>
+            {label("Back", "رجوع")}
+          </button>
+          {saveButton()}
+        </div>
+      ) : null}
+
+      {picking ? (
+        <Dialog
+          wide
+          title={label("Choose products", "اختيار المنتجات")}
+          subtitle={label(
+            "You can select any active product. Only in-stock products with a real discount will appear in the store.",
+            "فيك تختار أي منتج نشط. بالمتجر بيبيّن بس المتوفر اللي عليه خصم حقيقي.",
+          )}
+          onClose={() => setPicking(false)}
+          footer={
+            <>
+              <span className="sc-muted hp-foot-count" role="status">
+                {selected.length >= MAX_DEALS
+                  ? label("10-product limit reached.", "وصلت للحد الأقصى: 10 منتجات.")
+                  : label(
+                      `${selected.length} of ${MAX_DEALS} chosen`,
+                      `مختار ${selected.length} من ${MAX_DEALS}`,
+                    )}
+              </span>
+              <button
+                type="button"
+                className="sc-btn is-tall is-primary"
+                onClick={() => setPicking(false)}
+              >
+                {label("Done", "تم")}
+              </button>
+            </>
+          }
+        >
+          <div className="hp-stack">
+            <div className="sc-search">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={label("Search catalog", "بحث بالكتالوج")}
+                placeholder={label("Name, brand, SKU…", "اسم المنتج، العلامة، SKU…")}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setLimit(25);
+                }}
+              />
+            </div>
+            <div className="hp-picker-filters">
+              <FilterSelect
+                label={label("Brand", "العلامة التجارية")}
+                value={brand}
+                options={[
+                  { value: "", label: label("All brands", "كل العلامات") },
+                  ...brands.map((value) => ({ value, label: value })),
+                ]}
+                onChange={(value) => {
+                  setBrand(value);
+                  setLimit(25);
+                }}
+              />
+              <FilterSelect
+                label={label("Category", "التصنيف")}
+                value={category}
+                options={[
+                  { value: "", label: label("All categories", "كل التصنيفات") },
+                  ...categories.map((value) => ({ value, label: value })),
+                ]}
+                onChange={(value) => {
+                  setCategory(value);
+                  setLimit(25);
+                }}
+              />
+              <label>
+                <input
+                  type="checkbox"
+                  className="sc-check"
+                  checked={discountedOnly}
+                  onChange={(event) => {
+                    setDiscountedOnly(event.target.checked);
+                    setLimit(25);
+                  }}
+                />
+                {label("Discounted products only", "المخفّضين بس")}
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  className="sc-check"
+                  checked={includeInactive}
+                  onChange={(event) => {
+                    setIncludeInactive(event.target.checked);
+                    setLimit(25);
+                  }}
+                />
+                {label("Include inactive products", "مع غير النشطين")}
+              </label>
+            </div>
+            <div className="hp-picker-count">
+              <span role="status" className="sc-muted">
+                {matches.length} {label("matching products", "نتيجة")}
+              </span>
+              {filtered ? (
+                <button type="button" className="sc-link" onClick={clearFilters}>
+                  {label("Reset filters", "مسح الفلاتر")}
+                </button>
+              ) : null}
+            </div>
+            {catalogError}
+            {productsReady && !matches.length ? (
+              <p className="hp-none">
+                {label(
+                  "No matching products. Change the search or filter.",
+                  "ما في نتائج. غيّر البحث أو الفلتر.",
+                )}
+              </p>
+            ) : null}
+            {matches.length ? (
+              <ul className="hp-products is-choices">
+                {matches.slice(0, limit).map((product) => {
+                  const added = selected.includes(product.id);
+                  return (
+                    <li key={product.id}>
+                      <button
+                        type="button"
+                        disabled={
+                          !added && (selected.length >= MAX_DEALS || product.status !== "Active")
+                        }
+                        aria-pressed={added}
+                        onClick={() =>
+                          changeIds(
+                            added
+                              ? selected.filter((id) => id !== product.id)
+                              : addDealProduct(selected, product.id),
+                          )
+                        }
+                      >
+                        <Thumb src={product.image} />
+                        <span className="grow">
+                          <bdi className="sc-one-line sc-strong">{product.name}</bdi>
+                          <span className="sc-sub-line">
+                            <bdi dir="ltr">{formatMoney(product.price)}</bdi> ·{" "}
+                            {statusText(product)} · {label("Stock", "المخزون")}: {product.stock}
+                          </span>
+                        </span>
+                        <span className="sc-link" data-added={added || undefined}>
+                          {added ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+                          {added
+                            ? label("Added", "مضاف")
+                            : product.status !== "Active"
+                              ? label("Inactive", "غير نشط")
+                              : label("Add", "إضافة")}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {matches.length > limit ? (
+              <button
+                type="button"
+                className="sc-btn hp-more"
+                onClick={() => setLimit((count) => count + 25)}
+              >
+                {label("Show more products", "عرض المزيد")}
+              </button>
+            ) : null}
           </div>
-        )}
-      </section>
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-        <h2 className="font-semibold text-foreground">{label("Display settings", "إعدادات العرض")}</h2>
-        <label className="flex min-h-11 items-center justify-between gap-2 text-sm text-foreground">{label("Show deals on homepage", "إظهار العروض على الصفحة الرئيسية")}<input type="checkbox" checked={config.enabled} onChange={(e) => update({ dealsEnabled: e.target.checked })} /></label>
-        <label className="grid gap-1 text-sm text-foreground">{label("Layout", "طريقة العرض")}<select className={control} value={config.layout} onChange={(e) => update({ dealsLayout: e.target.value })}><option value="grid">{label("Grid", "شبكة")}</option><option value="carousel">{label("Carousel", "تمرير أفقي")}</option></select></label>
-        {!config.manual && <label className="grid gap-1 text-sm text-foreground">{label("Maximum automatic offers", "الحد الأقصى للعروض التلقائية")}<select className={control} value={config.count} onChange={(e) => update({ dealsCount: Number(e.target.value) })}>{Array.from({length: 10}, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select></label>}
-        <label className="flex min-h-11 items-center justify-between gap-2 text-sm text-foreground">{label("Show countdown when scheduled", "إظهار العد التنازلي عند الجدولة")}<input type="checkbox" checked={config.countdown} onChange={(e) => update({ dealsCountdown: e.target.checked })} /></label>
-        <details className="rounded-lg border border-border p-3">
-          <summary className="cursor-pointer text-sm font-medium text-foreground">{label("Schedule (optional)", "الجدولة (اختياري)")}</summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm text-foreground">{label("Start date (UTC)", "تاريخ البداية (UTC)")}<input type="date" className={control} value={config.startDate} onChange={(e) => update({ dealsStartDate: e.target.value })} /></label>
-            <label className="grid gap-1 text-sm text-foreground">{label("Last visible day (UTC)", "آخر يوم للظهور (UTC)")}<input type="date" className={control} value={config.endDate} onChange={(e) => update({ dealsEndDate: e.target.value })} /></label>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">{label("Only controls homepage visibility, not product prices.", "تتحكم بظهور القسم فقط، لا بأسعار المنتجات.")}</p>
-        </details>
-        {invalidDates && <p role="alert" className="text-sm text-destructive">{label("End date must be on or after start date.", "تاريخ النهاية يجب ألا يسبق البداية.")}</p>}
-      </section>
-      <button type="button" disabled={!dirty || invalidDates || saving} onClick={save} className={primary + " w-full sm:w-auto"}>{saving ? label("Saving…", "جارٍ الحفظ…") : label("Save changes", "حفظ التغييرات")}</button>
+        </Dialog>
+      ) : null}
     </fieldset>
   );
 }

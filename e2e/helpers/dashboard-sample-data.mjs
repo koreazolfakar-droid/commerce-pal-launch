@@ -1378,6 +1378,101 @@ rpcs.list_product_feedback_admin = (args) =>
   args.p_offset ? [] : feedbackRows.filter((row) => !args.p_state || row.state === args.p_state);
 const chatRpcs = new Set(["support_inbox_v2", "support_customer_profiles", "read_store_support_thread"]);
 
+// The storefront home page: its sections, banners and ad cards.
+products.forEach((product, index) => {
+  // The draft preview reads the products with these names.
+  product.store_product_images ??= [
+    { url: `/__sample-art/${index}.svg`, is_primary: true, sort_order: 1 },
+  ];
+  product.store_product_variants ??= [
+    { price: product.base_price, is_active: true, sort_order: 1 },
+  ];
+});
+const homeSection = (index, key, dbType, type, name, builder = {}) => ({
+  id: uuid(1901 + index),
+  page_slug: "home",
+  section_key: key,
+  section_type: dbType,
+  title: name,
+  title_en: name,
+  title_ar: null,
+  subtitle: null,
+  subtitle_en: null,
+  subtitle_ar: null,
+  content: { builderType: type, builder: { type, name, status: "published", ...builder } },
+  content_en: null,
+  content_ar: null,
+  sort_order: (index + 1) * 10,
+  is_visible: builder.status !== "draft" && builder.enabled !== false,
+  created_at: iso(60),
+  updated_at: iso(4),
+});
+tables.cms_sections = [
+  homeSection(0, "hero", "hero", "hero", "Hero"),
+  homeSection(1, "categories", "category_rail", "categories", "Categories", {
+    settings: { categories: ["Smartphones", "Chargers"], columns: 4 },
+  }),
+  homeSection(2, "featured_products", "product_rail", "featured-products", "Featured Products", {
+    settings: {
+      source: "best_sellers",
+      count: 5,
+      dealsSource: "manual",
+      dealsProductIds: [products[2].id, products[3].id, products[0].id],
+      // The last visible day is today, so the list counts hours.
+      dealsEndDate: new Date().toISOString().slice(0, 10),
+    },
+  }),
+  homeSection(3, "brands", "brand_rail", "brands", "Brands"),
+  homeSection(4, "trust", "trust_rail", "trust", "Trust / Benefits", {
+    enabled: false,
+    settings: {
+      items: [
+        { icon: "Truck", title: "Delivery all over Lebanon", description: "One to three days." },
+        { icon: "ShieldCheck", title: "Official warranty", description: "On every phone." },
+      ],
+    },
+  }),
+  homeSection(5, "promo_december", "promo", "promo", "Holiday gifts", {
+    status: "draft",
+    enabled: true,
+    background: "navy",
+    description: "Wrapped and delivered before the holidays.",
+    buttonText: "See the gifts",
+    buttonLink: "/collections/gifts-under-250",
+  }),
+];
+tables.cms_hero_slides ??= [0, 1, 2].map((index) => ({
+  id: uuid(1921 + index),
+  title: products[index].title,
+  title_en: products[index].title,
+  image_url: products[index].store_product_images?.[0]?.url ?? null,
+  target_type: "none",
+  secondary_target_type: "none",
+  sort_order: index + 1,
+  is_published: true,
+  starts_at: null,
+  ends_at: null,
+  created_at: iso(30),
+  updated_at: iso(3),
+}));
+tables.cms_ad_cards ??= [0, 1].map((index) => ({
+  id: uuid(1931 + index),
+  link_type: "brand",
+  link_slug: brands[index].slug,
+  title_en: `${brands[index].name} week`,
+  title_ar: `أسبوع ${brands[index].name}`,
+  logo_url: null,
+  image_url: null,
+  product_ids: [],
+  is_enabled: index === 0,
+  starts_at: null,
+  ends_at: null,
+  placement: "after_deals",
+  sort_order: index + 1,
+  created_at: iso(20),
+  updated_at: iso(2),
+}));
+
 export function dashboardSampleData(url, request) {
   const drawing = url.pathname.match(/^\/__sample-art\/(\d+)\.svg$/);
   if (drawing)
