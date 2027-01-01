@@ -1,6 +1,7 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { CatalogQuickBar, quickBarActionClass } from "@/components/CatalogQuickBar";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
 import { Button } from "@/components/ui/button";
@@ -10,9 +11,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import {
   activeFilterCount,
   parseProductSearch,
+  SORT_LABEL_KEYS,
   SORT_OPTIONS,
   type ProductFilters,
 } from "@/lib/filters";
+import type { StoreBrand } from "@/lib/brandDirectory";
 import { collectionTitle } from "@/lib/collectionText";
 import { formatPrice } from "@/lib/productPricing";
 import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
@@ -215,6 +218,7 @@ export function CatalogView({
   header,
   topContent,
   hideHeading = false,
+  quickBrands,
 }: {
   title: string;
   description?: string;
@@ -230,9 +234,16 @@ export function CatalogView({
   header?: React.ReactNode;
   topContent?: React.ReactNode;
   hideHeading?: boolean;
+  /** Brands of the section: below `lg` they replace the category chips and the toolbar. */
+  quickBrands?: StoreBrand[];
 }) {
   const { t, direction, language } = useLanguage();
   const activeCount = activeFilterCount(filters);
+  // A brand chosen in the quick bar is already marked there, so phones do not repeat it below.
+  const shownInQuickBar = (slug: string) =>
+    (quickBrands?.length ?? 0) > 1 && quickBrands!.some((brand) => brand.slug === slug);
+  const activeBelowQuickBar =
+    activeCount - (filters.brand ?? []).filter((slug) => shownInQuickBar(slug)).length;
   const [viewMode, setViewMode] = useProductViewMode("grid", "space-call-catalog-view-mode");
   const [visibleCount, setVisibleCount] = useState(CATALOG_RENDER_PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -259,6 +270,36 @@ export function CatalogView({
     observer.observe(target);
     return () => observer.disconnect();
   }, [hasMoreProducts, products.length]);
+
+  const filterSheet = (trigger: React.ReactNode) => (
+    <Sheet>
+      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <SheetContent
+        side={direction === "rtl" ? "right" : "left"}
+        dir={direction}
+        className="w-[88vw] max-w-sm overflow-y-auto"
+      >
+        <SheetHeader>
+          <SheetTitle>{t("filters")}</SheetTitle>
+        </SheetHeader>
+        <div className="mt-6 pb-10">
+          <FilterControls
+            filters={filters}
+            facets={facets}
+            priceMin={priceMin}
+            priceMax={priceMax}
+            currency={currency}
+            onChange={onChange}
+          />
+          {activeCount > 0 && (
+            <Button variant="ghost" className="mt-5 w-full" onClick={onReset}>
+              {t("clearAll")}
+            </Button>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
 
   return (
     <div className="catalog-page mx-auto w-full max-w-[80rem] bg-white px-3 py-4 min-[390px]:px-4 sm:px-5 sm:py-6 lg:px-6 lg:py-8 xl:px-7 dark:bg-background">
@@ -301,77 +342,88 @@ export function CatalogView({
         </aside>
 
         <div>
-          <div className="-mx-3 mb-3.5 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[390px]:-mx-4 min-[390px]:px-4 sm:mx-0 sm:mb-4 sm:px-0 lg:hidden">
-            <button
-              type="button"
-              onClick={() => onChange({ category: undefined })}
-              aria-pressed={!filters.category?.length}
-              className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-            >
-              {t("all")}
-            </button>
-            {(facets.categories ?? []).slice(0, 6).map((category) => {
-              const pressed = filters.category?.includes(category.slug) ?? false;
-              return (
+          {quickBrands && total === 0 ? null : quickBrands ? (
+            <CatalogQuickBar
+              brands={quickBrands}
+              total={total}
+              selected={filters.brand}
+              sort={filters.sort}
+              viewMode={viewMode}
+              filterTrigger={filterSheet(
                 <button
-                  key={category.slug}
                   type="button"
-                  onClick={() =>
-                    onChange({ category: toggleValue(filters.category, category.slug) })
-                  }
-                  aria-pressed={pressed}
-                  className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-accent"
+                  className={quickBarActionClass}
+                  aria-label={activeCount > 0 ? `${t("filters")} (${activeCount})` : t("filters")}
                 >
-                  {categoryLabel(category, language)}
-                </button>
-              );
-            })}
-          </div>
+                  <SlidersHorizontal aria-hidden className="h-[18px] w-[18px]" />
+                  {activeCount > 0 ? (
+                    <span
+                      aria-hidden
+                      className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground"
+                    >
+                      {activeCount}
+                    </span>
+                  ) : null}
+                </button>,
+              )}
+              onBrandChange={(brand) => onChange({ brand })}
+              onSortChange={(sort) => onChange({ sort })}
+              onViewModeChange={setViewMode}
+            />
+          ) : (
+            <div className="-mx-3 mb-3.5 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[390px]:-mx-4 min-[390px]:px-4 sm:mx-0 sm:mb-4 sm:px-0 lg:hidden">
+              <button
+                type="button"
+                onClick={() => onChange({ category: undefined })}
+                aria-pressed={!filters.category?.length}
+                className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              >
+                {t("all")}
+              </button>
+              {(facets.categories ?? []).slice(0, 6).map((category) => {
+                const pressed = filters.category?.includes(category.slug) ?? false;
+                return (
+                  <button
+                    key={category.slug}
+                    type="button"
+                    onClick={() =>
+                      onChange({ category: toggleValue(filters.category, category.slug) })
+                    }
+                    aria-pressed={pressed}
+                    className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-accent"
+                  >
+                    {categoryLabel(category, language)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:flex-nowrap">
+          <div
+            className={cn(
+              "mb-3.5 flex-wrap items-center justify-between gap-2 sm:mb-4 sm:flex-nowrap",
+              quickBrands ? "hidden lg:flex" : "flex",
+            )}
+          >
             <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground sm:text-sm">
               <span className="font-medium text-foreground">{products.length}</span> {t("ofLabel")}{" "}
               {total} {products.length === 1 ? t("product") : t("products")}
             </p>
 
             <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-start">
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="outline" size="sm" className="press rounded-md lg:hidden">
-                    <SlidersHorizontal className="me-1.5 h-4 w-4" />
-                    {t("filters")}
-                    {activeCount > 0 && (
-                      <span className="ms-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
-                        {activeCount}
-                      </span>
-                    )}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent
-                  side={direction === "rtl" ? "right" : "left"}
-                  dir={direction}
-                  className="w-[88vw] max-w-sm overflow-y-auto"
-                >
-                  <SheetHeader>
-                    <SheetTitle>{t("filters")}</SheetTitle>
-                  </SheetHeader>
-                  <div className="mt-6 pb-10">
-                    <FilterControls
-                      filters={filters}
-                      facets={facets}
-                      priceMin={priceMin}
-                      priceMax={priceMax}
-                      currency={currency}
-                      onChange={onChange}
-                    />
-                    {activeCount > 0 && (
-                      <Button variant="ghost" className="mt-5 w-full" onClick={onReset}>
-                        {t("clearAll")}
-                      </Button>
-                    )}
-                  </div>
-                </SheetContent>
-              </Sheet>
+              {quickBrands
+                ? null
+                : filterSheet(
+                    <Button variant="outline" size="sm" className="press rounded-md lg:hidden">
+                      <SlidersHorizontal className="me-1.5 h-4 w-4" />
+                      {t("filters")}
+                      {activeCount > 0 && (
+                        <span className="ms-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
+                          {activeCount}
+                        </span>
+                      )}
+                    </Button>,
+                  )}
 
               <select
                 value={filters.sort ?? "featured"}
@@ -383,16 +435,7 @@ export function CatalogView({
               >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {(
-                      {
-                        featured: t("featured"),
-                        newest: t("newest"),
-                        "price-asc": t("priceLowHigh"),
-                        "price-desc": t("priceHighLow"),
-                        discount: t("biggestDiscount"),
-                        "title-asc": t("nameAZ"),
-                      } as Record<string, string>
-                    )[option.value] ?? option.label}
+                    {t(SORT_LABEL_KEYS[option.value])}
                   </option>
                 ))}
               </select>
@@ -402,7 +445,19 @@ export function CatalogView({
           </div>
 
           {activeCount > 0 && (
-            <div className="mb-3.5 flex flex-wrap gap-1.5 sm:mb-4 sm:gap-2">
+            <div
+              data-testid="active-filters"
+              className={cn(
+                "mb-3.5 flex-wrap items-center gap-1.5 sm:mb-4 sm:gap-2",
+                activeBelowQuickBar > 0 ? "flex" : "hidden lg:flex",
+              )}
+            >
+              {quickBrands ? (
+                <span className="me-1 text-xs text-muted-foreground lg:hidden">
+                  <span className="font-medium text-foreground">{products.length}</span>{" "}
+                  {t("ofLabel")} {total}
+                </span>
+              ) : null}
               {[
                 ...(filters.category ?? []).map((slug) => ({
                   key: `category-${slug}`,
@@ -419,6 +474,7 @@ export function CatalogView({
                   key: `brand-${slug}`,
                   label: facets.brands?.find((facet) => facet.slug === slug)?.label ?? slug,
                   clear: () => onChange({ brand: toggleValue(filters.brand, slug) }),
+                  desktopOnly: shownInQuickBar(slug),
                 })),
                 ...(filters.collection ?? []).map((handle) => {
                   const collection = facets.collections?.find((item) => item.handle === handle);
@@ -451,7 +507,12 @@ export function CatalogView({
                   key={chip.key}
                   type="button"
                   onClick={chip.clear}
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-surface px-3 py-1 text-xs font-medium hover:border-primary hover:text-primary"
+                  className={cn(
+                    "items-center gap-1.5 rounded-full border bg-surface px-3 py-1 text-xs font-medium hover:border-primary hover:text-primary",
+                    "desktopOnly" in chip && chip.desktopOnly
+                      ? "hidden lg:inline-flex"
+                      : "inline-flex",
+                  )}
                 >
                   {chip.label}
                   <X className="h-3 w-3" />
