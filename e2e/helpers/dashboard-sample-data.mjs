@@ -9,6 +9,8 @@ import {
 const day = 24 * 60 * 60 * 1000;
 const now = Date.UTC(2026, 11, 20, 10, 0, 0);
 const iso = (daysAgo) => new Date(now - daysAgo * day).toISOString();
+// A day still to come, on whichever day the checks run.
+const ahead = (days) => new Date(Math.max(now, Date.now()) + days * day).toISOString();
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 // Product pictures drawn here (an <img> needs a URL), served by dashboardSampleData.
@@ -360,7 +362,7 @@ const purchaseOrders = [
   po_number: number,
   status,
   currency: "USD",
-  expected_at: expected === null ? null : iso(expected),
+  expected_at: expected === null ? null : expected < 0 ? ahead(-expected) : iso(expected),
   ordered_at: ["draft", "pending_approval"].includes(status) ? null : iso(created - 1),
   approved_at: ["draft", "pending_approval"].includes(status) ? null : iso(created - 0.5),
   rejected_at: null,
@@ -1788,8 +1790,8 @@ rpcs.care_get_repair ??= (args) => {
     tracking: { active: true, issued_at: iso(1.2), expires_at: iso(-170), last_used_at: null },
   };
 };
-rpcs.care_rotate_tracking_credential ??= () => ({ reference: careRepairs[1].reference, tracking_secret: "K7QM-29XD-PL4T" });
-rpcs.care_create_repair_request ??= () => ({ id: careId(70), reference: "SCR-2026-0042", status: "received", tracking_secret: "K7QM-29XD-PL4T", replayed: false });
+rpcs.care_rotate_tracking_credential ??= () => ({ reference: careRepairs[1].reference, tracking_secret: "AAAA-BBBB-CCCC" });
+rpcs.care_create_repair_request ??= () => ({ id: careId(70), reference: "SCR-2026-0042", status: "received", tracking_secret: "AAAA-BBBB-CCCC", replayed: false });
 
 const chatRpcs = new Set(["support_inbox_v2", "support_customer_profiles", "read_store_support_thread"]);
 

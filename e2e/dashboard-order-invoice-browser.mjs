@@ -89,6 +89,9 @@ try {
     refuse = code;
     await press();
     await page.locator("[data-sonner-toast][data-type=error]").first().waitFor();
+    // The message may still be the one before: the request itself is what counts.
+    for (let wait = 0; wait < 50 && count(name) === before; wait += 1)
+      await page.waitForTimeout(100);
     assert.equal(count(name), before + 1, `${name} was sent once`);
   };
   const menu = async (name) => {

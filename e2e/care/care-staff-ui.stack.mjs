@@ -659,13 +659,19 @@ describe("technician scope and Arabic phones", () => {
       // Table rows become cards on a phone. A cell squeezed into half a card
       // breaks words such as "iPhone" in the middle, so every cell spans the card.
       if (path === "/dashboard/care" || path.endsWith("/setup") || path.endsWith("/settings")) {
-        await page.locator("#dashboard-main tbody tr").first().waitFor();
+        // The queue has its own rows for phones; the other two turn their table into cards.
+        await page
+          .locator("#dashboard-main :is(tbody tr, .cr-rows > li)")
+          .filter({ visible: true })
+          .first()
+          .waitFor();
       }
       const narrowest = await page.evaluate(() =>
         Math.min(
           1,
           ...[...document.querySelectorAll("#dashboard-main tbody tr")].flatMap((row) => {
             const width = row.getBoundingClientRect().width;
+            if (!width) return [];
             return [...row.querySelectorAll("td")].map(
               (cell) => cell.getBoundingClientRect().width / width,
             );

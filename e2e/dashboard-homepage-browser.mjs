@@ -212,10 +212,10 @@ try {
   await page.getByRole("button", { name: "Remove 2", exact: true }).click();
   await page.getByRole("switch", { name: "Show on storefront" }).click();
   await page.getByRole("switch", { name: "Show on tablet" }).click();
-  await page.getByLabel("Start date (optional)").fill("2027-02-01");
-  await page.getByLabel("End date (optional)").fill("2027-01-01");
+  await page.getByLabel("Start date (optional)").fill("2097-02-01");
+  await page.getByLabel("End date (optional)").fill("2097-01-01");
   await page.getByText(/The end is before the start/).waitFor();
-  await page.getByLabel("End date (optional)").fill("2027-03-01");
+  await page.getByLabel("End date (optional)").fill("2097-03-01");
   rows = await sent();
   const trust = row(rows, "trust").content.builder;
   assert.deepEqual(
@@ -224,7 +224,7 @@ try {
   );
   assert.deepEqual(
     [trust.enabled, trust.showOnStorefront, trust.showOnTablet, trust.startDate, trust.endDate],
-    [true, true, false, "2027-02-01", "2027-03-01"],
+    [true, true, false, "2097-02-01", "2097-03-01"],
   );
   await page.getByRole("button", { name: "Back to sections" }).click();
   await list.getByText("Scheduled", { exact: true }).waitFor();

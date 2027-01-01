@@ -1361,6 +1361,8 @@
   }
   .dashboard-theme-scope .st-row-tools > .sc-link {
     min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
   }
 }
 @media (max-width: 767px) {

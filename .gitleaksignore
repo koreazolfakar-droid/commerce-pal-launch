@@ -5,3 +5,8 @@ f83da6d5ade27bc9bf263f8e0eadec736edd11bb:e2e/pos-cart.test.mjs:generic-api-key:1
 # False positive: a fixed idempotency key in the care-public gateway test, not a
 # credential. Pinned to the one commit that added it; the value was replaced afterwards.
 c46c34ac7a500dcc2eb54f07c6a9f069b490ecfc:e2e/care-public-edge.test.mjs:generic-api-key:13
+
+# False positives: a made-up tracking code in the dashboard sample data, not a
+# credential. Pinned to the one commit that added it; the value was replaced afterwards.
+be205e0c6f07910be0b6ce1458374cbb71f3ef4b:e2e/helpers/dashboard-sample-data.mjs:generic-api-key:1791
+be205e0c6f07910be0b6ce1458374cbb71f3ef4b:e2e/helpers/dashboard-sample-data.mjs:generic-api-key:1792
