@@ -71,11 +71,26 @@ try {
           ),
           sideways: document.documentElement.scrollWidth > innerWidth + 1,
           dir: document.documentElement.dir,
+          theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+          // What is painted behind the page, from dark (0) to light (255).
+          canvas: (() => {
+            const scope = document.querySelector(".dashboard-theme-scope");
+            const pixel = document.createElement("canvas").getContext("2d");
+            pixel.fillStyle = scope ? getComputedStyle(scope).backgroundColor : "#808080";
+            pixel.fillRect(0, 0, 1, 1);
+            const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+            return Math.round((r + g + b) / 3);
+          })(),
         }));
         if (state.crashed) throw new Error("crash screen shown");
         if (state.sideways) throw new Error("page scrolls sideways");
         if (state.dir !== (view.lang === "ar" ? "rtl" : "ltr"))
           throw new Error(`direction ${state.dir}`);
+        // A view asked for in dark must be dark, or the pictures prove nothing.
+        if (state.theme !== view.theme)
+          throw new Error(`theme is ${state.theme}, expected ${view.theme}`);
+        if (view.theme === "dark" ? state.canvas > 64 : state.canvas < 192)
+          throw new Error(`${view.theme} theme painted on a background of ${state.canvas}/255`);
         if (pageErrors.length) throw new Error(`page error: ${pageErrors[0]}`);
         if (shotDir) {
           const file = `${shotDir}/${view.name}${path.replaceAll("/", "_")}.jpg`;
