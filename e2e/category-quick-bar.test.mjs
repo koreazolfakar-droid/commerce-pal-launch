@@ -193,3 +193,14 @@ test("an empty section shows no controls", () => {
   assert.ok(!html.includes("catalog-quick-bar"));
   assert.doesNotMatch(html, /aria-pressed="true"[^>]*>All</);
 });
+
+test("a category without products is not offered", () => {
+  const categories = [
+    { slug: "projectors", label: "Projectors", count: 0 },
+    { slug: "laptops", label: "Laptops", count: 9 },
+  ];
+  assert.deepEqual(
+    quickCategoryOptions({ categories }).map(({ slug }) => slug),
+    ["laptops"],
+  );
+});

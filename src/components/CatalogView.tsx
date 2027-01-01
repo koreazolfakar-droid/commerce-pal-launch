@@ -2,7 +2,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { CatalogQuickBar, quickBarActionClass } from "@/components/CatalogQuickBar";
-import { ProductGrid } from "@/components/ProductGrid";
+import { ProductGrid, ProductGridSkeleton } from "@/components/ProductGrid";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
 import { SingleProductCard } from "@/components/SingleProductCard";
 import { Button } from "@/components/ui/button";
@@ -221,6 +221,7 @@ export function CatalogView({
   onReset,
   header,
   topContent,
+  loadingRest,
   hideHeading = false,
   titleLogo,
   quickRow,
@@ -238,6 +239,8 @@ export function CatalogView({
   onReset: () => void;
   header?: React.ReactNode;
   topContent?: React.ReactNode;
+  /** Shown below the list while `products` is only the first part of it. */
+  loadingRest?: React.ReactNode;
   hideHeading?: boolean;
   titleLogo?: React.ReactNode;
   /** The brands or categories to pick from in the one row of controls below `lg`. */
@@ -505,6 +508,9 @@ export function CatalogView({
 
           {small && products.length === 1 ? (
             <SingleProductCard product={products[0]!} />
+          ) : loadingRest && products.length === 0 ? (
+            // The matches may still be on their way: too early to say there are none.
+            <ProductGridSkeleton viewMode={viewMode} />
           ) : (
             <ProductGrid
               eagerCount={4}
@@ -521,6 +527,8 @@ export function CatalogView({
               }
             />
           )}
+
+          {loadingRest}
 
           {hasMoreProducts ? (
             <div ref={loadMoreRef} className="mt-6 flex justify-center sm:mt-8">

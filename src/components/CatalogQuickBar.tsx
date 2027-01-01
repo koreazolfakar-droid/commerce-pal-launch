@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ProductViewMode } from "@/hooks/useProductViewMode";
+import { useScrollStrip } from "@/hooks/useScrollStrip";
 import { brandCountLabel } from "@/lib/brandDirectory";
 import { SORT_LABEL_KEYS, SORT_OPTIONS, type SortValue } from "@/lib/filters";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
@@ -51,6 +52,7 @@ export function CatalogQuickBar({
   onViewModeChange: (mode: ProductViewMode) => void;
 }) {
   const { t, language, direction } = useLanguage();
+  const strip = useScrollStrip<HTMLDivElement>(selected?.join() ?? "", row.options.length);
   const totalLabel = brandCountLabel(total, language);
   const choiceProps = ({ slug, count }: { slug: string; count: number }, label: string) => ({
     type: "button" as const,
@@ -107,9 +109,10 @@ export function CatalogQuickBar({
 
       {row.options.length > 1 ? (
         <div
+          ref={strip}
           role="group"
           aria-label={t(row.kind === "brand" ? "brands" : "allCategories")}
-          className="scroll-rail -me-3 flex flex-1 items-center gap-2 pe-3 min-[390px]:-me-4 min-[390px]:pe-4 sm:me-0 sm:pe-0"
+          className="scroll-rail scroll-strip -me-3 flex flex-1 items-center gap-2 pe-3 min-[390px]:-me-4 min-[390px]:pe-4 sm:me-0 sm:pe-0"
         >
           <button
             type="button"
