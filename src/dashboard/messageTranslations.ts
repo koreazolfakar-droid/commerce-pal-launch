@@ -7,7 +7,8 @@
 export const messageTranslationsAr: Record<string, string> = {
   // Catalog
   "Product saved.": "انحفظ المنتج.",
-  "Variant image adjustment saved. Storefront refresh requested.": "انحفظ تعديل صورة النسخة، والمتجر عم يتحدّث.",
+  "Variant image adjustment saved. Storefront refresh requested.":
+    "انحفظ تعديل صورة النسخة، والمتجر عم يتحدّث.",
   "Image adjustment saved. Storefront refresh requested.": "انحفظ تعديل الصورة، والمتجر عم يتحدّث.",
   "Product and collections saved.": "انحفظ المنتج والمجموعات.",
   "The product will be removed from the live storefront but kept in the dashboard, including its variants, media, inventory history and order references.":
@@ -278,17 +279,22 @@ export const messageTranslationsAr: Record<string, string> = {
     "أقسام المتجر الأساسية لا تُحذف. أخفِها بدل الحذف.",
   "Deleting homepage section failed.": "تعذّر حذف قسم الصفحة الرئيسية.",
   "End time must be after start time.": "وقت النهاية لازم يكون بعد وقت البداية.",
-  "Hero duplicated as draft.": "تم نسخ الشريحة كمسودة.",
-  "Hero order saved.": "تم حفظ ترتيب الشرائح.",
-  "Hero slide created.": "تم إنشاء الشريحة.",
-  "Hero slide deleted.": "تم حذف الشريحة.",
-  "Hero slide saved.": "تم حفظ الشريحة.",
+  "Save or discard unsaved Hero changes before changing this switch.":
+    "احفظ تعديلات البنر أو تجاهلها قبل ما تغيّر هالمفتاح.",
+  "GIF preserved to keep animation.": "ضلّت GIF لحتى تضل الحركة.",
+  "HEIC/HEIF preserved because browser-side WebP conversion support is not reliable.":
+    "ضلّت HEIC/HEIF لأن تحويلها إلى WebP بالمتصفح مش مضمون.",
+  "Hero duplicated as draft.": "تم نسخ البنر كمسودة.",
+  "Hero order saved.": "تم حفظ ترتيب البنرات.",
+  "Hero slide created.": "تم إنشاء البنر.",
+  "Hero slide deleted.": "تم حذف البنر.",
+  "Hero slide saved.": "تم حفظ البنر.",
   "Homepage section deleted.": "تم حذف قسم الصفحة الرئيسية.",
   "Keep at least one homepage section.": "لازم يبقى قسم واحد على الأقل بالصفحة الرئيسية.",
   "Save or discard unsaved Hero changes before duplicating.":
-    "احفظ تعديلات الشريحة أو تجاهلها قبل النسخ.",
+    "احفظ تعديلات البنر أو تجاهلها قبل النسخ.",
   "Save or discard unsaved Hero changes before reordering slides.":
-    "احفظ تعديلات الشريحة أو تجاهلها قبل تغيير الترتيب.",
+    "احفظ تعديلات البنر أو تجاهلها قبل تغيير الترتيب.",
   "Saving homepage sections failed.": "تعذّر حفظ أقسام الصفحة الرئيسية.",
   "Section duplicated locally. Save changes to persist it.":
     "تم نسخ القسم هنا. احفظ التعديلات لتثبيته.",
@@ -296,15 +302,15 @@ export const messageTranslationsAr: Record<string, string> = {
   "Unsaved section removed.": "تمت إزالة القسم غير المحفوظ.",
   "Upload a desktop image before publishing.": "ارفع صورة الديسكتوب قبل النشر.",
   "Upload or cancel the pending Hero image before saving the slide.":
-    "ارفع الصورة المعلّقة أو ألغِها قبل حفظ الشريحة.",
+    "ارفع الصورة المعلّقة أو ألغِها قبل حفظ البنر.",
   "Wait for the current Hero action to finish first.": "انتظر انتهاء العملية الحالية أولاً.",
   "Wait for the image upload to finish before saving.": "انتظر انتهاء رفع الصورة قبل الحفظ.",
   "Delete this Hero slide? Unsaved changes will be discarded. Uploaded media stays in Media Library.":
-    "حذف هذه الشريحة؟ التعديلات غير المحفوظة تضيع، والصور المرفوعة تبقى بمكتبة الوسائط.",
+    "التعديلات غير المحفوظة بتضيع، والصور المرفوعة بتضل بمكتبة الوسائط.",
   "Delete this Hero slide? Uploaded media stays in Media Library.":
-    "حذف هذه الشريحة؟ الصور المرفوعة تبقى بمكتبة الوسائط.",
-  "Discard unsaved Hero changes?": "تجاهل تعديلات الشريحة غير المحفوظة؟",
-  "Refresh and discard unsaved Hero changes?": "تحديث الصفحة وتجاهل تعديلات الشريحة غير المحفوظة؟",
+    "البنر بينحذف من المتجر، والصور المرفوعة بتضل بمكتبة الوسائط.",
+  "Discard unsaved Hero changes?": "تجاهل تعديلات البنر غير المحفوظة؟",
+  "Refresh and discard unsaved Hero changes?": "تحديث الصفحة وتجاهل تعديلات البنر غير المحفوظة؟",
   "Navigation delete failed.": "تعذّر حذف عنصر التنقل.",
   "Navigation item created.": "تم إنشاء عنصر التنقل.",
   "Navigation item deleted.": "تم حذف عنصر التنقل.",
@@ -429,6 +435,26 @@ export const messageTranslationsAr: Record<string, string> = {
   "Save failed.": "تعذّر الحفظ.",
   "Upload failed.": "تعذّر الرفع.",
   "Clipboard unavailable": "الحافظة غير متاحة.",
+  "Dashboard authentication is required.": "سجّل دخولك لتكمّل.",
+  "File cleanup failed and the library entry could not be restored. Refresh and contact support.":
+    "تعذّر حذف الملف وما رجعت الصورة عالمكتبة. حدّث الصفحة وتواصل مع الدعم.",
+  "File cleanup failed. The library entry was restored; try again.":
+    "تعذّر حذف الملف ورجّعنا الصورة عالمكتبة. جرّب مرة تانية.",
+  "Generated thumbnail is empty.": "الصورة المصغّرة طلعت فاضية.",
+  "Media storage metadata is incomplete.": "معلومات تخزين الصورة ناقصة.",
+  "Optimized image is empty.": "الصورة المضغوطة طلعت فاضية.",
+  "Optimized output is empty.": "الصورة المضغوطة طلعت فاضية.",
+  "Optimized image must be 10 MB or smaller.": "الصورة المضغوطة لازم تكون 10 MB أو أقل.",
+  "Optimized output must be WebP.": "الصورة المضغوطة لازم تكون WebP.",
+  "Page slug must use lowercase letters, numbers, slash, hyphen or underscore.":
+    "معرّف الصفحة بيقبل أحرف إنجليزية صغيرة وأرقام و / و - و _ بس.",
+  "Invalid image dimensions.": "أبعاد الصورة غلط.",
+  "Unable to analyze this image.": "ما قدرنا نفحص هالصورة.",
+  "Conversion failed.": "تعذّر تحويل الصورة.",
+  "Only dashboard admins can optimize existing media.": "تحسين الصور الموجودة للمسؤول فقط.",
+  "Media load failed.": "تعذّر تحميل الصور.",
+  "SEO load failed.": "تعذّر تحميل صفحات SEO.",
+  "Navigation load failed.": "تعذّر تحميل الروابط.",
 };
 
 /**
@@ -557,11 +583,18 @@ const NO_RESULT = "لم يصل تأكيد من الخادم. حدّث الصفح
 /** Messages that carry a number or a name: "$1" is what the English text had there. */
 export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
   [
+    /^Converted to WebP before upload \(max (\d+)px edge\)\.$/,
+    "تحوّلت إلى WebP قبل الرفع (أقصى ضلع $1 بكسل).",
+  ],
+  [
     /^"(.+)" will be permanently removed\. The server will reject deletion when protected inventory or order history requires the variant to be preserved\.$/,
     "النسخة ⁨$1⁩ بتنحذف نهائياً. إذا إلها مخزون أو طلبات بينرفض الحذف وبتضل متل ما هي.",
   ],
   [/^CSV is too large\.$/, "ملف CSV كبير كتير."],
-  [/^CSV must contain a header and at least one brand\.$/, "ملف CSV لازم يكون فيه سطر عناوين وعلامة وحدة على الأقل."],
+  [
+    /^CSV must contain a header and at least one brand\.$/,
+    "ملف CSV لازم يكون فيه سطر عناوين وعلامة وحدة على الأقل.",
+  ],
   [/^CSV requires Name and Slug columns\.$/, "ملف CSV بدّو عمود Name وعمود Slug."],
   [/^Duplicate CSV column names\.$/, "في أعمدة مكررة بملف CSV."],
   [/^Import up to 100 brands at a time\.$/, "فيك تستورد 100 علامة بالمرة."],
@@ -698,4 +731,16 @@ export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
   [/^(.+) moved to (.+)\.$/, "تم نقل ⁨$1⁩ إلى ⁨$2⁩."],
   [/ returned no (?:record|row|id|result|valid result)\.$/, NO_RESULT],
   [/^Product save completed without a valid result\.$/, NO_RESULT],
+  [/^Open Graph image must be a valid URL\.$/, "رابط صورة المشاركة غلط."],
+  [/^Canonical URL must be a valid URL\.$/, "الرابط الأساسي غلط."],
+  [
+    /^Open Graph image must use http:\/\/ or https:\/\/\.$/,
+    "رابط صورة المشاركة لازم يبلّش بـ https://",
+  ],
+  [/^Canonical URL must use http:\/\/ or https:\/\/\.$/, "الرابط الأساسي لازم يبلّش بـ https://"],
+  [/^(?:Source download|Download) failed \((?:HTTP )?(\d+)\)\.$/, "تعذّر تنزيل الصورة (⁨$1⁩)."],
+  [/^Downloading (.+) failed \((\d+)\)\.$/, "تعذّر تنزيل ⁨$1⁩ (⁨$2⁩)."],
+  [/^Listing storage folder .+ failed: (.+)$/, "تعذّر فحص ملفات التخزين: ⁨$1⁩"],
+  [/^Unable to create a backup for (.+)\.$/, "ما قدرنا ناخد نسخة احتياطية عن ⁨$1⁩."],
+  [/^Unsupported (?:legacy|source) format: (.+)\.$/, "صيغة الصورة غير مدعومة: ⁨$1⁩"],
 ];

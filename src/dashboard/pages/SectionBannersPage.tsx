@@ -1,14 +1,23 @@
-import "@/dashboard/styles/storefront.css";
-import { ChevronDown, ChevronUp, GripVertical, ImageOff, Pencil, Plus } from "lucide-react";
+import "@/dashboard/styles/store-content.css";
+import { ChevronDown, ChevronUp, GalleryHorizontalEnd, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "@/dashboard/lib/toast";
 
 import { SectionBannerImage } from "@/components/SectionBanner";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
 import SectionBannerForm from "@/dashboard/components/SectionBannerForm";
+import {
+  PhoneFrame,
+  PhoneTiles,
+  RowPicture,
+  RowsSkeleton,
+  RowSwitch,
+  StoreLoadError,
+} from "@/dashboard/components/store-content/StoreParts";
+import { useRowDrag } from "@/dashboard/components/store-content/useRowDrag";
 import {
   SectionBannerVerificationRequiredError,
   loadSectionBannersWorkspace,
@@ -25,13 +34,13 @@ import {
   type SectionBannerType,
 } from "@/lib/sectionBanners";
 
-const STATUS: Record<SectionBannerStatus, { en: string; ar: string; tone?: string }> = {
-  live: { en: "Live", ar: "ظاهرة بالموقع", tone: "success" },
-  off: { en: "Off", ar: "مطفية" },
+const STATUS: Record<SectionBannerStatus, { en: string; ar: string; tone: PillTone }> = {
+  live: { en: "Live", ar: "ظاهرة بالموقع", tone: "good" },
+  off: { en: "Off", ar: "مطفية", tone: "neutral" },
   scheduled: { en: "Scheduled", ar: "مجدولة", tone: "info" },
-  expired: { en: "Expired", ar: "منتهية", tone: "warning" },
-  product_sold_out: { en: "Product sold out", ar: "نفد المنتج", tone: "warning" },
-  product_unpublished: { en: "Product not published", ar: "المنتج غير منشور", tone: "warning" },
+  expired: { en: "Expired", ar: "منتهية", tone: "warn" },
+  product_sold_out: { en: "Product sold out", ar: "نفد المنتج", tone: "warn" },
+  product_unpublished: { en: "Product not published", ar: "المنتج غير منشور", tone: "warn" },
 };
 
 const TYPE = {
@@ -52,8 +61,6 @@ export default function SectionBannersPage() {
   const [filter, setFilter] = useState<"all" | SectionBannerType>("all");
   const [editing, setEditing] = useState<{ banner: DashboardSectionBanner | null } | null>(null);
   const [switching, setSwitching] = useState<string[]>([]);
-  const [dragId, setDragId] = useState("");
-  const [dropId, setDropId] = useState("");
   const [orderNote, setOrderNote] = useState("");
   const loadVersion = useRef(0);
   const orderToSave = useRef<{ ids: string[]; note: string } | null>(null);
@@ -174,65 +181,75 @@ export default function SectionBannersPage() {
     );
   };
 
+  const drag = useRowDrag((source, target) => {
+    const dragged = banners.find((entry) => entry.id === source);
+    if (dragged)
+      move(
+        dragged,
+        banners.find((entry) => entry.id === target),
+      );
+  });
+  const ar = lang === "ar";
+  // The same rules as the store: a picture, its own state and a section that is on the store.
+  const live = banners.filter(
+    (banner) =>
+      banner.imageUrl && statusOf(banner) === "live" && Boolean(sectionOf(banner)?.onStore),
+  );
+
   const newButton = (
     <button
       type="button"
-      className="dashboard-button dashboard-button-primary min-h-11"
+      className="sc-btn is-primary"
       disabled={!loaded || !freeSections.length}
       onClick={() => setEditing({ banner: null })}
     >
-      <Plus className="size-4" aria-hidden="true" />
+      <Plus aria-hidden="true" />
       {t("New banner")}
     </button>
   );
 
   return (
-    <div className="sc-sf" data-section-banners-ready={loaded && !loading ? "" : undefined}>
+    <div
+      className="sc-page st-page has-late-actions"
+      aria-busy={loading}
+      data-section-banners-ready={loaded && !loading ? "" : undefined}
+    >
       <PageHeader
         eyebrow="Store content / CMS"
         title="Section banners"
-        description={lang === "ar" ? "صورة فوق عروض اليوم أو ماركة أو فئة في الصفحة الرئيسية." : "A picture above today’s deals, a brand or a category on the home page."}
+        description={
+          ar
+            ? "صورة فوق عروض اليوم أو ماركة أو فئة في الصفحة الرئيسية."
+            : "A picture above today’s deals, a brand or a category on the home page."
+        }
+        count={loaded ? banners.length : null}
       >
         {newButton}
       </PageHeader>
 
       {loadError ? (
-        <DashboardLoadError message={t(loadError)} onRetry={() => void load()} busy={loading} />
+        <StoreLoadError
+          title={ar ? "ما قدرنا نحمّل اللوحات." : "Section banners could not be loaded."}
+          error={loadError}
+          busy={loading}
+          onRetry={() => void load()}
+        />
       ) : null}
 
-      {!loaded && loading ? (
-        <div role="status" className="sc-sf-panel">
-          <span className="sr-only">{t("Loading…")}</span>
-          {[0, 1, 2].map((row) => (
-            <div
-              key={row}
-              aria-hidden="true"
-              className="flex items-center gap-4 border-b border-border p-4 last:border-b-0"
-            >
-              <div className="h-10 w-[104px] animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
-              <div className="h-4 w-40 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {!loaded && loading ? <RowsSkeleton label={t("Loading…")} /> : null}
 
       {loaded && !banners.length ? (
-        <div className="sc-sf-panel sc-sf-empty">
-          <div>
-            <div className="sc-sf-empty-title">{t("No section banners yet")}</div>
-            <p className="sc-sf-empty-text">
-              {t(
-                "Add a picture above today’s deals, a brand or a category.",
-              )}
-            </p>
-            {newButton}
-          </div>
+        <div className="sc-box sc-empty">
+          <GalleryHorizontalEnd className="size-8" aria-hidden="true" />
+          <p className="sc-strong">{t("No section banners yet")}</p>
+          <p>{t("Add a picture above today’s deals, a brand or a category.")}</p>
+          {newButton}
         </div>
       ) : null}
 
       {loaded && banners.length ? (
         <>
-          <div className="sc-list-panel">
+          <div className="sc-tabs-row">
             <ListStatusTabs
               label="Filter section banners"
               value={filter}
@@ -246,161 +263,125 @@ export default function SectionBannersPage() {
                     : banners.filter((banner) => banner.sectionType === value).length,
               }))}
             />
-            <ul className="m-0 list-none p-0">
-              {visible.map((banner, index) => {
-                const name = nameOf(banner);
-                const status = STATUS[statusOf(banner)];
-                const hasImage = Boolean(banner.imageUrl);
-                return (
-                  <li
-                    key={banner.id}
-                    data-section-banner={banner.id}
-                    onDragOver={(event) => {
-                      if (!dragId) return;
-                      event.preventDefault();
-                      setDropId(banner.id);
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      const dragged = banners.find((entry) => entry.id === dragId);
-                      setDragId("");
-                      setDropId("");
-                      if (dragged) move(dragged, banner);
-                    }}
-                    className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2.5 last:border-b-0 sm:flex-nowrap ${
-                      dropId === banner.id && dragId !== banner.id
-                        ? "bg-muted outline-2 -outline-offset-2 outline-ring"
-                        : ""
-                    } ${dragId === banner.id ? "opacity-50" : ""}`}
-                  >
-                    <span
-                      draggable
-                      aria-hidden="true"
-                      title={t("Drag to reorder")}
-                      onDragStart={(event) => {
-                        const row = event.currentTarget.closest("li");
-                        if (row) event.dataTransfer.setDragImage(row, 16, 16);
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", banner.id);
-                        setDragId(banner.id);
-                      }}
-                      onDragEnd={() => {
-                        setDragId("");
-                        setDropId("");
-                      }}
-                      className="sc-sf-grip h-11 max-sm:!hidden"
-                    >
-                      <GripVertical className="size-4" />
-                    </span>
-
-                    <div className="w-[104px] shrink-0">
-                      {hasImage ? (
-                        <SectionBannerImage
-                          device="mobile"
-                          images={banner}
-                          alt=""
-                          className="h-10 rounded-lg"
-                        />
-                      ) : (
-                        <div className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-                          <ImageOff className="size-3.5" aria-hidden="true" />
-                          {t("No image")}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline gap-x-2">
-                        <span
-                          data-section-name
-                          className="break-words text-sm font-semibold text-foreground"
-                        >
-                          {name}
-                        </span>
-                        <span className="text-[13px] text-muted-foreground">
-                          {TYPE[banner.sectionType].one[lang]}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-                        {hasImage ? (
-                          <span className="sc-sf-pill" data-tone={status.tone}>
-                            {status[lang]}
-                          </span>
-                        ) : (
-                          t("Add an image to turn it on")
-                        )}
-                        {hasImage && banner.isEnabled && !sectionOf(banner)?.onStore ? (
-                          <span>{t("The section itself is not on the store")}</span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="flex w-full items-center justify-end gap-1 sm:w-auto">
-                      {(["up", "down"] as const).map((direction) => {
-                        const target = visible[index + (direction === "up" ? -1 : 1)];
-                        const Icon = direction === "up" ? ChevronUp : ChevronDown;
-                        return (
-                          <button
-                            key={direction}
-                            id={`banner-${direction}-${banner.id}`}
-                            type="button"
-                            disabled={!target}
-                            onClick={() => move(banner, target)}
-                            aria-label={(direction === "up"
-                              ? t("Move {name} up")
-                              : t("Move {name} down")
-                            ).replace("{name}", () => name)}
-                            className="sc-sf-icon-button !size-11"
-                          >
-                            <Icon aria-hidden="true" />
-                          </button>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        // Opened during a switch, the form would hold the old state and undo it.
-                        disabled={switching.includes(banner.id)}
-                        onClick={() => setEditing({ banner })}
-                        aria-label={`${t("Edit")} ${name}`}
-                        className="sc-sf-icon-button !size-11"
-                      >
-                        <Pencil aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={banner.isEnabled}
-                        aria-label={`${t("Visible on the store")}: ${name}`}
-                        aria-busy={switching.includes(banner.id)}
-                        disabled={!hasImage && !banner.isEnabled}
-                        onClick={() => void toggle(banner)}
-                        className="grid size-11 place-items-center disabled:opacity-40"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="sc-sf-switch"
-                          data-on={banner.isEnabled}
-                        />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {!visible.length ? (
-              <p className="m-0 p-6 text-center text-sm text-muted-foreground">
-                {t("No banners of this kind yet.")}
-              </p>
-            ) : null}
           </div>
-          <p role="status" className="mt-3 min-h-5 text-[13px] text-foreground">
-            {orderNote}
-          </p>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            {t(
-              "Sections with a visible banner come first on the home page, in this order. The others keep their usual place.",
-            )}
-          </p>
+          <div className="sc-split has-side">
+            <div className="st-stack">
+              {visible.length ? (
+                <ul className="st-rows has-tools">
+                  {visible.map((banner, index) => {
+                    const name = nameOf(banner);
+                    const status = STATUS[statusOf(banner)];
+                    const hasImage = Boolean(banner.imageUrl);
+                    return (
+                      <li key={banner.id} data-section-banner={banner.id} {...drag.row(banner.id)}>
+                        {drag.grip(banner.id)}
+                        <RowPicture src={banner.imageUrl}>
+                          <SectionBannerImage
+                            device="mobile"
+                            images={banner}
+                            alt=""
+                            className="h-10 rounded-lg"
+                          />
+                        </RowPicture>
+                        <div className="st-row-text">
+                          <div className="st-row-name">
+                            <bdi data-section-name>{name}</bdi>
+                            <span className="sc-muted">{TYPE[banner.sectionType].one[lang]}</span>
+                          </div>
+                          <div className="st-row-facts">
+                            {hasImage ? (
+                              <Pill tone={status.tone}>{status[lang]}</Pill>
+                            ) : (
+                              t("Add an image to turn it on")
+                            )}
+                            {hasImage && banner.isEnabled && !sectionOf(banner)?.onStore ? (
+                              <span>{t("The section itself is not on the store")}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="st-row-tools">
+                          {(["up", "down"] as const).map((direction) => {
+                            const target = visible[index + (direction === "up" ? -1 : 1)];
+                            const Icon = direction === "up" ? ChevronUp : ChevronDown;
+                            return (
+                              <button
+                                key={direction}
+                                id={`banner-${direction}-${banner.id}`}
+                                type="button"
+                                disabled={!target}
+                                onClick={() => move(banner, target)}
+                                aria-label={(direction === "up"
+                                  ? t("Move {name} up")
+                                  : t("Move {name} down")
+                                ).replace("{name}", () => name)}
+                                className="sc-btn is-icon is-ghost"
+                              >
+                                <Icon aria-hidden="true" />
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            // Opened during a switch, the form would hold the old state and undo it.
+                            disabled={switching.includes(banner.id)}
+                            onClick={() => setEditing({ banner })}
+                            aria-label={`${t("Edit")} ${name}`}
+                            className="sc-link"
+                          >
+                            {t("Edit")}
+                          </button>
+                        </div>
+                        <RowSwitch
+                          label={`${t("Visible on the store")}: ${name}`}
+                          checked={banner.isEnabled}
+                          busy={switching.includes(banner.id)}
+                          disabled={!hasImage && !banner.isEnabled}
+                          onChange={() => void toggle(banner)}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="sc-box sc-empty">{t("No banners of this kind yet.")}</p>
+              )}
+              <p role="status" className="st-order-note">
+                {orderNote}
+              </p>
+              <p className="st-note">
+                {t(
+                  "Sections with a visible banner come first on the home page, in this order. The others keep their usual place.",
+                )}
+              </p>
+            </div>
+            <aside className="st-preview-panel st-live">
+              <div className="st-preview-head">
+                <h2>{ar ? "اللي ظاهر هلق بالرئيسية" : "On the home page now"}</h2>
+              </div>
+              <PhoneFrame>
+                {live.length ? (
+                  live.map((banner) => (
+                    <section key={banner.id} className="st-phone-part">
+                      <SectionBannerImage
+                        device="mobile"
+                        images={banner}
+                        alt=""
+                        className="h-auto aspect-[380/96]"
+                      />
+                      <h3>
+                        <bdi>{nameOf(banner)}</bdi>
+                      </h3>
+                      <PhoneTiles />
+                    </section>
+                  ))
+                ) : (
+                  <p className="st-phone-empty">
+                    {ar ? "ما في لوحة ظاهرة هلق." : "No banner is visible right now."}
+                  </p>
+                )}
+              </PhoneFrame>
+            </aside>
+          </div>
         </>
       ) : null}
 

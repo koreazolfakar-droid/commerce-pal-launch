@@ -1,5 +1,12 @@
 import { useLanguage } from "@/dashboard/i18n";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { HeroScene } from "@/components/HeroScene";
 import { localizedCmsText, type CmsHeroSlide } from "@/lib/cms";
 import {
@@ -8,6 +15,8 @@ import {
   type HeroLayout,
   type HeroVisualConfig,
 } from "@/lib/heroDesign";
+import { Field } from "@/dashboard/components/campaignFormFields";
+import { Fold } from "@/dashboard/components/store-content/StoreParts";
 import type { DashboardHeroInput } from "@/dashboard/data/hero";
 
 export function HeroVisualEditor({
@@ -15,13 +24,16 @@ export function HeroVisualEditor({
   onChange,
   mode,
   language,
+  tools,
 }: {
   form: DashboardHeroInput;
   onChange: (form: DashboardHeroInput) => void;
   mode: "desktop" | "mobile";
   language: "en" | "ar";
+  /** What can be done with the picture itself, right under it. */
+  tools?: ReactNode;
 }) {
-  const { t, lang } = useLanguage();
+  const { lang } = useLanguage();
   const ar = language === "ar";
   // Editor chrome follows the dashboard language; the preview follows the slide language.
   const uiAr = lang === "ar";
@@ -127,52 +139,66 @@ export function HeroVisualEditor({
     if (!hasPreviewImage && cropMode) setCropMode(false);
   }, [cropMode, hasPreviewImage]);
 
+  const word = (en: string, arabic: string) => (uiAr ? arabic : en);
+  const focusSlider = (axis: "x" | "y", label: string) => (
+    <Field
+      label={
+        <>
+          {label}
+          <bdi className="tabular-nums">{focus[axis]}%</bdi>
+        </>
+      }
+    >
+      <input
+        type="range"
+        dir="ltr"
+        min="0"
+        max="100"
+        value={focus[axis]}
+        onPointerDown={checkpoint}
+        onChange={(event) =>
+          onChange({
+            ...form,
+            visualConfig: {
+              ...config,
+              [focusKey]: { ...focus, [axis]: Number(event.target.value) },
+            },
+          })
+        }
+      />
+    </Field>
+  );
+
   return (
-    <div className="space-y-3" dir={uiAr ? "rtl" : "ltr"}>
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+    <div className="st-visual" dir={uiAr ? "rtl" : "ltr"}>
+      <div
+        className="sc-seg st-visual-modes"
+        role="group"
+        aria-label={word("Edit on the preview", "شو بدك تعدّل بالمعاينة")}
+      >
         <button
           type="button"
           aria-pressed={!cropMode}
           onClick={() => setCropMode(false)}
-          className={`min-h-11 rounded-lg px-3 text-[10px] font-bold transition ${
-            !cropMode ? "bg-white text-[#14203a] shadow-sm" : "text-slate-500"
-          }`}
+          title={word("Text & buttons", "النص والأزرار")}
         >
-          <span className="block">{uiAr ? "المحتوى" : "Content"}</span>
-          <span className="mt-0.5 block text-[8px] font-medium opacity-65">
-            {uiAr ? "النص والأزرار" : "Text & buttons"}
-          </span>
+          {word("Content", "المحتوى")}
         </button>
         <button
           type="button"
           aria-pressed={cropMode}
           disabled={!hasPreviewImage}
           onClick={() => setCropMode(true)}
-          className={`min-h-11 rounded-lg px-3 text-[10px] font-bold transition disabled:opacity-40 ${
-            cropMode ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500"
-          }`}
+          title={word("Adjust image by touch", "ضبط الصورة باللمس")}
         >
-          <span className="block">{uiAr ? "الصورة" : "Image"}</span>
-          <span className="mt-0.5 block text-[8px] font-medium opacity-65">
-            {uiAr ? "ضبط الصورة باللمس" : "Adjust image by touch"}
-          </span>
+          {word("Image", "الصورة")}
         </button>
       </div>
-
-      <p className="px-1 text-[10px] leading-4 text-slate-400">
-        {cropMode
-          ? uiAr
-            ? "اسحب داخل المعاينة لتحديد الجزء المهم من الصورة."
-            : "Drag directly on the preview to choose the important image area."
-          : uiAr
-            ? "حرّك النص أو الأزرار داخل المعاينة، أو عدّل الحقول مباشرة تحتها."
-            : "Move text or buttons in the preview, or edit the fields directly below it."}
-      </p>
 
       <div
         ref={host}
         dir={ar ? "rtl" : "ltr"}
-        className={`sc-sf-preview relative mx-auto w-full overflow-hidden rounded-2xl bg-slate-100 p-0 ${
+        className={`st-scene relative mx-auto w-full overflow-hidden ${
           mode === "desktop" ? "max-w-[360px]" : "max-w-[390px]"
         }`}
         style={{ height: dimensions.height * scale }}
@@ -200,23 +226,18 @@ export function HeroVisualEditor({
               }}
             />
           ) : (
-            <div className="grid aspect-[16/9] place-items-center rounded-2xl bg-slate-100 px-6 text-center">
-              <span className="text-[11px] font-medium text-slate-400">
-                {uiAr
-                  ? "ارفع صورة لهذا الجهاز لتبدأ المعاينة"
-                  : "Upload an image for this device to start previewing"}
-              </span>
-            </div>
+            // The words sit over the scaled scene, so they keep their size.
+            <div className="aspect-[16/9]" />
           )}
         </div>
 
         {cropMode && hasPreviewImage ? (
           <div
-            className="absolute inset-0 z-20 touch-none cursor-crosshair bg-slate-950/5 outline-none ring-inset focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="st-focal absolute inset-0 z-20 touch-none cursor-crosshair"
             style={{ height: dimensions.canvasHeight * scale }}
             tabIndex={0}
             role="group"
-            aria-label={uiAr ? "حرّك نقطة تركيز صورة الهيرو" : "Move the hero image focal point"}
+            aria-label={word("Move the hero image focal point", "حرّك نقطة تركيز صورة البنر")}
             onPointerDown={(event) => {
               checkpoint();
               event.currentTarget.setPointerCapture(event.pointerId);
@@ -264,260 +285,183 @@ export function HeroVisualEditor({
               updateConfig({ [focusKey]: next });
             }}
           >
-            <span className="absolute start-3 top-3 rounded-full bg-slate-950/65 px-2.5 py-1 text-[9px] font-semibold text-white shadow-sm backdrop-blur">
-              {uiAr ? "اسحب الصورة" : "Drag image focus"}
-            </span>
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-indigo-500/25 shadow-lg"
+              className="st-focal-point"
               style={{ left: `${focus.x}%`, top: `${focus.y}%` }}
-            >
-              <span className="absolute left-1/2 top-1/2 h-px w-9 -translate-x-1/2 -translate-y-1/2 bg-white" />
-              <span className="absolute left-1/2 top-1/2 h-9 w-px -translate-x-1/2 -translate-y-1/2 bg-white" />
-            </span>
+            ></span>
           </div>
         ) : null}
+        {hasPreviewImage ? null : (
+          <p className="st-scene-empty">
+            {word(
+              "Upload an image for this device to start previewing",
+              "ارفع صورة لهالجهاز لتبلّش المعاينة",
+            )}
+          </p>
+        )}
       </div>
 
+      <p className="sc-muted">
+        {cropMode
+          ? word(
+              "Drag directly on the preview to choose the important image area.",
+              "اسحب جوّا المعاينة لتحدّد القسم المهم من الصورة.",
+            )
+          : word(
+              "Move text or buttons in the preview, or edit the fields directly below it.",
+              "حرّك النص أو الأزرار جوّا المعاينة، أو عدّل الحقول تحتها.",
+            )}
+      </p>
+      {tools}
+
       {cropMode ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-[10px] font-semibold text-slate-600">
-              {uiAr ? "أفقي" : "Horizontal focus"} · {focus.x}%
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={focus.x}
-                onPointerDown={checkpoint}
-                onChange={(event) =>
-                  onChange({
-                    ...form,
-                    visualConfig: {
-                      ...config,
-                      [focusKey]: {
-                        ...focus,
-                        x: Number(event.target.value),
-                      },
-                    },
-                  })
-                }
-                className="mt-2 h-9 w-full accent-indigo-600"
-              />
-            </label>
-            <label className="text-[10px] font-semibold text-slate-600">
-              {uiAr ? "عمودي" : "Vertical focus"} · {focus.y}%
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={focus.y}
-                onPointerDown={checkpoint}
-                onChange={(event) =>
-                  onChange({
-                    ...form,
-                    visualConfig: {
-                      ...config,
-                      [focusKey]: {
-                        ...focus,
-                        y: Number(event.target.value),
-                      },
-                    },
-                  })
-                }
-                className="mt-2 h-9 w-full accent-indigo-600"
-              />
-            </label>
-          </div>
+        <div className="st-fields">
+          {focusSlider("x", word("Horizontal focus", "أفقي"))}
+          {focusSlider("y", word("Vertical focus", "عمودي"))}
           <button
             type="button"
-            className="mt-2 min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-600"
+            className="sc-btn"
             onClick={() =>
               updateConfig(
                 mode === "mobile" ? { mobileFocalPoint: undefined } : { focalPoint: undefined },
               )
             }
           >
-            {uiAr ? "إعادة تركيز الصورة" : "Reset image focus"}
+            <RotateCcw aria-hidden="true" />
+            {word("Reset image focus", "إعادة تركيز الصورة")}
           </button>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="st-fields">
           {(selected === "content"
             ? (["title", "subtitle"] as const)
             : (["buttonLabel", "secondaryButtonLabel"] as const)
           ).map((field) => {
-            const key = `${field}${ar ? "Ar" : "En"}` as
-              | "titleAr"
-              | "titleEn"
-              | "subtitleAr"
-              | "subtitleEn"
-              | "buttonLabelAr"
-              | "buttonLabelEn"
-              | "secondaryButtonLabelAr"
-              | "secondaryButtonLabelEn";
-            const label =
-              field === "title"
-                ? uiAr
-                  ? "العنوان"
-                  : "Title"
-                : field === "subtitle"
-                  ? uiAr
-                    ? "النص الوصفي"
-                    : "Subtitle"
-                  : field === "buttonLabel"
-                    ? uiAr
-                      ? "نص الزر"
-                      : "Button label"
-                    : uiAr
-                      ? "نص الزر الثاني"
-                      : "Second button label";
+            const key = `${field}${ar ? "Ar" : "En"}` as const;
+            const label = {
+              title: word("Title", "العنوان"),
+              subtitle: word("Subtitle", "النص الوصفي"),
+              buttonLabel: word("Button label", "نص الزر"),
+              secondaryButtonLabel: word("Second button label", "نص الزر الثاني"),
+            }[field];
             return (
-              <label key={key} className="text-[10px] font-semibold text-slate-600">
-                {t(label)}
+              <Field key={key} label={label}>
                 <input
-                  className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] outline-none focus:border-indigo-400"
                   value={form[key]}
                   dir={ar ? "rtl" : "ltr"}
                   onFocus={checkpoint}
                   onChange={(event) => onChange({ ...form, [key]: event.target.value })}
                 />
-              </label>
+              </Field>
             );
           })}
         </div>
       )}
 
-      <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[10px] font-semibold text-slate-600 [&::-webkit-details-marker]:hidden">
-          <span>{uiAr ? "تحكم دقيق" : "Fine controls"}</span>
-          <span className="text-[9px] text-slate-400 group-open:hidden">
-            {uiAr ? "اختياري" : "Optional"}
-          </span>
-          <span className="hidden text-[9px] text-slate-400 group-open:inline">
-            {uiAr ? "إخفاء" : "Hide"}
-          </span>
-        </summary>
-        <div className="space-y-3 border-t border-slate-100 p-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <button
-              type="button"
-              disabled={!history.length}
-              className="min-h-10 rounded-lg border px-3 text-[10px] disabled:opacity-40"
-              onClick={() => {
-                const previous = history.at(-1);
-                if (!previous) return;
-                setFuture((f) => [...f, form]);
-                setHistory((h) => h.slice(0, -1));
-                onChange(previous);
-              }}
-            >
-              {uiAr ? "تراجع" : "Undo"}
-            </button>
-            <button
-              type="button"
-              disabled={!future.length}
-              className="min-h-10 rounded-lg border px-3 text-[10px] disabled:opacity-40"
-              onClick={() => {
-                const next = future.at(-1);
-                if (!next) return;
-                setHistory((h) => [...h, form]);
-                setFuture((f) => f.slice(0, -1));
-                onChange(next);
-              }}
-            >
-              {uiAr ? "إعادة" : "Redo"}
-            </button>
-            <button
-              type="button"
-              className="min-h-10 rounded-lg border px-3 text-[10px]"
-              onClick={() => updateConfig({ [layoutKey]: undefined })}
-            >
-              {uiAr ? "إعادة المواضع" : "Reset positions"}
-            </button>
-            <button
-              type="button"
-              className="min-h-10 rounded-lg border px-3 text-[10px]"
-              onClick={() => setCropMode((value) => !value)}
-            >
-              {cropMode
-                ? uiAr
-                  ? "تعديل المحتوى"
-                  : "Edit content"
-                : uiAr
-                  ? "تعديل الصورة"
-                  : "Edit image"}
-            </button>
-          </div>
-
-          {!cropMode ? (
-            <>
-              <label className="block text-[10px] font-semibold text-slate-600">
-                {uiAr ? "مكان الأزرار" : "Button placement"}
-                <select
-                  className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"
-                  value={config.buttonPlacement ?? "inline"}
-                  onChange={(event) => {
-                    const buttonPlacement = event.target
-                      .value as HeroVisualConfig["buttonPlacement"];
-                    if (buttonPlacement !== "free") setSelected("content");
-                    updateConfig({ buttonPlacement });
-                  }}
-                >
-                  <option value="inline">{uiAr ? "مع النص" : "With text"}</option>
-                  <option value="free">{uiAr ? "حر داخل الصورة" : "Drag inside hero"}</option>
-                  <option value="below">{uiAr ? "تحت الصورة" : "Below hero"}</option>
-                </select>
-              </label>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <label className="text-[10px] font-semibold text-slate-600">
-                  {uiAr ? "العنصر" : "Element"}
-                  <select
-                    className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2"
-                    value={selected}
-                    onChange={(event) => setSelected(event.target.value as keyof HeroLayout)}
-                  >
-                    <option value="content">{uiAr ? "النص" : "Text"}</option>
-                    {config.buttonPlacement === "free" ? (
-                      <option value="buttons">{uiAr ? "الأزرار" : "Buttons"}</option>
-                    ) : null}
-                  </select>
-                </label>
-                {(["x", "y"] as const).map((axis) => (
-                  <label key={axis} className="text-[10px] font-semibold text-slate-600">
-                    {axis === "x" ? (uiAr ? "أفقي" : "Horizontal") : uiAr ? "عمودي" : "Vertical"} ·{" "}
-                    {layout[selected][axis]}%
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={layout[selected][axis]}
-                      onPointerDown={checkpoint}
-                      onChange={(event) =>
-                        onChange({
-                          ...form,
-                          visualConfig: {
-                            ...config,
-                            [layoutKey]: {
-                              ...layout,
-                              [selected]: {
-                                ...layout[selected],
-                                [axis]: Number(event.target.value),
-                              },
-                            },
-                          },
-                        })
-                      }
-                      className="mt-2 h-9 w-full accent-indigo-600"
-                    />
-                  </label>
-                ))}
-              </div>
-            </>
-          ) : null}
+      <Fold title={word("Fine controls", "تحكم دقيق")} text={word("Optional", "اختياري")}>
+        <div className="st-picks">
+          <button
+            type="button"
+            disabled={!history.length}
+            className="sc-btn"
+            onClick={() => {
+              const previous = history.at(-1);
+              if (!previous) return;
+              setFuture((f) => [...f, form]);
+              setHistory((h) => h.slice(0, -1));
+              onChange(previous);
+            }}
+          >
+            <Undo2 aria-hidden="true" />
+            {word("Undo", "تراجع")}
+          </button>
+          <button
+            type="button"
+            disabled={!future.length}
+            className="sc-btn"
+            onClick={() => {
+              const next = future.at(-1);
+              if (!next) return;
+              setHistory((h) => [...h, form]);
+              setFuture((f) => f.slice(0, -1));
+              onChange(next);
+            }}
+          >
+            <Redo2 aria-hidden="true" />
+            {word("Redo", "إعادة")}
+          </button>
+          <button
+            type="button"
+            className="sc-btn"
+            onClick={() => updateConfig({ [layoutKey]: undefined })}
+          >
+            {word("Reset positions", "إعادة المواضع")}
+          </button>
         </div>
-      </details>
+
+        {!cropMode ? (
+          <>
+            <Field label={word("Button placement", "مكان الأزرار")}>
+              <select
+                value={config.buttonPlacement ?? "inline"}
+                onChange={(event) => {
+                  const buttonPlacement = event.target.value as HeroVisualConfig["buttonPlacement"];
+                  if (buttonPlacement !== "free") setSelected("content");
+                  updateConfig({ buttonPlacement });
+                }}
+              >
+                <option value="inline">{word("With text", "مع النص")}</option>
+                <option value="free">{word("Drag inside hero", "حر داخل الصورة")}</option>
+                <option value="below">{word("Below hero", "تحت الصورة")}</option>
+              </select>
+            </Field>
+            <Field label={word("Element", "العنصر")}>
+              <select
+                value={selected}
+                onChange={(event) => setSelected(event.target.value as keyof HeroLayout)}
+              >
+                <option value="content">{word("Text", "النص")}</option>
+                {config.buttonPlacement === "free" ? (
+                  <option value="buttons">{word("Buttons", "الأزرار")}</option>
+                ) : null}
+              </select>
+            </Field>
+            {(["x", "y"] as const).map((axis) => (
+              <Field
+                key={axis}
+                label={
+                  <>
+                    {axis === "x" ? word("Horizontal", "أفقي") : word("Vertical", "عمودي")}
+                    <bdi className="tabular-nums">{layout[selected][axis]}%</bdi>
+                  </>
+                }
+              >
+                <input
+                  type="range"
+                  dir="ltr"
+                  min="0"
+                  max="100"
+                  value={layout[selected][axis]}
+                  onPointerDown={checkpoint}
+                  onChange={(event) =>
+                    onChange({
+                      ...form,
+                      visualConfig: {
+                        ...config,
+                        [layoutKey]: {
+                          ...layout,
+                          [selected]: { ...layout[selected], [axis]: Number(event.target.value) },
+                        },
+                      },
+                    })
+                  }
+                />
+              </Field>
+            ))}
+          </>
+        ) : null}
+      </Fold>
     </div>
   );
 }

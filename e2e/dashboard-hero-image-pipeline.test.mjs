@@ -2,6 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 
+const storeStyles = await readFile(
+  new URL("../src/dashboard/styles/store-content.css", import.meta.url),
+  "utf8",
+);
+/** The declarations of one rule in the page's stylesheet. */
+const style = (selector) => {
+  const start = storeStyles.indexOf(`${selector} {`);
+  assert.ok(start >= 0, `${selector} has no style`);
+  return storeStyles.slice(start, storeStyles.indexOf("}", start));
+};
 const heroData = await readFile(
   new URL("../src/dashboard/data/hero.ts", import.meta.url),
   "utf8",
@@ -68,16 +78,16 @@ test("hero rejects SVG before conversion or Storage upload", () => {
 
 test("hero dashboard exposes real before and after optimization metadata", () => {
   assert.match(heroPage, /Real WebP optimization complete/);
-  assert.match(heroPage, /\{t\("Before"\)\}/);
-  assert.match(heroPage, /\{t\("After"\)\}/);
-  assert.match(heroPage, /formatBytes\(optimization\.source\.bytes\)/);
-  assert.match(heroPage, /formatBytes\(optimization\.output\.bytes\)/);
+  assert.match(heroPage, /\[t\("Before"\), optimization\.source\]/);
+  assert.match(heroPage, /\[t\("After"\), optimization\.output\]/);
+  assert.match(heroPage, /formatBytes\(info\.bytes\)/);
   assert.match(heroPage, /\{isDesktop \? "1920" : "1080"\}/);
 });
 
 test("hero dashboard media preview matches the 16:9 storefront shape on both devices", () => {
   assert.match(heroPage, /16:9 landscape/);
-  assert.match(heroPage, /aspect-\[16\/9\]/);
+  assert.match(heroPage, /className="st-device-picture"/);
+  assert.match(style(".st-device-picture"), /aspect-ratio: 16 \/ 9/);
   assert.doesNotMatch(heroPage, /aspect-\[9\/16\]/);
 });
 
@@ -134,8 +144,13 @@ test("pending Hero media is shown in the live editor without persisting blob URL
 test("hero page protects mobile actions and destructive navigation while work is pending", () => {
   assert.match(heroPage, /Refresh and discard unsaved Hero changes/);
   assert.match(heroPage, /Save or discard unsaved Hero changes before reordering slides/);
-  assert.match(heroPage, /disabled=\{busy \|\| dirty\}/);
-  assert.match(heroPage, /bottom-\[calc\(76px\+env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(heroPage, /disabled=\{busy\}\s*items=/);
+  for (const action of ["up", "down", "duplicate"])
+    assert.match(heroPage, new RegExp(`key: "${action}",[^}]*?disabled: dirty`));
+  // The save button stands above the bottom bar of the phone.
+  assert.match(heroPage, /className="st-savebar dashboard-bottom-float"/);
+  const phones = storeStyles.slice(storeStyles.indexOf("-- phones */"));
+  assert.match(phones, /\.st-savebar \{\s*position: sticky;[^}]*inset-block-end: var\(--dashboard-bottom-nav\)/);
   assert.match(heroPage, /Hero image ready to upload/);
 });
 
@@ -211,9 +226,14 @@ test("Hero page exposes one clear create-or-edit workspace mode", () => {
   );
 });
 
-test("Hero slide selector is compact on mobile and remains a desktop sidebar", () => {
-  assert.match(heroPage, /flex gap-2 overflow-x-auto p-2\.5 sm:p-3 xl:block/);
-  assert.match(heroPage, /min-w-\[230px\][\s\S]*xl:min-w-0/);
+test("Hero slides are their own view on phones and a sidebar on desktop", () => {
+  assert.match(heroPage, /className="st-stack st-hero-list"/);
+  assert.match(storeStyles, /\.st-hero\[data-open\] \.st-hero-list,/);
+  assert.match(storeStyles, /\.st-hero:not\(\[data-open\]\) \.st-hero-record,/);
+  assert.match(
+    storeStyles,
+    /@media \(min-width: 1360px\) \{[\s\S]*?\.st-hero-grid \{\s*grid-template-columns: 268px minmax\(0, 1fr\)/,
+  );
 });
 
 
@@ -227,8 +247,9 @@ test("Hero editor groups secondary controls into compact accordion sections", ()
   ]) {
     assert.match(heroPage, new RegExp(`t\\(${JSON.stringify(label).replace(/[.*+?^$\{\}()|[\]\\]/g, "\\$&")}\\)`));
   }
-  assert.match(heroPage, /group-open:rotate-180/);
-  assert.match(heroPage, /\[&::-webkit-details-marker\]:hidden/);
+  assert.equal(heroPage.match(/<Fold\b/g)?.length, 5);
+  assert.match(style(".st-fold[open] > summary > svg"), /rotate\(180deg\)/);
+  assert.match(style(".st-fold > summary::-webkit-details-marker"), /display: none/);
   assert.doesNotMatch(heroPage, /Advanced appearance \/ إعدادات المظهر/);
 });
 
@@ -240,7 +261,7 @@ test("Hero live preview stays outside Advanced appearance controls", () => {
 });
 
 test("pending Hero media keeps its accordion expanded until upload or cancel", () => {
-  assert.match(heroPage, /<details\s+open=\{hasPendingHeroImages \|\| undefined\}[^>]*>/);
+  assert.match(heroPage, /<Fold\s+open=\{hasPendingHeroImages\}\s+title=\{t\("Media"\)\}/);
   assert.match(heroPage, /Upload pending/);
 });
 
@@ -294,13 +315,13 @@ test("mobile-first hero uploads always produce a storefront-readable primary ima
 });
 
 test("hero dashboard keeps phone controls compact while preserving all actions", () => {
-  // Phone: the slide list scrolls sideways instead of stacking tall cards.
-  assert.match(heroPage, /flex gap-2 overflow-x-auto p-2\.5/);
-  assert.match(heroPage, /order-first col-span-2/);
-  assert.match(heroPage, /grid grid-cols-2 gap-2 sm:flex sm:justify-between/);
-  assert.match(heroPage, /group order-4 overflow-hidden[^"]*xl:order-4/);
-  assert.match(heroPage, /order-2 rounded-xl[^"]*xl:order-2/);
-  assert.match(heroPage, /group order-3 overflow-hidden[^"]*xl:order-3/);
+  // Phone: one view at a time, the list with "New slide", or the open banner with its "⋯" menu.
+  assert.match(heroPage, /onClick=\{record\.close\}/);
+  assert.match(heroPage, /\{newSlideButton\}/);
+  for (const action of ["Move slide up", "Move slide down", "Duplicate", "Delete"])
+    assert.ok(heroPage.includes(`label: t("${action}")`), `${action} is missing`);
+  // The preview comes before the fields it changes.
+  assert.ok(heroPage.indexOf("st-hero-preview") < heroPage.indexOf("st-sections"));
   assert.match(heroVisualEditor, /Fine controls/);
   assert.match(heroVisualEditor, /Text & buttons/);
   assert.match(heroVisualEditor, /Adjust image by touch/);

@@ -1,15 +1,21 @@
-import "@/dashboard/styles/storefront.css";
+import "@/dashboard/styles/store-content.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
-import DashboardLoadError from "@/dashboard/components/DashboardLoadError";
+import { Field, Switch } from "@/dashboard/components/campaignFormFields";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import {
+  RowsSkeleton,
+  RowSwitch,
+  StoreLoadError,
+} from "@/dashboard/components/store-content/StoreParts";
+import { useConfirm } from "@/dashboard/components/store-content/useConfirm";
 import { useDashboardFormGuard } from "@/dashboard/hooks/useDashboardFormGuard";
-import { useDashboardModal } from "@/dashboard/hooks/useDashboardModal";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
 import { useLanguage } from "@/dashboard/i18n";
-import DashboardResponsiveTable from "@/dashboard/components/DashboardResponsiveTable";
-import { Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { ListTree, Loader2, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { localizeMessage, toast } from "@/dashboard/lib/toast";
+import { toast } from "@/dashboard/lib/toast";
 
 import {
   createDashboardNavigationItem,
@@ -54,7 +60,7 @@ export default function NavigationPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   const formGuard = useDashboardFormGuard(modalOpen, draft, saving, () => setModalOpen(false));
-  const modalRef = useDashboardModal(formGuard.close, modalOpen);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
     if (operationLock.current) return;
@@ -140,7 +146,8 @@ export default function NavigationPage() {
       setModalOpen(false);
       toast.success(editing ? "Navigation item updated." : "Navigation item created.");
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Navigation save failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "Navigation save failed.");
     } finally {
       operationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -150,7 +157,13 @@ export default function NavigationPage() {
   const remove = async (item: DashboardNavigationItem) => {
     if (operationLock.current || loading || loadError) return;
     if (!canDelete) return toast.error("Only admins can delete navigation items.");
-    if (!window.confirm(localizeMessage(`Delete "${item.label}" from managed navigation?`))) return;
+    const sure = await confirm({
+      title: lang === "ar" ? "حذف الرابط؟" : "Delete link?",
+      description: `Delete "${item.label}" from managed navigation?`,
+      confirmLabel: t("Delete"),
+      destructive: true,
+    });
+    if (!sure || operationLock.current) return;
     operationLock.current = true;
     setSaving(true);
     try {
@@ -159,7 +172,8 @@ export default function NavigationPage() {
       setItems((current) => current.filter((row) => row.id !== item.id));
       toast.success("Navigation item deleted.");
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Navigation delete failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "Navigation delete failed.");
     } finally {
       operationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -186,7 +200,8 @@ export default function NavigationPage() {
       if (!mounted.current) return;
       setItems((current) => current.map((row) => (row.id === saved.id ? saved : row)));
     } catch (cause) {
-      if (mounted.current) toast.error(cause instanceof Error ? cause.message : "Visibility update failed.");
+      if (mounted.current)
+        toast.error(cause instanceof Error ? cause.message : "Visibility update failed.");
     } finally {
       operationLock.current = false;
       if (mounted.current) setSaving(false);
@@ -206,40 +221,66 @@ export default function NavigationPage() {
     return ar ? arLabel : en;
   };
 
+  const nameOf = (item: DashboardNavigationItem) =>
+    (ar ? item.labelAr : item.labelEn) || item.label || item.labelEn;
+  const otherNameOf = (item: DashboardNavigationItem) => (ar ? item.labelEn : item.labelAr);
+  const locked = saving || loading || Boolean(loadError);
+  const groups = AREAS.map((value) => ({
+    area: value,
+    items: filtered.filter((item) => item.area === value),
+  })).filter((group) => group.items.length);
+  const iconTypes: Record<NavigationIconType, string> = ar
+    ? { lucide: "أيقونة جاهزة (lucide)", image: "صورة", svg: "SVG", none: "بلا أيقونة" }
+    : { lucide: "lucide", image: "image", svg: "svg", none: "none" };
+
   return (
-    <div className="sc-list-page sc-sf" aria-busy={loading || saving}>
-      {saving && <p role="status" className="mb-3 text-xs text-muted-foreground">{ar ? "جارٍ حفظ التغييرات…" : "Saving changes…"}</p>}
-      {loadError && (
-        <DashboardLoadError message={loadError} busy={loading} onRetry={() => void load()} />
-      )}
+    <div className="sc-page st-page has-late-actions" aria-busy={loading || saving}>
+      {confirmDialog}
       <PageHeader
         eyebrow="Store content / Live CMS"
         title="Navigation"
-        description={lang === "ar" ? "روابط الشريط العلوي والشريط السفلي والتذييل وقائمة الجوال في المتجر." : "Links in the storefront header, bottom bar, footer and mobile menu."}
+        description={
+          ar
+            ? "روابط الشريط العلوي والشريط السفلي والتذييل وقائمة الجوال في المتجر."
+            : "Links in the storefront header, bottom bar, footer and mobile menu."
+        }
+        count={loading ? null : items.length}
       >
         <button
+          type="button"
           onClick={() => void load()}
           disabled={loading || saving}
-          className="dashboard-button"
+          className="sc-btn is-ghost"
         >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
+          <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+          {t("Refresh")}
         </button>
-        <button
-          onClick={openCreate}
-          disabled={loading || saving || Boolean(loadError)}
-          className="dashboard-button dashboard-button-primary"
-        >
-          <Plus className="size-4" /> {t("Add item")}
+        <button type="button" onClick={openCreate} disabled={locked} className="sc-btn is-primary">
+          <Plus aria-hidden="true" />
+          {t("Add item")}
         </button>
       </PageHeader>
 
-      <div className="sc-list-panel">
+      {loadError ? (
+        <StoreLoadError
+          title={ar ? "ما قدرنا نحمّل الروابط." : "Links could not be loaded."}
+          error={loadError}
+          busy={loading}
+          onRetry={() => void load()}
+        />
+      ) : null}
+
+      <div className="sc-tabs-row">
         <ListStatusTabs<"all" | NavigationArea>
           label={ar ? "مكان الرابط" : "Link area"}
           value={area}
           onChange={setArea}
           tabs={[
-            { value: "all", label: ar ? "كل الروابط" : "All links", count: loading ? null : items.length },
+            {
+              value: "all",
+              label: ar ? "كل الروابط" : "All links",
+              count: loading ? null : items.length,
+            },
             ...AREAS.map((value) => ({
               value,
               label: areaLabel(value),
@@ -247,320 +288,282 @@ export default function NavigationPage() {
             })),
           ]}
         />
-        <div className="sc-list-toolbar">
-          <label className="sc-list-search">
-            <span className="sr-only">{t("Search navigation...")}</span>
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("Search navigation...")}
-              aria-label={t("Search navigation...")}
-              className="sc-list-control"
-            />
-          </label>
-        </div>
-        {area !== "all" || query.trim() ? (
-          <div className="sc-list-statusbar">
-            <span role="status" className="tabular-nums">
-              {ar ? `${filtered.length} من ${items.length} رابط` : `${filtered.length} of ${items.length} links`}
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
-              {query.trim() ? (
-                <button type="button" onClick={() => setQuery("")} className="sc-list-text-button">
-                  {ar ? "مسح البحث" : "Clear search"}
-                </button>
-              ) : null}
-              {area !== "all" ? (
-                <button type="button" onClick={() => setArea("all")} className="sc-list-text-button">
-                  {t("Clear area filter")}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {loading ? (
-          <div role="status" aria-label={ar ? "جارٍ تحميل الروابط" : "Loading links"} className="grid min-h-64 place-items-center border-t border-border">
-            <Loader2 className="size-5 animate-spin text-primary" />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <DashboardResponsiveTable>
-              <table className="w-full min-w-[860px] text-start">
-                <thead>
-                  <tr className="sc-list-thead-row">
-                    <th className="px-5 py-3">{t("Label")}</th>
-                    <th className="px-3 py-3">{t("Area")}</th>
-                    <th className="px-3 py-3">{t("Arabic")}</th>
-                    <th className="px-3 py-3">{t("Icon")}</th>
-                    <th className="px-3 py-3">{t("URL")}</th>
-                    <th className="px-3 py-3">{t("Order")}</th>
-                    <th className="px-3 py-3">{t("Visible")}</th>
-                    <th className="px-5 py-3">{t("Actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((item) => (
-                    <tr key={item.id}>
-                      <td className="px-5 py-3">
-                        <span className="sc-sf-cell-strong">{item.labelEn || item.label}</span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="sc-sf-pill">{areaLabel(item.area)}</span>
-                      </td>
-                      <td className="px-3 py-3 text-[13px] text-foreground">
-                        <span dir="rtl">{item.labelAr || "—"}</span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="sc-sf-code" dir="ltr">
-                          {item.iconType === "none" ? "—" : `${item.iconType}:${item.iconValue || "—"}`}
-                        </span>
-                      </td>
-                      <td className="max-w-[230px] truncate px-3 py-3">
-                        <span className="sc-sf-code" dir="ltr">{item.href || "—"}</span>
-                      </td>
-                      <td className="px-3 py-3 text-[13px] tabular-nums text-muted-foreground">
-                        {item.sortOrder}
-                      </td>
-                      <td className="px-3 py-3">
-                        <button
-                          onClick={() => void toggle(item)}
-                          role="switch"
-                          aria-checked={item.isVisible}
-                          aria-label={`${t("Visible on storefront")}: ${item.label}`}
-                          disabled={saving || Boolean(loadError)}
-                          className="sc-sf-switch-hit"
-                        >
-                          <span aria-hidden="true" className="sc-sf-switch" data-on={item.isVisible ? "true" : "false"} />
-                          <span aria-hidden="true">{item.isVisible ? (ar ? "ظاهر" : "Shown") : ar ? "مخفي" : "Hidden"}</span>
-                        </button>
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex gap-1">
-                          <button
-                            onClick={() => openEdit(item)}
-                            disabled={saving || Boolean(loadError)}
-                            aria-label={`${t("Edit navigation item")}: ${item.label}`}
-                            title={t("Edit navigation item")}
-                            className="sc-sf-icon-button"
-                          >
-                            <Pencil />
-                          </button>
-                          {canDelete ? (
-                            <button
-                              onClick={() => void remove(item)}
-                              disabled={saving || Boolean(loadError)}
-                              aria-label={`${t("Delete")}: ${item.label}`}
-                              title={t("Delete")}
-                              data-tone="danger"
-                              className="sc-sf-icon-button"
-                            >
-                              <Trash2 />
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </DashboardResponsiveTable>
-            {!filtered.length ? (
-              <div className="sc-sf-empty border-t border-border">
-                <div>
-                  <div className="sc-sf-empty-title">
-                    {items.length ? t("No navigation items match this filter.") : ar ? "لا توجد روابط بعد" : "No links yet"}
-                  </div>
-                  <p className="sc-sf-empty-text">
-                    {items.length
-                      ? ar ? "غيّر المكان أو كلمات البحث." : "Pick another area or change the search."
-                      : ar ? "ابدأ بروابط الشريط السفلي التي يراها الزبائن على الجوال." : "Start with the bottom bar links customers see on their phones."}
-                  </p>
-                  {items.length ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuery("");
-                        setArea("all");
-                      }}
-                      className="dashboard-button"
-                    >
-                      {ar ? "إظهار كل الروابط" : "Show all links"}
-                    </button>
-                  ) : loadError ? null : (
-                    <button type="button" onClick={openCreate} disabled={saving} className="dashboard-button dashboard-button-primary">
-                      <Plus className="size-4" /> {ar ? "أضف أول رابط" : "Add the first link"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        )}
       </div>
 
+      <div className="sc-tools">
+        <label className="sc-search">
+          <span className="sr-only">{t("Search navigation...")}</span>
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("Search navigation...")}
+          />
+        </label>
+      </div>
+
+      {area !== "all" || query.trim() ? (
+        <div className="sc-chips">
+          {query.trim() ? (
+            <button type="button" onClick={() => setQuery("")} className="sc-link">
+              {ar ? "مسح البحث" : "Clear search"}
+            </button>
+          ) : null}
+          {area !== "all" ? (
+            <button type="button" onClick={() => setArea("all")} className="sc-link">
+              {t("Clear area filter")}
+            </button>
+          ) : null}
+          <span role="status" className="sc-muted sc-chips-end">
+            {ar
+              ? `${filtered.length} من ${items.length} رابط`
+              : `${filtered.length} of ${items.length} links`}
+          </span>
+        </div>
+      ) : null}
+
+      {loading && !items.length ? (
+        <RowsSkeleton label={ar ? "عم نحمّل الروابط" : "Loading links"} />
+      ) : filtered.length ? (
+        groups.map((group) => (
+          <section key={group.area} className="st-stack st-links" data-nav-area={group.area}>
+            <h2 className="st-links-title">
+              {areaLabel(group.area)} <span className="sc-muted">{group.items.length}</span>
+            </h2>
+            <ul className="st-rows has-tools is-tight">
+              {group.items.map((item) => (
+                <li key={item.id} data-nav-item={item.id}>
+                  <span className="st-order" title={t("Sort order")}>
+                    {item.sortOrder}
+                  </span>
+                  <div className="st-row-text">
+                    <div className="st-row-name">
+                      <bdi>{nameOf(item)}</bdi>
+                      {otherNameOf(item) && otherNameOf(item) !== nameOf(item) ? (
+                        <bdi className="sc-muted">{otherNameOf(item)}</bdi>
+                      ) : null}
+                    </div>
+                    <div className="st-row-facts">
+                      <bdi dir="ltr" className="st-code">
+                        {item.href || (ar ? "بلا رابط" : "No link")}
+                      </bdi>
+                      {item.iconType === "none" ? null : (
+                        <bdi dir="ltr" className="st-code" title={t("Icon")}>
+                          {item.iconType}:{item.iconValue || "—"}
+                        </bdi>
+                      )}
+                    </div>
+                  </div>
+                  <span className="st-switch-word" data-off={item.isVisible ? undefined : ""}>
+                    {item.isVisible ? (ar ? "ظاهر" : "Shown") : ar ? "مخفي" : "Hidden"}
+                  </span>
+                  <div className="st-row-tools">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      disabled={locked}
+                      aria-label={`${t("Edit navigation item")}: ${item.label}`}
+                      className="sc-link"
+                    >
+                      {t("Edit")}
+                    </button>
+                    <MoreMenu
+                      label={`${ar ? "إجراءات" : "Actions"}: ${item.label}`}
+                      triggerClassName="sc-btn is-icon is-ghost"
+                      disabled={locked}
+                      items={[
+                        {
+                          key: "edit",
+                          label: t("Edit"),
+                          icon: Pencil,
+                          onSelect: () => openEdit(item),
+                        },
+                        canDelete && {
+                          key: "delete",
+                          label: t("Delete"),
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => void remove(item),
+                        },
+                      ]}
+                    />
+                  </div>
+                  <RowSwitch
+                    label={`${t("Visible on storefront")}: ${item.label}`}
+                    checked={item.isVisible}
+                    disabled={locked}
+                    onChange={() => void toggle(item)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      ) : loadError && !items.length ? null : (
+        <div className="sc-box sc-empty">
+          <ListTree className="size-8" aria-hidden="true" />
+          <p className="sc-strong">
+            {items.length
+              ? t("No navigation items match this filter.")
+              : ar
+                ? "ما في روابط بعد"
+                : "No links yet"}
+          </p>
+          <p>
+            {items.length
+              ? ar
+                ? "غيّر المكان أو كلمات البحث."
+                : "Pick another area or change the search."
+              : ar
+                ? "بلّش بروابط الشريط السفلي يلي بيشوفوها الزباين على الموبايل."
+                : "Start with the bottom bar links customers see on their phones."}
+          </p>
+          {items.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setArea("all");
+              }}
+              className="sc-btn is-tall"
+            >
+              {ar ? "إظهار كل الروابط" : "Show all links"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={openCreate}
+              disabled={locked}
+              className="sc-btn is-tall is-primary"
+            >
+              <Plus aria-hidden="true" />
+              {ar ? "ضيف أول رابط" : "Add the first link"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {saving && !modalOpen ? (
+        <p role="status" className="sr-only">
+          {ar ? "عم نحفظ التغييرات…" : "Saving changes…"}
+        </p>
+      ) : null}
+
       {modalOpen ? (
-        <div
-          className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-slate-950/40 p-4"
-          onClick={formGuard.close}
-        >
-          <div
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={editing ? t("Edit navigation item") : t("Add navigation item")}
-            tabIndex={-1}
-            className="w-full max-w-2xl rounded-2xl border border-border bg-card p-5 shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="sc-sf-dialog-title">
-                  {editing ? t("Edit navigation item") : t("Add navigation item")}
-                </div>
-                <div className="sc-sf-dialog-text">
-                  {t("Saved changes appear on the storefront after it reloads.")}
-                </div>
-              </div>
+        <Dialog
+          title={editing ? t("Edit navigation item") : t("Add navigation item")}
+          subtitle={t("Saved changes appear on the storefront after it reloads.")}
+          busy={saving}
+          typed={formGuard.dirty}
+          onClose={formGuard.close}
+          footer={
+            <>
               <button
+                type="button"
                 onClick={formGuard.close}
                 disabled={saving}
-                aria-label={t("Close")}
-                className="sc-sf-icon-button"
-              >
-                <X />
-              </button>
-            </div>
-            <fieldset disabled={saving} className="min-w-0 grid gap-4 sm:grid-cols-2">
-              <label className="block">
-                <span className="sc-sf-label">{t("Area")}</span>
-                <select
-                  value={draft.area}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, area: e.target.value as NavigationArea }))
-                  }
-                  className="sc-sf-input"
-                >
-                  {AREAS.map((v) => (
-                    <option key={v} value={v}>
-                      {areaLabel(v)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="sc-sf-label">{t("Sort order")}</span>
-                <input
-                  type="number"
-                  value={draft.sortOrder}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, sortOrder: Number(e.target.value) || 0 }))
-                  }
-                  className="sc-sf-input"
-                />
-              </label>
-              <Field
-                label={t("Primary label")}
-                value={draft.label}
-                onChange={(value) => setDraft((d) => ({ ...d, label: value }))}
-              />
-              <Field
-                label={t("English label")}
-                value={draft.labelEn}
-                onChange={(value) => setDraft((d) => ({ ...d, labelEn: value }))}
-              />
-              <Field
-                label={t("Arabic label")}
-                value={draft.labelAr}
-                onChange={(value) => setDraft((d) => ({ ...d, labelAr: value }))}
-                dir="rtl"
-              />
-              <Field
-                label={t("URL / path")}
-                value={draft.href}
-                onChange={(value) => setDraft((d) => ({ ...d, href: value }))}
-                dir="ltr"
-              />
-              <label className="block">
-                <span className="sc-sf-label">{t("Icon type")}</span>
-                <select
-                  value={draft.iconType}
-                  onChange={(e) =>
-                    setDraft((d) => ({ ...d, iconType: e.target.value as NavigationIconType }))
-                  }
-                  className="sc-sf-input"
-                >
-                  {ICON_TYPES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Field
-                label={t("Icon value")}
-                value={draft.iconValue}
-                onChange={(value) => setDraft((d) => ({ ...d, iconValue: value }))}
-                placeholder={t("House / image URL")}
-              />
-              <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px] text-foreground sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={draft.isVisible}
-                  onChange={(e) => setDraft((d) => ({ ...d, isVisible: e.target.checked }))}
-                />{" "}
-                {t("Visible on storefront")}
-              </label>
-            </fieldset>
-            <div className="sc-sf-dialog-actions">
-              <button
-                onClick={formGuard.close}
-                disabled={saving}
-                className="dashboard-button"
+                className="sc-btn is-tall"
               >
                 {t("Cancel")}
               </button>
               <button
+                type="button"
                 onClick={() => void save()}
                 disabled={saving}
-                className="dashboard-button dashboard-button-primary"
+                className="sc-btn is-tall is-primary"
               >
-                {saving ? <Loader2 className="size-4 animate-spin" /> : null} {t("Save")}
+                {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+                {t("Save")}
               </button>
+            </>
+          }
+        >
+          <fieldset disabled={saving} className="st-fields is-two">
+            <Field wide label={t("Primary label")}>
+              <input
+                dir="auto"
+                value={draft.label}
+                onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))}
+              />
+            </Field>
+            <Field label={t("Arabic label")}>
+              <input
+                dir="rtl"
+                value={draft.labelAr}
+                onChange={(e) => setDraft((d) => ({ ...d, labelAr: e.target.value }))}
+              />
+            </Field>
+            <Field label={t("English label")}>
+              <input
+                dir="ltr"
+                value={draft.labelEn}
+                onChange={(e) => setDraft((d) => ({ ...d, labelEn: e.target.value }))}
+              />
+            </Field>
+            <Field wide label={t("URL / path")}>
+              <input
+                dir="ltr"
+                value={draft.href}
+                onChange={(e) => setDraft((d) => ({ ...d, href: e.target.value }))}
+              />
+            </Field>
+            <Field label={t("Area")}>
+              <select
+                value={draft.area}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, area: e.target.value as NavigationArea }))
+                }
+              >
+                {AREAS.map((v) => (
+                  <option key={v} value={v}>
+                    {areaLabel(v)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t("Sort order")}>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={draft.sortOrder}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, sortOrder: Number(e.target.value) || 0 }))
+                }
+              />
+            </Field>
+            <Field label={t("Icon type")}>
+              <select
+                value={draft.iconType}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, iconType: e.target.value as NavigationIconType }))
+                }
+              >
+                {ICON_TYPES.map((v) => (
+                  <option key={v} value={v}>
+                    {iconTypes[v]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t("Icon value")}>
+              <input
+                dir="ltr"
+                value={draft.iconValue}
+                placeholder={t("House / image URL")}
+                onChange={(e) => setDraft((d) => ({ ...d, iconValue: e.target.value }))}
+              />
+            </Field>
+            <div className="is-full">
+              <Switch
+                label={t("Visible on storefront")}
+                checked={draft.isVisible}
+                onChange={(isVisible) => setDraft((d) => ({ ...d, isVisible }))}
+              />
             </div>
-          </div>
-        </div>
+          </fieldset>
+        </Dialog>
       ) : null}
     </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  dir,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  dir?: "ltr" | "rtl";
-  placeholder?: string;
-}) {
-  const { t } = useLanguage();
-  return (
-    <label className="block">
-      <span className="sc-sf-label">{t(label)}</span>
-      <input
-        value={value}
-        dir={dir}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="sc-sf-input"
-      />
-    </label>
   );
 }

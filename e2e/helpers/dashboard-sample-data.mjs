@@ -1,3 +1,9 @@
+import {
+  storeContentPicture,
+  storeContentRows,
+  storeContentTables,
+} from "./dashboard-store-content-data.mjs";
+
 // Made-up store data for dashboard screenshots. Every name, phone and number
 // here is invented; nothing is read from or sent to the real store.
 const day = 24 * 60 * 60 * 1000;
@@ -1472,8 +1478,11 @@ tables.cms_ad_cards ??= [0, 1].map((index) => ({
   created_at: iso(20),
   updated_at: iso(2),
 }));
+Object.assign(tables, storeContentTables(products));
 
 export function dashboardSampleData(url, request) {
+  const scene = request.method() === "GET" ? storeContentPicture(url) : undefined;
+  if (scene) return scene;
   const drawing = url.pathname.match(/^\/__sample-art\/(\d+)\.svg$/);
   if (drawing)
     return { status: 200, contentType: "image/svg+xml", body: artwork[Number(drawing[1])] ?? "" };
@@ -1496,7 +1505,7 @@ export function dashboardSampleData(url, request) {
   }
   const lookedUp = name === "store_products" && request.method() === "GET" ? chatProductLookup(url) : undefined;
   if (lookedUp) return json(lookedUp);
-  const rows = tables[name];
+  const rows = storeContentRows(name, url, tables) ?? tables[name];
   if (!rows || (request.method() !== "GET" && request.method() !== "HEAD")) return undefined;
   if (Number(url.searchParams.get("offset") || 0) > 0) return json([], rows.length);
   const single = (request.headers().accept || "").includes("application/vnd.pgrst.object");

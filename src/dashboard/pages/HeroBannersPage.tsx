@@ -1,25 +1,39 @@
-import "@/dashboard/styles/storefront.css";
+import "@/dashboard/styles/store-content.css";
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
-import { formatDateTime } from "@/dashboard/lib/format";
+import { formatDate, formatDateTime } from "@/dashboard/lib/format";
 import { useLanguage } from "@/dashboard/i18n";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { HeroVisualEditor } from "@/dashboard/components/HeroVisualEditor";
+import { Field, LAST_DATE, Switch } from "@/dashboard/components/campaignFormFields";
+import { useCatalogRecord } from "@/dashboard/components/catalog/useCatalogRecord";
+import Dialog from "@/dashboard/components/page/Dialog";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
+import {
+  Fold,
+  RowPicture,
+  RowsSkeleton,
+  RowSwitch,
+  StoreLoadError,
+} from "@/dashboard/components/store-content/StoreParts";
+import { useConfirm } from "@/dashboard/components/store-content/useConfirm";
+import { useRowDrag } from "@/dashboard/components/store-content/useRowDrag";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Copy,
-  ChevronDown,
+  Crop,
   ExternalLink,
   Image as ImageIcon,
+  Images,
   Loader2,
   Monitor,
   Plus,
   RefreshCw,
-  Save,
   Smartphone,
   Trash2,
   UploadCloud,
-  X,
 } from "lucide-react";
 import { heroIsArtworkOnly } from "@/lib/heroDesign";
 import { safeStoreHref } from "@/lib/safeUrl";
@@ -51,6 +65,9 @@ import {
   type HeroTargetType,
   type HeroVisualConfig,
 } from "@/dashboard/data/hero";
+
+/** `?item=new` on phones: the empty form stands in for the list. */
+const NEW_ITEM = "new";
 
 const EMPTY_FORM: DashboardHeroInput = {
   titleEn: "",
@@ -130,13 +147,13 @@ function fromSlide(slide: DashboardHeroSlide): DashboardHeroInput {
   };
 }
 
-function statusBadge(slide: DashboardHeroSlide) {
-  const state = getHeroScheduleState(slide);
-  if (state === "live") return { label: "Live", tone: "success" };
-  if (state === "scheduled") return { label: "Scheduled", tone: "info" };
-  if (state === "expired") return { label: "Expired", tone: "warning" };
-  return { label: "Draft", tone: undefined };
-}
+const STATUS: Record<ReturnType<typeof getHeroScheduleState>, { label: string; tone: PillTone }> = {
+  live: { label: "Live", tone: "good" },
+  scheduled: { label: "Scheduled", tone: "info" },
+  expired: { label: "Expired", tone: "warn" },
+  draft: { label: "Draft", tone: "neutral" },
+};
+const statusBadge = (slide: DashboardHeroSlide) => STATUS[getHeroScheduleState(slide)];
 
 // Schedule states have no shared Arabic translation yet, so name them here.
 const STATUS_AR: Record<string, string> = {
@@ -173,14 +190,57 @@ function isSafeHeroCustomUrl(value: string) {
   return href !== null && !href.startsWith("#");
 }
 
+/** What stops these values from being saved, in the words of the message. */
+function heroProblem(form: DashboardHeroInput) {
+  if (form.isPublished && !form.imageUrl.trim()) {
+    return "Upload a desktop image before publishing.";
+  }
+  if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
+    return "End time must be after start time.";
+  }
+
+  const primaryLabel = form.buttonLabelEn.trim() || form.buttonLabelAr.trim();
+  if (form.targetType !== "none" && !form.targetValue.trim()) {
+    return "Choose a destination for the primary button.";
+  }
+  if (
+    form.targetType === "url" &&
+    form.targetValue.trim() &&
+    !isSafeHeroCustomUrl(form.targetValue)
+  ) {
+    return "Primary custom URL must be an internal /path or an HTTP(S) URL.";
+  }
+  if (form.isPublished && primaryLabel && form.targetType === "none") {
+    return "Choose a destination before publishing the primary button.";
+  }
+  if (form.isPublished && form.targetType !== "none" && !primaryLabel && !heroIsArtworkOnly(form)) {
+    return "Add a primary button label before publishing.";
+  }
+
+  const secondaryLabel = form.secondaryButtonLabelEn.trim() || form.secondaryButtonLabelAr.trim();
+  if (form.secondaryTargetType !== "none" && !form.secondaryTargetValue.trim()) {
+    return "Choose a destination for the secondary button.";
+  }
+  if (
+    form.secondaryTargetType === "url" &&
+    form.secondaryTargetValue.trim() &&
+    !isSafeHeroCustomUrl(form.secondaryTargetValue)
+  ) {
+    return "Secondary custom URL must be an internal /path or an HTTP(S) URL.";
+  }
+  if (form.isPublished && secondaryLabel && form.secondaryTargetType === "none") {
+    return "Choose a destination before publishing the secondary button.";
+  }
+  if (form.isPublished && form.secondaryTargetType !== "none" && !secondaryLabel) {
+    return "Add a secondary button label before publishing.";
+  }
+  return "";
+}
+
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
-
-function formatImageDimensions(info: DashboardHeroImageOptimization["source"]) {
-  return info.width && info.height ? `${info.width} × ${info.height}px` : "Dimensions preserved";
 }
 
 function imageFormatLabel(mimeType: string) {
@@ -198,65 +258,48 @@ function MediaLibraryModal({
 }) {
   const { t } = useLanguage();
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/50 p-4">
-      <div role="dialog" aria-modal="true" aria-label={t("Hero media library")} className="max-h-[86vh] w-full max-w-4xl overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="min-w-0">
-            <div className="sc-sf-dialog-title">{t("Hero media library")}</div>
-            <div className="sc-sf-dialog-text">
-              {t("Media storage")}: <span className="tabular-nums">{assets.length}</span>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label={t("Close")}
-            className="sc-sf-icon-button"
-          >
-            <X />
-          </button>
-        </div>
-        <div className="max-h-[68vh] overflow-y-auto p-5">
-          {assets.length ? (
-            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {assets.map((asset) => (
-                <button
-                  key={asset.id}
-                  onClick={() => onSelect(asset)}
-                  className="overflow-hidden rounded-lg border border-border bg-card text-start transition hover:border-primary focus-visible:border-primary"
-                >
-                  <div className="aspect-[4/3] bg-slate-50">
-                    <img
-                      src={asset.url}
-                      alt={asset.altText || asset.fileName}
-                      className="size-full object-cover"
-                    />
-                  </div>
-                  <div className="p-3">
-                    <div className="truncate text-[13px] font-medium text-foreground" dir="ltr">
-                      {asset.fileName}
-                    </div>
-                    <div className="mt-1 text-xs tabular-nums text-muted-foreground">
-                      {asset.sizeBytes
-                        ? `${(asset.sizeBytes / 1024 / 1024).toFixed(2)} MB`
-                        : t("Stored media")}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="py-16 text-center text-sm text-muted-foreground">
-              {t("No hero images uploaded yet.")}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    <Dialog
+      wide
+      title={t("Hero media library")}
+      subtitle={
+        <>
+          {t("Media storage")}: <span className="tabular-nums">{assets.length}</span>
+        </>
+      }
+      onClose={onClose}
+    >
+      {assets.length ? (
+        <ul className="st-assets is-choice">
+          {assets.map((asset) => (
+            <li key={asset.id}>
+              <button type="button" onClick={() => onSelect(asset)} className="st-asset-open">
+                <span className="st-asset-picture">
+                  <img src={asset.url} alt={asset.altText} loading="lazy" decoding="async" />
+                </span>
+                <span className="st-asset-name" dir="ltr">
+                  {asset.fileName}
+                </span>
+                <span className="sc-muted">
+                  {asset.sizeBytes ? (
+                    <bdi dir="ltr">{(asset.sizeBytes / 1024 / 1024).toFixed(2)} MB</bdi>
+                  ) : (
+                    t("Stored media")
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="sc-empty">{t("No hero images uploaded yet.")}</p>
+      )}
+    </Dialog>
   );
 }
 
 export default function HeroBannersPage() {
   const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const [slides, setSlides] = useState<DashboardHeroSlide[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<DashboardHeroInput>(EMPTY_FORM);
@@ -285,6 +328,12 @@ export default function HeroBannersPage() {
   const mobileFileRef = useRef<HTMLInputElement>(null);
   const imageEditor = useSmartImageEditor();
   const formRef = useRef(form);
+  const [confirm, confirmDialog] = useConfirm();
+  const record = useCatalogRecord(
+    false,
+    (id) => id === NEW_ITEM || slides.some((slide) => slide.id === id),
+  );
+  const firstItem = useRef(record.item);
 
   useEffect(() => {
     formRef.current = form;
@@ -332,7 +381,11 @@ export default function HeroBannersPage() {
       setMedia(nextMedia);
       setSelectedId((current) => {
         if (current && nextSlides.some((slide) => slide.id === current)) return current;
-        return nextSlides[0]?.id ?? null;
+        // The address can name the slide to open first (a refresh, a shared link).
+        const wanted = firstItem.current;
+        firstItem.current = "";
+        if (wanted === NEW_ITEM) return null;
+        return (nextSlides.find((slide) => slide.id === wanted) ?? nextSlides[0])?.id ?? null;
       });
       if (!nextSlides.length) setForm(EMPTY_FORM);
     } catch (cause) {
@@ -346,7 +399,9 @@ export default function HeroBannersPage() {
 
   useEffect(() => {
     void load();
-    return () => { loadVersion.current += 1; };
+    return () => {
+      loadVersion.current += 1;
+    };
   }, [load]);
 
   useEffect(() => {
@@ -387,6 +442,18 @@ export default function HeroBannersPage() {
     [form, pendingPreviewUrls.desktop, pendingPreviewUrls.mobile],
   );
 
+  // Back and Forward move between slides on phones; typed changes are never thrown away for it.
+  const seenItem = useRef(record.item);
+  useEffect(() => {
+    if (seenItem.current === record.item) return;
+    seenItem.current = record.item;
+    if (!record.open || dirty) return;
+    const next = record.item === NEW_ITEM ? null : record.item;
+    if (next === selectedId) return;
+    setSelectedId(next);
+    if (!next) setForm(EMPTY_FORM);
+  }, [dirty, record.item, record.open, selectedId]);
+
   const handleVisualEditorChange = useCallback((next: DashboardHeroInput) => {
     if (actionLock.current) return;
     setForm((current) => ({
@@ -417,6 +484,7 @@ export default function HeroBannersPage() {
     setForm(EMPTY_FORM);
     setLastOptimizations({});
     setLanguage("en");
+    record.select(NEW_ITEM);
   };
 
   const refresh = async () => {
@@ -441,61 +509,9 @@ export default function HeroBannersPage() {
       toast.error("Upload or cancel the pending Hero image before saving the slide.");
       return;
     }
-    if (form.isPublished && !form.imageUrl.trim()) {
-      toast.error("Upload a desktop image before publishing.");
-      return;
-    }
-    if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
-      toast.error("End time must be after start time.");
-      return;
-    }
-
-    const primaryLabel = form.buttonLabelEn.trim() || form.buttonLabelAr.trim();
-    if (form.targetType !== "none" && !form.targetValue.trim()) {
-      toast.error("Choose a destination for the primary button.");
-      return;
-    }
-    if (
-      form.targetType === "url" &&
-      form.targetValue.trim() &&
-      !isSafeHeroCustomUrl(form.targetValue)
-    ) {
-      toast.error("Primary custom URL must be an internal /path or an HTTP(S) URL.");
-      return;
-    }
-    if (form.isPublished && primaryLabel && form.targetType === "none") {
-      toast.error("Choose a destination before publishing the primary button.");
-      return;
-    }
-    if (
-      form.isPublished &&
-      form.targetType !== "none" &&
-      !primaryLabel &&
-      !heroIsArtworkOnly(form)
-    ) {
-      toast.error("Add a primary button label before publishing.");
-      return;
-    }
-
-    const secondaryLabel = form.secondaryButtonLabelEn.trim() || form.secondaryButtonLabelAr.trim();
-    if (form.secondaryTargetType !== "none" && !form.secondaryTargetValue.trim()) {
-      toast.error("Choose a destination for the secondary button.");
-      return;
-    }
-    if (
-      form.secondaryTargetType === "url" &&
-      form.secondaryTargetValue.trim() &&
-      !isSafeHeroCustomUrl(form.secondaryTargetValue)
-    ) {
-      toast.error("Secondary custom URL must be an internal /path or an HTTP(S) URL.");
-      return;
-    }
-    if (form.isPublished && secondaryLabel && form.secondaryTargetType === "none") {
-      toast.error("Choose a destination before publishing the secondary button.");
-      return;
-    }
-    if (form.isPublished && form.secondaryTargetType !== "none" && !secondaryLabel) {
-      toast.error("Add a secondary button label before publishing.");
+    const problem = heroProblem(form);
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
@@ -510,6 +526,7 @@ export default function HeroBannersPage() {
       await load();
       setSelectedId(saved.id);
       setForm(fromSlide(saved));
+      if (record.open) record.select(saved.id);
     } catch (cause) {
       handleHeroActionError(cause, "Hero save failed.");
     } finally {
@@ -543,6 +560,7 @@ export default function HeroBannersPage() {
       clearPendingHeroImages();
       setSelectedId(copy.id);
       setForm(fromSlide(copy));
+      if (record.open) record.select(copy.id);
       toast.success("Hero duplicated as draft.");
     } catch (cause) {
       handleHeroActionError(cause, "Duplicate failed.");
@@ -561,7 +579,13 @@ export default function HeroBannersPage() {
     const message = dirty
       ? "Delete this Hero slide? Unsaved changes will be discarded. Uploaded media stays in Media Library."
       : "Delete this Hero slide? Uploaded media stays in Media Library.";
-    if (!window.confirm(localizeMessage(message))) return;
+    const sure = await confirm({
+      title: ar ? "حذف البنر؟" : "Delete slide?",
+      description: message,
+      confirmLabel: t("Delete"),
+      destructive: true,
+    });
+    if (!sure || actionLock.current) return;
     actionLock.current = true;
     setSaving(true);
     try {
@@ -569,6 +593,7 @@ export default function HeroBannersPage() {
       clearPendingHeroImages();
       setLastOptimizations({});
       toast.success("Hero slide deleted.");
+      if (record.open) record.close();
       await load();
     } catch (cause) {
       handleHeroActionError(cause, "Delete failed.");
@@ -578,21 +603,7 @@ export default function HeroBannersPage() {
     }
   };
 
-  const move = async (direction: -1 | 1) => {
-    if (!selected) return;
-    if (busy || actionLock.current) {
-      toast.info("Wait for the current Hero action to finish first.");
-      return;
-    }
-    if (dirty) {
-      toast.info("Save or discard unsaved Hero changes before reordering slides.");
-      return;
-    }
-    const ordered = [...slides].sort((a, b) => a.sortOrder - b.sortOrder);
-    const index = ordered.findIndex((slide) => slide.id === selected.id);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= ordered.length) return;
-    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+  const saveOrder = async (ordered: DashboardHeroSlide[]) => {
     const next = ordered.map((slide, sortOrder) => ({ ...slide, sortOrder }));
     actionLock.current = true;
     setSaving(true);
@@ -605,6 +616,75 @@ export default function HeroBannersPage() {
     } catch (cause) {
       handleHeroActionError(cause, "Reorder failed.");
       await load();
+    } finally {
+      actionLock.current = false;
+      setSaving(false);
+    }
+  };
+
+  const mayReorder = () => {
+    if (busy || actionLock.current) {
+      toast.info("Wait for the current Hero action to finish first.");
+      return false;
+    }
+    if (dirty) {
+      toast.info("Save or discard unsaved Hero changes before reordering slides.");
+      return false;
+    }
+    return true;
+  };
+
+  const move = async (direction: -1 | 1) => {
+    if (!selected || !mayReorder()) return;
+    const ordered = [...slides].sort((a, b) => a.sortOrder - b.sortOrder);
+    const index = ordered.findIndex((slide) => slide.id === selected.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    await saveOrder(ordered);
+  };
+
+  /** A slide dragged onto another one takes its place. */
+  const moveTo = async (sourceId: string, targetId: string) => {
+    if (!mayReorder()) return;
+    const ordered = [...slides].sort((a, b) => a.sortOrder - b.sortOrder);
+    const from = ordered.findIndex((slide) => slide.id === sourceId);
+    const to = ordered.findIndex((slide) => slide.id === targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    ordered.splice(to, 0, ...ordered.splice(from, 1));
+    await saveOrder(ordered);
+  };
+
+  /** The switch of one row: the same checks as Save, and nothing else of the slide changes. */
+  const togglePublished = async (slide: DashboardHeroSlide) => {
+    if (busy || actionLock.current) {
+      toast.info("Wait for the current Hero action to finish first.");
+      return;
+    }
+    if (dirty && slide.id === selectedId) {
+      toast.info("Save or discard unsaved Hero changes before changing this switch.");
+      return;
+    }
+    const next = {
+      ...fromSlide(slide),
+      startsAt: slide.startsAt,
+      endsAt: slide.endsAt,
+      isPublished: !slide.isPublished,
+    };
+    const problem = next.isPublished ? heroProblem(next) : "";
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    actionLock.current = true;
+    setSaving(true);
+    try {
+      const saved = await updateDashboardHeroSlide(slide.id, next);
+      if (!saved) throw new Error("Hero save returned no record.");
+      setSlides((current) => current.map((entry) => (entry.id === saved.id ? saved : entry)));
+      toast.success("Hero slide saved.");
+    } catch (cause) {
+      handleHeroActionError(cause, "Hero save failed.");
     } finally {
       actionLock.current = false;
       setSaving(false);
@@ -670,16 +750,29 @@ export default function HeroBannersPage() {
 
       completed = true;
       if (!persistenceFailed) {
+        const device = target === "desktop" ? t("Desktop image") : t("Mobile image");
+        const sizes = `${formatBytes(optimization.source.bytes)} → ${formatBytes(optimization.output.bytes)}`;
         const summary =
           optimization.mode === "webp"
-            ? `${target === "desktop" ? "Desktop" : "Mobile"} hero optimized to WebP · ${formatBytes(optimization.source.bytes)} → ${formatBytes(optimization.output.bytes)}.`
-            : `${target === "desktop" ? "Desktop" : "Mobile"} hero uploaded in its original format. ${optimization.note}`;
+            ? ar
+              ? `${device}: صارت WebP · \u2066${sizes}\u2069.`
+              : `${target === "desktop" ? "Desktop" : "Mobile"} hero optimized to WebP · ${sizes}.`
+            : ar
+              ? `${device}: انرفعت بصيغتها الأصلية. ${localizeMessage(optimization.note)}`
+              : `${target === "desktop" ? "Desktop" : "Mobile"} hero uploaded in its original format. ${optimization.note}`;
+        const next = persisted
+          ? ar
+            ? "والبنر انحفظ."
+            : "Hero slide saved."
+          : selectedId
+            ? ar
+              ? "احفظ البنر لتظهر هالصورة."
+              : "Save the slide to publish this image."
+            : ar
+              ? "أنشئ البنر لتظهر هالصورة."
+              : "Create the slide to publish this image.";
 
-        toast.success(
-          persisted
-            ? `${summary} Hero slide saved.`
-            : `${summary} ${selectedId ? "Save the slide to publish this image." : "Create the slide to publish this image."}`,
-        );
+        toast.success(`${summary} ${next}`);
       }
     } catch (cause) {
       handleHeroActionError(cause, "Image upload failed.");
@@ -769,616 +862,708 @@ export default function HeroBannersPage() {
     ? (lang === "ar"
         ? selected.titleAr || selected.titleEn
         : selected.titleEn || selected.titleAr) ||
-      (lang === "ar" ? "شريحة بدون عنوان" : "Untitled hero")
+      (lang === "ar" ? "بنر بلا عنوان" : "Untitled hero")
     : lang === "ar"
-      ? "إنشاء شريحة"
+      ? "بنر جديد"
       : "Create hero slide";
   const editorSubtitle = selected
     ? lang === "ar"
       ? `آخر تحديث ${formatDateTime(selected.updatedAt, lang)}`
       : `Last updated ${formatDateTime(selected.updatedAt, lang)}`
     : lang === "ar"
-      ? "مسودة جديدة. تبقى التغييرات هنا حتى تنشئ الشريحة."
+      ? "مسودة جديدة. التعديلات بتضل هون لحد ما تنشئ البنر."
       : "New draft. Changes stay here until you create the slide.";
 
-  if (loading && !slides.length) {
+  const pageBusy = loading || saving || uploading !== null;
+  /** Opens the editor on phones, and only marks the row where the list stays beside it. */
+  const openSlide = (slide: DashboardHeroSlide) => {
+    if (slide.id !== selectedId) {
+      if (busy || actionLock.current) {
+        toast.info("Wait for the current Hero action to finish first.");
+        return;
+      }
+      if (dirty && !window.confirm(localizeMessage("Discard unsaved Hero changes?"))) return;
+      clearPendingHeroImages();
+      setLastOptimizations({});
+      setSelectedId(slide.id);
+      setForm(fromSlide(slide));
+    }
+    record.select(slide.id);
+  };
+  const drag = useRowDrag((source, target) => void moveTo(source, target), busy || dirty);
+  const slideName = (slide: DashboardHeroSlide, index: number) =>
+    (ar ? slide.titleAr || slide.titleEn : slide.titleEn || slide.titleAr) ||
+    (ar ? `بنر ${index + 1}` : `Slide ${index + 1}`);
+  /** When a slide starts or ends, in a few words; nothing for one that always shows. */
+  const scheduleNote = (slide: DashboardHeroSlide) => {
+    const state = getHeroScheduleState(slide);
+    if (state === "scheduled") return `${ar ? "من" : "From"} ${formatDate(slide.startsAt, lang)}`;
+    if (state === "expired") return `${ar ? "خلص" : "Ended"} ${formatDate(slide.endsAt, lang)}`;
+    if (state === "live" && slide.endsAt)
+      return `${ar ? "لحد" : "Until"} ${formatDate(slide.endsAt, lang)}`;
+    return "";
+  };
+  const linkStatus = (status: string) =>
+    ({
+      active: ar ? "نشط" : "active",
+      draft: ar ? "مسودة" : "draft",
+      archived: ar ? "مؤرشف" : "archived",
+    })[status] ?? status;
+
+  /** One text of the banner in the language that is being written. */
+  const written = (
+    name:
+      | "eyebrow"
+      | "title"
+      | "subtitle"
+      | "buttonLabel"
+      | "secondaryButtonLabel"
+      | "imageAlt"
+      | "mobileImageAlt",
+  ) => {
+    const key = `${name}${language === "ar" ? "Ar" : "En"}` as const;
+    return {
+      dir: language === "ar" ? ("rtl" as const) : ("ltr" as const),
+      value: form[key],
+      onChange: (event: { target: { value: string } }) =>
+        setForm((current) => ({ ...current, [key]: event.target.value })),
+    };
+  };
+  const setVisual = (patch: Partial<HeroVisualConfig>) =>
+    setForm((current) => ({ ...current, visualConfig: { ...current.visualConfig, ...patch } }));
+
+  const languageSwitch = (
+    <div className="sc-seg" role="group" aria-label={ar ? "لغة النص" : "Text language"}>
+      <button type="button" aria-pressed={language === "ar"} onClick={() => setLanguage("ar")}>
+        العربية
+      </button>
+      <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>
+        {t("English")}
+      </button>
+    </div>
+  );
+
+  const linkFields = (which: "primary" | "secondary") => {
+    const first = which === "primary";
+    const type = first ? form.targetType : form.secondaryTargetType;
+    const value = first ? form.targetValue : form.secondaryTargetValue;
+    const options = first ? linkOptions : secondaryLinkOptions;
+    const setValue = (next: string) =>
+      setForm((current) =>
+        first ? { ...current, targetValue: next } : { ...current, secondaryTargetValue: next },
+      );
     return (
-      <div className="sc-sf">
-        <div role="status" aria-busy="true" aria-label={lang === "ar" ? "جارٍ تحميل الشرائح" : "Loading slides"} className="grid min-h-[480px] place-items-center rounded-xl border border-border bg-card">
-          <Loader2 className="size-5 animate-spin text-primary" />
-        </div>
+      <div className="st-fields is-two">
+        <Field label={t("Target type")}>
+          <select
+            value={type}
+            onChange={(e) => {
+              const next = e.target.value as HeroTargetType;
+              setForm((current) =>
+                first
+                  ? { ...current, targetType: next, targetValue: "" }
+                  : { ...current, secondaryTargetType: next, secondaryTargetValue: "" },
+              );
+            }}
+          >
+            <option value="none">{first ? t("No link") : t("No second button")}</option>
+            <option value="product">{t("Product")}</option>
+            <option value="collection">{t("Collection")}</option>
+            <option value="url">{t("Custom URL")}</option>
+          </select>
+        </Field>
+        <Field label={t("Button style")}>
+          <select
+            value={first ? form.buttonStyle : form.secondaryButtonStyle}
+            onChange={(e) => {
+              const next = e.target.value as HeroButtonStyle;
+              setForm((current) =>
+                first
+                  ? { ...current, buttonStyle: next }
+                  : { ...current, secondaryButtonStyle: next },
+              );
+            }}
+          >
+            <option value="primary">{t("Primary")}</option>
+            <option value="secondary">{t("Secondary")}</option>
+            <option value="light">{t("Light")}</option>
+            <option value="dark">{t("Dark")}</option>
+          </select>
+        </Field>
+        <Field
+          wide
+          label={t("Destination")}
+          hint={
+            <>
+              {t("Resolved path:")}{" "}
+              <bdi dir="ltr">{(first ? targetHref(form) : secondaryTargetHref(form)) || null}</bdi>
+              {(first ? targetHref(form) : secondaryTargetHref(form)) ? null : t("No destination")}
+            </>
+          }
+        >
+          {type === "product" || type === "collection" ? (
+            <select value={value} onChange={(e) => setValue(e.target.value)}>
+              <option value="">
+                {type === "product"
+                  ? ar
+                    ? "اختار المنتج"
+                    : "Choose product"
+                  : ar
+                    ? "اختار المجموعة"
+                    : "Choose collection"}
+              </option>
+              {options.map((option) => (
+                <option key={option.id} value={option.value} disabled={option.status !== "active"}>
+                  {option.label} · {linkStatus(option.status)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              dir="ltr"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              disabled={type === "none"}
+              placeholder={t("/shop or https://...")}
+            />
+          )}
+        </Field>
+        <label className="st-tick is-full">
+          <input
+            type="checkbox"
+            className="sc-check"
+            checked={first ? form.openInNewTab : form.secondaryOpenInNewTab}
+            onChange={(e) =>
+              setForm((current) =>
+                first
+                  ? { ...current, openInNewTab: e.target.checked }
+                  : { ...current, secondaryOpenInNewTab: e.target.checked },
+              )
+            }
+          />
+          {t("Open in new tab")}
+        </label>
       </div>
     );
-  }
+  };
+
+  const saveButton = (tall: boolean) => (
+    <button
+      type="button"
+      onClick={() => void save()}
+      disabled={busy || hasPendingHeroImages || !formDirty}
+      className={`sc-btn is-primary${tall ? " is-wide" : " st-save"}`}
+    >
+      {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+      {editorMode === "edit" ? t("Save changes") : t("Create slide")}
+    </button>
+  );
+  const unsaved = hasPendingHeroImages
+    ? t("Hero image ready to upload")
+    : t("Unsaved Hero changes");
+  const newSlideButton = (
+    <button type="button" onClick={newSlide} disabled={busy} className="sc-btn st-new">
+      <Plus aria-hidden="true" />
+      {t("New slide")}
+    </button>
+  );
+  const firstLoad = loading && !slides.length;
 
   return (
-    <div className="sc-sf">
+    <>
       {imageEditor.dialog}
+      {confirmDialog}
       {loadError ? (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          <div className="min-w-0 flex-1 break-words">
-            <p className="font-semibold">{lang === "ar" ? "تعذّر تحميل الشرائح. أعد المحاولة قبل إجراء تغييرات." : "Slides could not be loaded. Retry before making changes."}</p>
-            <p className="mt-1 text-xs">{loadError}</p>
-          </div>
-          <button type="button" disabled={busy} onClick={() => void refresh()} className="min-h-10 rounded-lg border border-current px-3 disabled:opacity-50">{t("Retry")}</button>
+        // Outside the switched-off page: trying again must stay possible.
+        <div className="st-top-error">
+          <StoreLoadError
+            title={
+              ar
+                ? "ما قدرنا نحمّل البنرات. جرّب مرة تانية قبل ما تعدّل."
+                : "Slides could not be loaded. Retry before making changes."
+            }
+            error={loadError}
+            busy={busy}
+            onRetry={() => void refresh()}
+          />
         </div>
       ) : null}
-      <fieldset disabled={loading || saving || uploading !== null || Boolean(loadError)} aria-busy={loading || saving || uploading !== null} className="m-0 min-w-0 border-0 p-0">
-      <PageHeader
-        eyebrow="Store content / CMS"
-        title="Hero banners"
-        description={lang === "ar" ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين. تتبدّل الشرائح المنشورة تلقائيًا كل 5 ثوانٍ حسب ترتيبها." : "Hero banners, their schedule, links and images in both languages. Published slides rotate every 5 seconds, in this order."}
+      <fieldset
+        disabled={pageBusy || Boolean(loadError)}
+        aria-busy={pageBusy}
+        className="sc-page st-page st-hero has-late-actions"
+        data-open={record.open || undefined}
       >
-        <button
-          onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
-          className="dashboard-button"
+        <PageHeader
+          eyebrow="Store content / CMS"
+          title="Hero banners"
+          description={
+            ar
+              ? "بنرات الواجهة الرئيسية، مواعيد عرضها وروابطها وصورها باللغتين. تتبدّل البنرات المنشورة تلقائيًا كل 5 ثوانٍ حسب ترتيبها."
+              : "Hero banners, their schedule, links and images in both languages. Published slides rotate every 5 seconds, in this order."
+          }
+          badge={
+            dirty ? (
+              <span role="status">
+                <Pill tone="warn">{unsaved}</Pill>
+              </span>
+            ) : undefined
+          }
         >
-          <ExternalLink className="size-3.5" /> {t("View storefront")}
-        </button>
-        <button
-          onClick={() => void refresh()}
-          disabled={busy}
-          className="dashboard-button"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> {t("Refresh")}
-        </button>
-        <button
-          onClick={newSlide}
-          disabled={busy}
-          className="dashboard-button dashboard-button-primary"
-        >
-          <Plus className="size-4" /> {t("New slide")}
-        </button>
-      </PageHeader>
+          <button
+            type="button"
+            onClick={() => window.open("/", "_blank", "noopener,noreferrer")}
+            className="sc-btn is-ghost"
+          >
+            <ExternalLink aria-hidden="true" />
+            {t("View storefront")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={busy}
+            className="sc-btn is-ghost"
+          >
+            <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            {t("Refresh")}
+          </button>
+          {firstLoad || loadError ? null : saveButton(false)}
+        </PageHeader>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="sc-sf-panel self-start">
-          <div className="sc-sf-panel-head">
-            <div className="min-w-0">
-              <div className="sc-sf-panel-title">
-                {t("Slides")}
-                <span className="sc-list-tab-count">{slides.length}</span>
+        {firstLoad ? (
+          <RowsSkeleton label={ar ? "عم نحمّل البنرات" : "Loading slides"} rows={3} />
+        ) : loadError && !slides.length ? null : (
+          <div className="st-hero-grid">
+            <section className="st-stack st-hero-list">
+              <div className="st-list-head">
+                <h2>
+                  {t("Slides")} <span className="sc-muted">{slides.length}</span>
+                </h2>
+                {newSlideButton}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5" aria-label={lang === "ar" ? "حالة الشرائح" : "Slide status"}>
-                <span className="sc-sf-pill" data-tone="success">
-                  {statusText("Live", lang, t)} <span className="tabular-nums">{liveCount}</span>
+              {dirty ? (
+                <div className="sc-notice st-phone-draft">
+                  <span className="grow">{unsaved}</span>
+                  <button
+                    type="button"
+                    className="sc-link"
+                    onClick={() => record.select(selectedId ?? NEW_ITEM)}
+                  >
+                    {ar ? "كمّل التعديل" : "Continue editing"}
+                  </button>
+                </div>
+              ) : null}
+              {slides.length ? (
+                <ul className="st-rows">
+                  {slides.map((slide, index) => {
+                    const badge = statusBadge(slide);
+                    const name = slideName(slide, index);
+                    return (
+                      <li
+                        key={slide.id}
+                        data-hero-slide={slide.id}
+                        data-selected={selectedId === slide.id || undefined}
+                        {...drag.row(slide.id)}
+                      >
+                        {slides.length > 1 ? drag.grip(slide.id) : null}
+                        <button
+                          type="button"
+                          className="st-open"
+                          data-catalog-open={slide.id}
+                          aria-current={selectedId === slide.id ? "true" : undefined}
+                          onClick={() => openSlide(slide)}
+                        >
+                          <RowPicture src={slide.imageUrl} />
+                          <span className="st-row-text">
+                            <span className="st-row-name">
+                              <bdi>{name}</bdi>
+                            </span>
+                            <span className="st-row-facts">
+                              <Pill tone={badge.tone}>{statusText(badge.label, lang, t)}</Pill>
+                              {scheduleNote(slide) ? <span>{scheduleNote(slide)}</span> : null}
+                            </span>
+                          </span>
+                        </button>
+                        <RowSwitch
+                          label={`${t("Published")}: ${name}`}
+                          checked={slide.isPublished}
+                          disabled={busy}
+                          onChange={() => void togglePublished(slide)}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="sc-box sc-empty">
+                  <Images className="size-8" aria-hidden="true" />
+                  <p className="sc-strong">{t("No hero slides yet.")}</p>
+                  <p>
+                    {ar
+                      ? "اعمل أول بنر: صورة للكمبيوتر وصورة للموبايل، عنوان وزر."
+                      : "Create the first slide: a desktop and a mobile image, a title and a button."}
+                  </p>
+                </div>
+              )}
+              <p className="st-note" aria-label={ar ? "حالة البنرات" : "Slide status"}>
+                {statusText("Live", lang, t)} {liveCount} · {statusText("Scheduled", lang, t)}{" "}
+                {scheduledCount} ·{" "}
+                <span title={t("Media assets")}>
+                  {ar ? "صور المكتبة" : "Library images"} {media.length}
                 </span>
-                <span className="sc-sf-pill" data-tone="info">
-                  {statusText("Scheduled", lang, t)} <span className="tabular-nums">{scheduledCount}</span>
-                </span>
-                <span className="sc-sf-pill" title={t("Media assets")}>
-                  {lang === "ar" ? "صور المكتبة" : "Library images"} <span className="tabular-nums">{media.length}</span>
-                </span>
-              </div>
-            </div>
-            <button
-              onClick={newSlide}
-              aria-label={t("New slide")}
-              title={t("New slide")}
-              className="sc-sf-icon-button"
-            >
-              <Plus />
-            </button>
-          </div>
-          <div className="flex gap-2 overflow-x-auto p-2.5 sm:p-3 xl:block xl:max-h-[760px] xl:overflow-y-auto xl:p-0">
-            {slides.map((slide, index) => {
-              const badge = statusBadge(slide);
-              return (
-                <button
-                  key={slide.id}
-                  onClick={() => {
-                    if (busy || actionLock.current) {
-                      toast.info("Wait for the current Hero action to finish first.");
-                      return;
-                    }
-                      if (
-                        dirty &&
-                        !window.confirm(localizeMessage("Discard unsaved Hero changes?"))
-                      )
-                        return;
-                    clearPendingHeroImages();
-                    setLastOptimizations({});
-                    setSelectedId(slide.id);
-                    setForm(fromSlide(slide));
-                  }}
-                  aria-current={selectedId === slide.id ? "true" : undefined}
-                  className={`sc-sf-slide grid w-full min-w-[196px] grid-cols-[52px_1fr] gap-2.5 border p-2.5 text-start transition sm:min-w-[230px] sm:grid-cols-[64px_1fr] sm:gap-3 sm:p-3 xl:min-w-0 xl:border-x-0 xl:border-b-0 xl:first:border-t-0 ${selectedId === slide.id ? "is-selected" : "border-border bg-card hover:bg-muted/50"}`}
-                >
-                  <div className="grid h-12 w-[52px] place-items-center overflow-hidden rounded-md border border-border bg-muted sm:h-14 sm:w-16">
-                    {slide.imageUrl ? (
-                      <img src={slide.imageUrl} alt="" className="size-full object-cover" />
-                    ) : (
-                      <ImageIcon className="size-5 text-slate-300" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-foreground">
-                        {(lang === "ar"
-                          ? slide.titleAr || slide.titleEn
-                          : slide.titleEn || slide.titleAr) ||
-                          (lang === "ar" ? `شريحة ${index + 1}` : `Slide ${index + 1}`)}
-                    </div>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <span className="sc-sf-pill" data-tone={badge.tone}>
-                        {statusText(badge.label, lang, t)}
-                      </span>
-                      <span className="text-xs tabular-nums text-muted-foreground">#{index + 1}</span>
-                    </div>
-                  </div>
+              </p>
+            </section>
+
+            <div className="st-hero-record">
+              <section className="sc-box st-hero-head">
+                <button type="button" className="sc-link st-back" onClick={record.close}>
+                  <ArrowLeft className="dashboard-directional" aria-hidden="true" />
+                  {ar ? "كل البنرات" : "All slides"}
                 </button>
-              );
-            })}
-            {!slides.length ? (
-              <div className="min-w-full px-5 py-10 text-center">
-                <div className="sc-sf-empty-title">{t("No hero slides yet.")}</div>
-                <p className="sc-sf-empty-text">
-                  {lang === "ar"
-                    ? "أنشئ أول شريحة: صورة للكمبيوتر وأخرى للجوال، عنوان وزر."
-                    : "Create the first slide: a desktop and a mobile image, a title and a button."}
-                </p>
-              </div>
-            ) : null}
-          </div>
-        </aside>
-
-        <div className="flex flex-col gap-4">
-          <section className="order-1 rounded-xl border border-slate-200 bg-white p-3.5 sm:rounded-2xl sm:p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0">
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="sc-sf-pill" data-tone={editorMode === "edit" ? undefined : "warning"}>
-                    {editorMode === "edit" ? t("Editing slide") : t("New slide")}
-                  </span>
-                  {selected ? (
-                    <span className="sc-sf-pill" data-tone={statusBadge(selected).tone}>
-                      {statusText(statusBadge(selected).label, lang, t)}
+                <div className="st-hero-title">
+                  <div className="st-row-text">
+                    <span className="st-row-facts">
+                      {editorMode === "edit" ? t("Editing slide") : t("New slide")}
+                      {selected ? (
+                        <Pill tone={statusBadge(selected).tone}>
+                          {statusText(statusBadge(selected).label, lang, t)}
+                        </Pill>
+                      ) : null}
                     </span>
+                    <h2 id="catalog-record-name" tabIndex={-1}>
+                      <bdi>{editorTitle}</bdi>
+                    </h2>
+                    <p className="sc-muted">{editorSubtitle}</p>
+                  </div>
+                  {selected ? (
+                    <MoreMenu
+                      label={ar ? "إجراءات البنر" : "Slide actions"}
+                      disabled={busy}
+                      items={[
+                        {
+                          key: "up",
+                          label: t("Move slide up"),
+                          icon: ArrowUp,
+                          disabled: dirty || slides[0]?.id === selected.id,
+                          onSelect: () => void move(-1),
+                        },
+                        {
+                          key: "down",
+                          label: t("Move slide down"),
+                          icon: ArrowDown,
+                          disabled: dirty || slides.at(-1)?.id === selected.id,
+                          onSelect: () => void move(1),
+                        },
+                        {
+                          key: "duplicate",
+                          label: t("Duplicate"),
+                          icon: Copy,
+                          disabled: dirty,
+                          title: dirty
+                            ? localizeMessage(
+                                "Save or discard unsaved Hero changes before duplicating.",
+                              )
+                            : undefined,
+                          onSelect: () => void duplicate(),
+                        },
+                        {
+                          key: "delete",
+                          label: t("Delete"),
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => void remove(),
+                        },
+                      ]}
+                    />
                   ) : null}
                 </div>
-                <h2 className="truncate text-[17px] font-semibold text-foreground">
-                  {editorTitle}
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">{editorSubtitle}</p>
-              </div>
+              </section>
 
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                {selected ? (
-                  <>
+              <section className="st-preview-panel st-hero-preview">
+                <div className="st-preview-head">
+                  <h2>{t("Design & live preview")}</h2>
+                  <div
+                    className="sc-seg"
+                    role="group"
+                    aria-label={ar ? "جهاز المعاينة" : "Preview device"}
+                  >
                     <button
-                      aria-label={t("Move slide up")}
-                      onClick={() => void move(-1)}
-                      disabled={busy || dirty}
-                      title={t("Move slide up")}
-                      className="dashboard-button justify-center px-2.5"
+                      type="button"
+                      aria-pressed={previewMode === "mobile"}
+                      onClick={() => setPreviewMode("mobile")}
                     >
-                      <ArrowUp className="size-4" />
+                      {t("Mobile")}
                     </button>
                     <button
-                      aria-label={t("Move slide down")}
-                      onClick={() => void move(1)}
-                      disabled={busy || dirty}
-                      title={t("Move slide down")}
-                      className="dashboard-button justify-center px-2.5"
+                      type="button"
+                      aria-pressed={previewMode === "desktop"}
+                      onClick={() => setPreviewMode("desktop")}
                     >
-                      <ArrowDown className="size-4" />
+                      {t("Desktop")}
                     </button>
-                    <button
-                      onClick={() => void duplicate()}
-                      disabled={busy || dirty}
-                      className="dashboard-button justify-center"
-                    >
-                      <Copy className="size-3.5" /> {t("Duplicate")}
-                    </button>
-                    <button
-                      onClick={() => void remove()}
-                      disabled={busy}
-                      className="dashboard-button justify-center text-destructive"
-                    >
-                      <Trash2 className="size-3.5" /> {t("Delete")}
-                    </button>
-                  </>
-                ) : null}
-                <button
-                  onClick={() => void save()}
-                  disabled={busy || hasPendingHeroImages || !formDirty}
-                  className="dashboard-button dashboard-button-primary order-first col-span-2 w-full justify-center sm:order-none sm:col-auto sm:w-auto"
-                >
-                  {saving ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : (
-                    <Save className="size-3.5" />
-                  )}
-                  {editorMode === "edit" ? t("Save changes") : t("Create slide")}
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <section className="order-2 rounded-xl border border-slate-200 bg-white p-3.5 sm:rounded-2xl sm:p-5 xl:order-2">
-            <div className="mb-3 text-[13px] font-bold text-[#14203a] sm:mb-4">
-              {t("Design & live preview")}
-            </div>
-            <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:justify-between">
-              <div className="flex rounded-xl bg-slate-100 p-1">
-                <button
-                  onClick={() => setPreviewMode("desktop")}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold ${previewMode === "desktop" ? "bg-white shadow-sm" : "text-slate-500"}`}
-                >
-                  <Monitor className="size-3.5" /> {t("Desktop")}
-                </button>
-                <button
-                  onClick={() => setPreviewMode("mobile")}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold ${previewMode === "mobile" ? "bg-white shadow-sm" : "text-slate-500"}`}
-                >
-                  <Smartphone className="size-3.5" /> {t("Mobile")}
-                </button>
-              </div>
-              <div className="flex rounded-xl bg-slate-100 p-1">
-                <button
-                  onClick={() => setLanguage("en")}
-                  className={`rounded-lg px-3 py-2 text-[10px] font-bold ${language === "en" ? "bg-white shadow-sm" : "text-slate-500"}`}
-                >
-                  {t("EN")}
-                </button>
-                <button
-                  onClick={() => setLanguage("ar")}
-                  className={`rounded-lg px-3 py-2 text-[10px] font-bold ${language === "ar" ? "bg-white shadow-sm" : "text-slate-500"}`}
-                >
-                  {t("AR")}
-                </button>
-              </div>
-            </div>
-
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2">
-              <button
-                type="button"
-                onClick={() =>
-                  (activePreviewTarget === "desktop"
-                    ? desktopFileRef.current
-                    : mobileFileRef.current
-                  )?.click()
-                }
-                disabled={uploading !== null}
-                className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-[10px] font-bold text-white disabled:opacity-50 sm:flex-none"
-              >
-                {uploading === activePreviewTarget ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <UploadCloud className="size-3.5" />
-                )}
-                {activePreviewUrl ? t("Replace image") : t("Upload image")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMediaTarget(activePreviewTarget)}
-                disabled={uploading !== null}
-                className="flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 disabled:opacity-50"
-              >
-                <ImageIcon className="size-3.5" /> {t("Library")}
-              </button>
-              {activePreviewUrl ? (
-                <button
-                  type="button"
-                  onClick={() => void adjustExistingHero(activePreviewTarget, activePreviewUrl)}
-                  disabled={uploading !== null}
-                  className="flex min-h-10 items-center justify-center rounded-lg border border-indigo-200 bg-white px-3 text-[10px] font-bold text-indigo-600 disabled:opacity-50"
-                >
-                  {t("Adjust")}
-                </button>
-              ) : null}
-            </div>
-
-            {activePendingHeroImage ? (
-              <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-[10px] font-bold text-amber-900">
-                      {previewMode === "desktop" ? t("Desktop") : t("Mobile")} {t("image ready")}
-                    </div>
-                    <div className="mt-0.5 text-[9px] leading-4 text-amber-700">
-                      {t("Review the Hero above, then confirm the upload.")}
-                    </div>
                   </div>
-                  <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[8px] font-bold text-amber-700">
-                    {t("Not uploaded yet")}
-                  </span>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void upload(activePendingHeroImage, activePreviewTarget)}
-                    disabled={uploading !== null}
-                    className="min-h-11 rounded-lg bg-[#14203a] px-3 text-[10px] font-bold text-white disabled:opacity-50"
+                  <div
+                    className="sc-seg"
+                    role="group"
+                    aria-label={ar ? "لغة المعاينة" : "Preview language"}
                   >
-                    {uploading === activePreviewTarget ? t("Uploading…") : t("Confirm upload")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => clearPendingHeroImages(activePreviewTarget)}
-                    disabled={uploading !== null}
-                    className="min-h-11 rounded-lg border border-amber-200 bg-white px-3 text-[10px] font-bold text-amber-800 disabled:opacity-50"
-                  >
-                    {t("Cancel")}
-                  </button>
+                    {(["ar", "en"] as const).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        aria-pressed={language === code}
+                        aria-label={code === "ar" ? "العربية" : t("English")}
+                        onClick={() => setLanguage(code)}
+                      >
+                        {code.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : null}
 
-            <HeroVisualEditor
-              key={selectedId ?? "new"}
-              form={previewForm}
-              onChange={handleVisualEditorChange}
-              mode={previewMode}
-              language={language}
-            />
-          </section>
-          <details className="group order-3 overflow-hidden rounded-2xl border border-slate-200 bg-white xl:order-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-              <div>
-                <div className="text-[13px] font-bold text-[#14203a]">{t("Content")}</div>
-                <div className="mt-0.5 text-[10px] text-slate-400">
-                  {t("Title, subtitle and bilingual button labels.")}
-                </div>
-              </div>
-              <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-slate-100 p-4 sm:p-5">
-              <div className="mb-5 flex gap-2 rounded-xl bg-slate-100 p-1">
-                <button
-                  onClick={() => setLanguage("en")}
-                  className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-bold ${language === "en" ? "bg-white text-[#14203a] shadow-sm" : "text-slate-500"}`}
-                >
-                  {t("English")}
-                </button>
-                <button
-                  onClick={() => setLanguage("ar")}
-                  className={`flex-1 rounded-lg px-3 py-2 text-[10px] font-bold ${language === "ar" ? "bg-white text-[#14203a] shadow-sm" : "text-slate-500"}`}
-                >
-                  العربية
-                </button>
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Eyebrow text")}
-                  </span>
-                  <input
-                    dir={language === "ar" ? "rtl" : "ltr"}
-                    value={language === "ar" ? form.eyebrowAr : form.eyebrowEn}
-                    onChange={(e) =>
-                      setForm((current) =>
-                        language === "ar"
-                          ? { ...current, eyebrowAr: e.target.value }
-                          : { ...current, eyebrowEn: e.target.value },
-                      )
-                    }
-                    placeholder={language === "ar" ? "مثال: وصل حديثاً" : t("e.g. New arrival")}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Title")}
-                  </span>
-                  <input
-                    dir={language === "ar" ? "rtl" : "ltr"}
-                    value={language === "ar" ? form.titleAr : form.titleEn}
-                    onChange={(e) =>
-                      setForm((current) =>
-                        language === "ar"
-                          ? { ...current, titleAr: e.target.value }
-                          : { ...current, titleEn: e.target.value },
-                      )
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-                <label className="block lg:col-span-2">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Subtitle")}
-                  </span>
-                  <textarea
-                    dir={language === "ar" ? "rtl" : "ltr"}
-                    value={language === "ar" ? form.subtitleAr : form.subtitleEn}
-                    onChange={(e) =>
-                      setForm((current) =>
-                        language === "ar"
-                          ? { ...current, subtitleAr: e.target.value }
-                          : { ...current, subtitleEn: e.target.value },
-                      )
-                    }
-                    className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Primary button label")}
-                  </span>
-                  <input
-                    dir={language === "ar" ? "rtl" : "ltr"}
-                    value={language === "ar" ? form.buttonLabelAr : form.buttonLabelEn}
-                    onChange={(e) =>
-                      setForm((current) =>
-                        language === "ar"
-                          ? { ...current, buttonLabelAr: e.target.value }
-                          : { ...current, buttonLabelEn: e.target.value },
-                      )
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Secondary button label")}
-                  </span>
-                  <input
-                    dir={language === "ar" ? "rtl" : "ltr"}
-                    value={
-                      language === "ar" ? form.secondaryButtonLabelAr : form.secondaryButtonLabelEn
-                    }
-                    onChange={(e) =>
-                      setForm((current) =>
-                        language === "ar"
-                          ? { ...current, secondaryButtonLabelAr: e.target.value }
-                          : { ...current, secondaryButtonLabelEn: e.target.value },
-                      )
-                    }
-                    placeholder={language === "ar" ? "اختياري" : t("Optional")}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[12px] outline-none focus:border-indigo-400"
-                  />
-                </label>
-              </div>
-            </div>
-          </details>
-
-          <details
-            open={hasPendingHeroImages || undefined}
-            className="group order-4 overflow-hidden rounded-2xl border border-slate-200 bg-white xl:order-4"
-          >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-              <div>
-                <div className="text-[13px] font-bold text-[#14203a]">{t("Media")}</div>
-                <div className="mt-0.5 text-[10px] text-slate-400">
-                  {t("Desktop and mobile Hero images, upload and optimization.")}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {hasPendingHeroImages ? (
-                  <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700">
-                    {t("Upload pending")}
-                  </span>
-                ) : null}
-                <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-              </div>
-            </summary>
-            <div className="border-t border-slate-100 p-4 sm:p-5">
-              <div className="grid gap-4 lg:grid-cols-2">
-                {(["desktop", "mobile"] as const).map((target) => {
-                  const isDesktop = target === "desktop";
-                  const url = isDesktop ? form.imageUrl : form.mobileImageUrl;
-                  const pendingPreviewUrl = pendingPreviewUrls[target];
-                  const displayUrl = pendingPreviewUrl || url;
-                  const alt = isDesktop
-                    ? language === "ar"
-                      ? form.imageAltAr
-                      : form.imageAltEn
-                    : language === "ar"
-                      ? form.mobileImageAltAr
-                      : form.mobileImageAltEn;
-                  const optimization = lastOptimizations[target];
-                  return (
-                    <div
-                      key={target}
-                      className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 sm:p-5"
-                    >
-                      <div className="mb-4 flex items-center justify-between">
-                        <div>
-                          <div className="flex items-center gap-2 text-[12px] font-bold text-[#14203a]">
-                            {isDesktop ? (
-                              <Monitor className="size-4" />
-                            ) : (
-                              <Smartphone className="size-4" />
-                            )}{" "}
-                            {isDesktop ? t("Desktop image") : t("Mobile image")}
-                          </div>
-                          <div className="mt-1 text-[10px] text-slate-400">
-                            {isDesktop
-                              ? t("Required when published · 16:9 landscape")
-                              : t("Optional mobile-specific crop · 16:9 landscape")}
-                          </div>
-                          <div className="mt-1 text-[9px] font-semibold text-emerald-600">
-                            {t("JPG / PNG / WebP / AVIF → WebP · max")}{" "}
-                            {isDesktop ? "1920" : "1080"} {t("px")}
-                          </div>
+                <HeroVisualEditor
+                  key={selectedId ?? "new"}
+                  form={previewForm}
+                  onChange={handleVisualEditorChange}
+                  mode={previewMode}
+                  language={language}
+                  tools={
+                    <>
+                      {activePendingHeroImage ? (
+                        <div className="sc-notice st-pending">
+                          <span className="grow">
+                            <b className="sc-strong">
+                              {previewMode === "desktop" ? t("Desktop") : t("Mobile")}{" "}
+                              {t("image ready")} · {t("Not uploaded yet")}
+                            </b>
+                            <span>{t("Review the Hero above, then confirm the upload.")}</span>
+                          </span>
+                          <span className="st-picks">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void upload(activePendingHeroImage, activePreviewTarget)
+                              }
+                              disabled={uploading !== null}
+                              className="sc-btn is-primary"
+                            >
+                              {uploading === activePreviewTarget
+                                ? t("Uploading…")
+                                : t("Confirm upload")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => clearPendingHeroImages(activePreviewTarget)}
+                              disabled={uploading !== null}
+                              className="sc-btn"
+                            >
+                              {t("Cancel")}
+                            </button>
+                          </span>
                         </div>
-                      </div>
-                      <div className="relative mb-3 grid aspect-[16/9] w-full max-w-[220px] overflow-hidden rounded-xl bg-slate-100">
-                        {displayUrl ? (
-                          <img src={displayUrl} alt={alt} className="size-full object-cover" />
-                        ) : (
-                          <div className="grid place-items-center">
-                            <ImageIcon className="size-7 text-slate-300" />
-                          </div>
-                        )}
-                        {pendingPreviewUrl ? (
-                          <div className="absolute bottom-2 start-2 rounded-full bg-slate-950/75 px-2.5 py-1 text-[9px] font-bold text-white backdrop-blur">
-                            {t("Ready to upload")}
-                          </div>
-                        ) : null}
-                      </div>
-                      <input
-                        ref={isDesktop ? desktopFileRef : mobileFileRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif"
-                        className="hidden"
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          event.currentTarget.value = "";
-                          if (!file) return;
-                          void editHeroFile(file, target);
-                        }}
-                      />
-                      <div className="flex flex-wrap gap-2">
+                      ) : null}
+                      <div className="st-picks">
                         <button
+                          type="button"
                           onClick={() =>
-                            (isDesktop ? desktopFileRef.current : mobileFileRef.current)?.click()
+                            (activePreviewTarget === "desktop"
+                              ? desktopFileRef.current
+                              : mobileFileRef.current
+                            )?.click()
                           }
                           disabled={uploading !== null}
-                          className="flex h-9 items-center gap-2 rounded-xl bg-indigo-50 px-3 text-[10px] font-bold text-indigo-700 disabled:opacity-50"
+                          className="sc-btn"
                         >
-                          {uploading === target ? (
-                            <Loader2 className="size-3.5 animate-spin" />
+                          {uploading === activePreviewTarget ? (
+                            <Loader2 className="animate-spin" aria-hidden="true" />
                           ) : (
-                            <UploadCloud className="size-3.5" />
-                          )}{" "}
-                          {t("Upload")}
+                            <UploadCloud aria-hidden="true" />
+                          )}
+                          {activePreviewUrl ? t("Replace image") : t("Upload image")}
                         </button>
                         <button
-                          onClick={() => setMediaTarget(target)}
+                          type="button"
+                          onClick={() => setMediaTarget(activePreviewTarget)}
                           disabled={uploading !== null}
-                          className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[10px] font-bold text-slate-600 disabled:opacity-50"
+                          className="sc-btn"
                         >
-                          <ImageIcon className="size-3.5" /> {t("Library")}
+                          <ImageIcon aria-hidden="true" />
+                          {t("Library")}
                         </button>
-                        {url ? (
+                        {activePreviewUrl ? (
                           <button
                             type="button"
-                            onClick={() => void adjustExistingHero(target, url)}
+                            onClick={() =>
+                              void adjustExistingHero(activePreviewTarget, activePreviewUrl)
+                            }
                             disabled={uploading !== null}
-                            className="h-9 rounded-xl border border-indigo-200 px-3 text-[10px] font-bold text-indigo-600 disabled:opacity-50"
+                            className="sc-btn"
                           >
+                            <Crop aria-hidden="true" />
                             {t("Adjust")}
                           </button>
                         ) : null}
-                        {url ? (
+                      </div>
+                    </>
+                  }
+                />
+              </section>
+
+              <section className="sc-box st-sections">
+                <Fold
+                  open
+                  title={t("Content")}
+                  text={t("Title, subtitle and bilingual button labels.")}
+                >
+                  {languageSwitch}
+                  <div className="st-fields is-two">
+                    <Field label={t("Title")}>
+                      <input {...written("title")} />
+                    </Field>
+                    <Field label={t("Eyebrow text")}>
+                      <input
+                        {...written("eyebrow")}
+                        placeholder={language === "ar" ? "مثال: وصل حديثاً" : "e.g. New arrival"}
+                      />
+                    </Field>
+                    <Field wide label={t("Subtitle")}>
+                      <textarea rows={2} {...written("subtitle")} />
+                    </Field>
+                    <Field label={t("Primary button label")}>
+                      <input {...written("buttonLabel")} />
+                    </Field>
+                    <Field label={t("Secondary button label")}>
+                      <input
+                        {...written("secondaryButtonLabel")}
+                        placeholder={language === "ar" ? "اختياري" : "Optional"}
+                      />
+                    </Field>
+                  </div>
+                </Fold>
+
+                <Fold
+                  open={hasPendingHeroImages}
+                  title={t("Media")}
+                  text={t("Desktop and mobile Hero images, upload and optimization.")}
+                  badge={
+                    hasPendingHeroImages ? (
+                      <Pill tone="warn">{t("Upload pending")}</Pill>
+                    ) : undefined
+                  }
+                >
+                  {languageSwitch}
+                  {(["desktop", "mobile"] as const).map((target) => {
+                    const isDesktop = target === "desktop";
+                    const url = isDesktop ? form.imageUrl : form.mobileImageUrl;
+                    const pendingPreviewUrl = pendingPreviewUrls[target];
+                    const displayUrl = pendingPreviewUrl || url;
+                    const alt = written(isDesktop ? "imageAlt" : "mobileImageAlt");
+                    const optimization = lastOptimizations[target];
+                    const DeviceIcon = isDesktop ? Monitor : Smartphone;
+                    return (
+                      <section key={target} className="st-device" data-hero-media={target}>
+                        <div className="st-device-row">
+                          <span className="st-device-picture">
+                            {displayUrl ? (
+                              <img src={displayUrl} alt={alt.value} />
+                            ) : (
+                              <ImageIcon aria-hidden="true" />
+                            )}
+                          </span>
+                          <div className="st-row-text">
+                            <h3>
+                              <DeviceIcon aria-hidden="true" />
+                              {isDesktop ? t("Desktop image") : t("Mobile image")}
+                              {pendingPreviewUrl ? (
+                                <Pill tone="warn">{t("Ready to upload")}</Pill>
+                              ) : null}
+                            </h3>
+                            <p className="sc-muted">
+                              {isDesktop
+                                ? t("Required when published · 16:9 landscape")
+                                : t("Optional mobile-specific crop · 16:9 landscape")}
+                            </p>
+                            <p className="sc-muted">
+                              {t("JPG / PNG / WebP / AVIF → WebP · max")}{" "}
+                              {isDesktop ? "1920" : "1080"} {t("px")}
+                            </p>
+                          </div>
+                        </div>
+                        <input
+                          ref={isDesktop ? desktopFileRef : mobileFileRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif"
+                          className="hidden"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.currentTarget.value = "";
+                            if (!file) return;
+                            void editHeroFile(file, target);
+                          }}
+                        />
+                        <div className="st-picks">
                           <button
                             type="button"
+                            onClick={() =>
+                              (isDesktop ? desktopFileRef.current : mobileFileRef.current)?.click()
+                            }
                             disabled={uploading !== null}
-                            onClick={() => {
-                              setForm((current) =>
-                                isDesktop
-                                  ? { ...current, imageUrl: "" }
-                                  : { ...current, mobileImageUrl: "" },
-                              );
-                              setLastOptimizations((current) => ({
-                                ...current,
-                                [target]: undefined,
-                              }));
-                              setPendingHeroImages((current) => {
-                                const next = { ...current };
-                                delete next[target];
-                                return next;
-                              });
-                            }}
-                            className="h-9 rounded-xl border border-rose-100 px-3 text-[10px] font-bold text-rose-500 disabled:opacity-50"
+                            className="sc-btn"
                           >
-                            {t("Remove")}
+                            {uploading === target ? (
+                              <Loader2 className="animate-spin" aria-hidden="true" />
+                            ) : (
+                              <UploadCloud aria-hidden="true" />
+                            )}
+                            {t("Upload")}
                           </button>
-                        ) : null}
-                      </div>
-                      {pendingHeroImages[target] ? (
-                        <div className="mt-3 space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => setMediaTarget(target)}
+                            disabled={uploading !== null}
+                            className="sc-btn"
+                          >
+                            <ImageIcon aria-hidden="true" />
+                            {t("Library")}
+                          </button>
+                          {url ? (
+                            <button
+                              type="button"
+                              onClick={() => void adjustExistingHero(target, url)}
+                              disabled={uploading !== null}
+                              className="sc-btn"
+                            >
+                              <Crop aria-hidden="true" />
+                              {t("Adjust")}
+                            </button>
+                          ) : null}
+                          {url ? (
+                            <button
+                              type="button"
+                              disabled={uploading !== null}
+                              onClick={() => {
+                                setForm((current) =>
+                                  isDesktop
+                                    ? { ...current, imageUrl: "" }
+                                    : { ...current, mobileImageUrl: "" },
+                                );
+                                setLastOptimizations((current) => ({
+                                  ...current,
+                                  [target]: undefined,
+                                }));
+                                setPendingHeroImages((current) => {
+                                  const next = { ...current };
+                                  delete next[target];
+                                  return next;
+                                });
+                              }}
+                              className="sc-btn is-ghost is-danger"
+                            >
+                              {t("Remove")}
+                            </button>
+                          ) : null}
+                        </div>
+                        {pendingHeroImages[target] ? (
                           <ImageOptimizationPreview
                             files={[pendingHeroImages[target]!]}
                             resolution={isDesktop ? "1920" : "1080"}
@@ -1393,512 +1578,208 @@ export default function HeroBannersPage() {
                             onConfirm={() => void upload(pendingHeroImages[target], target)}
                             onCancel={() => clearPendingHeroImages(target)}
                           />
-                        </div>
-                      ) : null}
+                        ) : null}
 
-                      {optimization ? (
-                        <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold text-emerald-700">
-                              {optimization.mode === "webp"
-                                ? t("Real WebP optimization complete")
-                                : t("Original format preserved")}
-                            </span>
-                            <span className="rounded-full bg-white px-2 py-1 text-[9px] font-bold text-slate-500">
-                              {imageFormatLabel(optimization.output.mimeType)}
-                            </span>
-                          </div>
-                          <div className="mt-2 grid gap-2 text-[9px] text-slate-600 sm:grid-cols-2">
-                            <div className="rounded-lg bg-white/80 p-2">
-                              <span className="block font-bold text-slate-400">{t("Before")}</span>
-                              <span className="mt-0.5 block font-semibold">
-                                {formatImageDimensions(optimization.source)} ·{" "}
-                                {formatBytes(optimization.source.bytes)} ·{" "}
-                                {imageFormatLabel(optimization.source.mimeType)}
-                              </span>
+                        {optimization ? (
+                          <div className="sc-notice" data-tone="good">
+                            <div className="grow st-optimized">
+                              <b className="sc-strong">
+                                {optimization.mode === "webp"
+                                  ? t("Real WebP optimization complete")
+                                  : t("Original format preserved")}
+                              </b>
+                              <dl>
+                                {(
+                                  [
+                                    [t("Before"), optimization.source],
+                                    [t("After"), optimization.output],
+                                  ] as const
+                                ).map(([label, info]) => (
+                                  <div key={label}>
+                                    <dt>{label}</dt>
+                                    <dd>
+                                      <bdi dir="ltr">
+                                        {[
+                                          info.width && info.height
+                                            ? `${info.width} × ${info.height}px`
+                                            : "",
+                                          formatBytes(info.bytes),
+                                          imageFormatLabel(info.mimeType),
+                                        ]
+                                          .filter(Boolean)
+                                          .join(" · ")}
+                                      </bdi>
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                              <span>{localizeMessage(optimization.note)}</span>
                             </div>
-                            <div className="rounded-lg bg-white/80 p-2">
-                              <span className="block font-bold text-slate-400">{t("After")}</span>
-                              <span className="mt-0.5 block font-semibold">
-                                {formatImageDimensions(optimization.output)} ·{" "}
-                                {formatBytes(optimization.output.bytes)} ·{" "}
-                                {imageFormatLabel(optimization.output.mimeType)}
-                              </span>
-                            </div>
                           </div>
-                          <div className="mt-2 text-[9px] font-medium text-emerald-700">
-                            {optimization.note}
-                          </div>
-                        </div>
-                      ) : null}
-                      <label className="mt-3 block">
-                        <span className="mb-1.5 block text-[10px] font-bold text-slate-500">
-                          {t("Alt text (")} {language.toUpperCase()})
-                        </span>
-                        <input
-                          value={alt}
-                          disabled={uploading === target}
-                          onChange={(e) =>
-                            setForm((current) => {
-                              if (isDesktop)
-                                return language === "ar"
-                                  ? { ...current, imageAltAr: e.target.value }
-                                  : { ...current, imageAltEn: e.target.value };
-                              return language === "ar"
-                                ? { ...current, mobileImageAltAr: e.target.value }
-                                : { ...current, mobileImageAltEn: e.target.value };
-                            })
-                          }
-                          className="h-9 w-full rounded-xl border border-slate-200 px-3 text-[11px] disabled:bg-slate-50 disabled:opacity-60"
-                        />
-                      </label>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </details>
+                        ) : null}
+                        <Field label={`${t("Alt text")} (${language.toUpperCase()})`}>
+                          <input {...alt} disabled={uploading === target} />
+                        </Field>
+                      </section>
+                    );
+                  })}
+                </Fold>
 
-          <details className="group order-5 xl:order-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-              <div>
-                <div className="text-[13px] font-bold text-[#14203a]">{t("Link & CTA")}</div>
-                <div className="mt-0.5 text-[10px] text-slate-400">
-                  {t("Primary and optional secondary destinations.")}
-                </div>
-              </div>
-              <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-slate-100 p-4 sm:p-5">
-              <div className="grid gap-4 lg:grid-cols-3">
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Target type")}
-                  </span>
-                  <select
-                    value={form.targetType}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        targetType: e.target.value as HeroTargetType,
-                        targetValue: "",
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="none">{t("No link")}</option>
-                    <option value="product">{t("Product")}</option>
-                    <option value="collection">{t("Collection")}</option>
-                    <option value="url">{t("Custom URL")}</option>
-                  </select>
-                </label>
-                <label className="lg:col-span-2">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Destination")}
-                  </span>
-                  {form.targetType === "product" || form.targetType === "collection" ? (
-                    <select
-                      value={form.targetValue}
-                      onChange={(e) =>
-                        setForm((current) => ({ ...current, targetValue: e.target.value }))
-                      }
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                    >
-                      <option value="">
-                        {t("Choose")} {form.targetType}
-                      </option>
-                      {linkOptions.map((option) => (
-                        <option
-                          key={option.id}
-                          value={option.value}
-                          disabled={option.status !== "active"}
-                        >
-                          {option.label} · {option.status}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      value={form.targetValue}
-                      onChange={(e) =>
-                        setForm((current) => ({ ...current, targetValue: e.target.value }))
-                      }
-                      disabled={form.targetType === "none"}
-                      placeholder={t("/shop or https://...")}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[11px] disabled:bg-slate-50"
-                    />
-                  )}
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Button style")}
-                  </span>
-                  <select
-                    value={form.buttonStyle}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        buttonStyle: e.target.value as HeroButtonStyle,
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="primary">{t("Primary")}</option>
-                    <option value="secondary">{t("Secondary")}</option>
-                    <option value="light">{t("Light")}</option>
-                    <option value="dark">{t("Dark")}</option>
-                  </select>
-                </label>
-                <label className="flex items-center gap-2 self-end rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-[11px] font-semibold text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={form.openInNewTab}
-                    onChange={(e) =>
-                      setForm((current) => ({ ...current, openInNewTab: e.target.checked }))
-                    }
-                  />
-                  {t("Open in new tab")}
-                </label>
-                <div className="self-end rounded-xl bg-slate-50 px-3 py-3 text-[10px] text-slate-500">
-                  {t("Resolved path:")} {targetHref(form) || t("No destination")}
-                </div>
-              </div>
+                <Fold
+                  title={t("Link & CTA")}
+                  text={t("Primary and optional secondary destinations.")}
+                >
+                  {linkFields("primary")}
+                  <section className="st-group">
+                    <h3>{t("Secondary CTA (optional)")}</h3>
+                    {linkFields("secondary")}
+                  </section>
+                </Fold>
 
-              <div className="my-5 border-t border-slate-100" />
-              <div className="mb-3 text-[11px] font-bold text-slate-500">
-                {t("Secondary CTA (optional)")}
-              </div>
-              <div className="grid gap-4 lg:grid-cols-3">
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Target type")}
-                  </span>
-                  <select
-                    value={form.secondaryTargetType}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        secondaryTargetType: e.target.value as HeroTargetType,
-                        secondaryTargetValue: "",
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="none">{t("No second button")}</option>
-                    <option value="product">{t("Product")}</option>
-                    <option value="collection">{t("Collection")}</option>
-                    <option value="url">{t("Custom URL")}</option>
-                  </select>
-                </label>
-                <label className="lg:col-span-2">
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Destination")}
-                  </span>
-                  {form.secondaryTargetType === "product" ||
-                  form.secondaryTargetType === "collection" ? (
-                    <select
-                      value={form.secondaryTargetValue}
-                      onChange={(e) =>
-                        setForm((current) => ({ ...current, secondaryTargetValue: e.target.value }))
-                      }
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                    >
-                      <option value="">
-                        {t("Choose")} {form.secondaryTargetType}
-                      </option>
-                      {secondaryLinkOptions.map((option) => (
-                        <option
-                          key={option.id}
-                          value={option.value}
-                          disabled={option.status !== "active"}
-                        >
-                          {option.label} · {option.status}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      value={form.secondaryTargetValue}
-                      onChange={(e) =>
-                        setForm((current) => ({ ...current, secondaryTargetValue: e.target.value }))
-                      }
-                      disabled={form.secondaryTargetType === "none"}
-                      placeholder={t("/shop or https://...")}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-[11px] disabled:bg-slate-50"
-                    />
-                  )}
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Button style")}
-                  </span>
-                  <select
-                    value={form.secondaryButtonStyle}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        secondaryButtonStyle: e.target.value as HeroButtonStyle,
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="secondary">{t("Secondary")}</option>
-                    <option value="primary">{t("Primary")}</option>
-                    <option value="light">{t("Light")}</option>
-                    <option value="dark">{t("Dark")}</option>
-                  </select>
-                </label>
-                <label className="flex items-center gap-2 self-end rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-[11px] font-semibold text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={form.secondaryOpenInNewTab}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        secondaryOpenInNewTab: e.target.checked,
-                      }))
-                    }
-                  />
-                  {t("Open in new tab")}
-                </label>
-                <div className="self-end rounded-xl bg-slate-50 px-3 py-3 text-[10px] text-slate-500">
-                  {t("Resolved path:")} {secondaryTargetHref(form) || t("No destination")}
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <details className="group order-6 xl:order-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-              <div>
-                <div className="text-[13px] font-bold text-[#14203a]">
-                  {t("Publishing & schedule")}
-                </div>
-                <div className="mt-0.5 text-[10px] text-slate-400">
-                  {form.isPublished ? t("Published") : t("Draft")}{" "}
-                  {t("· optional start and end dates.")}
-                </div>
-              </div>
-              <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-slate-100 p-4 sm:p-5">
-              <div className="grid gap-4 lg:grid-cols-3">
-                <label className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <input
-                    type="checkbox"
+                <Fold
+                  title={t("Publishing & schedule")}
+                  text={
+                    <>
+                      {form.isPublished ? t("Published") : t("Draft")}{" "}
+                      {t("· optional start and end dates.")}
+                    </>
+                  }
+                >
+                  <Switch
+                    label={t("Published")}
+                    hint={t("Subject to schedule dates")}
                     checked={form.isPublished}
-                    onChange={(e) =>
-                      setForm((current) => ({ ...current, isPublished: e.target.checked }))
-                    }
+                    onChange={(isPublished) => setForm((current) => ({ ...current, isPublished }))}
                   />
-                  <span>
-                    <span className="block text-[11px] font-bold text-slate-700">
-                      {t("Published")}
-                    </span>
-                    <span className="text-[9px] text-slate-400">
-                      {t("Subject to schedule dates")}
-                    </span>
-                  </span>
-                </label>
-                <label>
-                  <span className="sc-sf-label">{t("Starts at")}</span>
-                  <input
-                    type="datetime-local"
-                    value={form.startsAt}
-                    onChange={(e) =>
-                      setForm((current) => ({ ...current, startsAt: e.target.value }))
-                    }
-                    dir="ltr"
-                    className="sc-sf-input tabular-nums"
-                  />
-                  {lang === "ar" && form.startsAt ? (
-                    // The browser draws this field in its own (English) date format.
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {formatDateTime(form.startsAt, lang)}
-                    </span>
-                  ) : null}
-                </label>
-                <label>
-                  <span className="sc-sf-label">{t("Ends at")}</span>
-                  <input
-                    type="datetime-local"
-                    value={form.endsAt}
-                    onChange={(e) => setForm((current) => ({ ...current, endsAt: e.target.value }))}
-                    dir="ltr"
-                    className="sc-sf-input tabular-nums"
-                  />
-                  {lang === "ar" && form.endsAt ? (
-                    // The browser draws this field in its own (English) date format.
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {formatDateTime(form.endsAt, lang)}
-                    </span>
-                  ) : null}
-                </label>
-              </div>
+                  <div className="st-fields is-two">
+                    {(
+                      [
+                        ["startsAt", t("Starts at")],
+                        ["endsAt", t("Ends at")],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <Field
+                        key={key}
+                        label={label}
+                        // The browser draws this field in its own (English) date format.
+                        hint={ar && form[key] ? formatDateTime(form[key], lang) : undefined}
+                      >
+                        <input
+                          type="datetime-local"
+                          dir="ltr"
+                          max={LAST_DATE}
+                          value={form[key]}
+                          onChange={(e) =>
+                            setForm((current) => ({ ...current, [key]: e.target.value }))
+                          }
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                </Fold>
+
+                <Fold
+                  title={t("Advanced appearance")}
+                  text={t("Overlay, alignment, sizing and positioning controls.")}
+                >
+                  <div className="st-fields is-two">
+                    <Field label={t("Content alignment")}>
+                      <select
+                        value={form.contentAlignment}
+                        onChange={(e) =>
+                          setForm((current) => ({
+                            ...current,
+                            contentAlignment: e.target.value as HeroAlignment,
+                          }))
+                        }
+                      >
+                        <option value="start">{t("Start")}</option>
+                        <option value="center">{t("Center")}</option>
+                        <option value="end">{t("End")}</option>
+                      </select>
+                    </Field>
+                    <Field
+                      label={
+                        <>
+                          {t("Overlay opacity")}
+                          <bdi className="tabular-nums">{form.overlayOpacity}%</bdi>
+                        </>
+                      }
+                    >
+                      <input
+                        type="range"
+                        min="0"
+                        max="90"
+                        step="5"
+                        value={form.overlayOpacity}
+                        onChange={(e) =>
+                          setForm((current) => ({
+                            ...current,
+                            overlayOpacity: Number(e.target.value),
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Field label={t("Vertical position")}>
+                      <select
+                        value={form.visualConfig.vertical}
+                        onChange={(e) =>
+                          setVisual({ vertical: e.target.value as HeroVisualConfig["vertical"] })
+                        }
+                      >
+                        <option value="top">{t("Top")}</option>
+                        <option value="center">{t("Center")}</option>
+                        <option value="bottom">{t("Bottom")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Title size")}>
+                      <select
+                        value={form.visualConfig.titleSize}
+                        onChange={(e) =>
+                          setVisual({ titleSize: e.target.value as HeroVisualConfig["titleSize"] })
+                        }
+                      >
+                        <option value="compact">{t("Compact")}</option>
+                        <option value="standard">{t("Standard")}</option>
+                        <option value="large">{t("Large")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Content width")}>
+                      <select
+                        value={form.visualConfig.contentWidth}
+                        onChange={(e) =>
+                          setVisual({
+                            contentWidth: e.target.value as HeroVisualConfig["contentWidth"],
+                          })
+                        }
+                      >
+                        <option value="narrow">{t("Narrow")}</option>
+                        <option value="standard">{t("Standard")}</option>
+                        <option value="wide">{t("Wide")}</option>
+                      </select>
+                    </Field>
+                    <Field label={t("Button shape")}>
+                      <select
+                        value={form.visualConfig.buttonRadius}
+                        onChange={(e) =>
+                          setVisual({
+                            buttonRadius: e.target.value as HeroVisualConfig["buttonRadius"],
+                          })
+                        }
+                      >
+                        <option value="soft">{t("Soft")}</option>
+                        <option value="rounded">{t("Rounded")}</option>
+                        <option value="pill">{t("Pill")}</option>
+                      </select>
+                    </Field>
+                  </div>
+                </Fold>
+              </section>
+              <div className="st-savebar dashboard-bottom-float">{saveButton(true)}</div>
             </div>
-          </details>
-
-          <details className="group order-7 xl:order-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-              <div>
-                <div className="text-[13px] font-bold text-[#14203a]">
-                  {t("Advanced appearance")}
-                </div>
-                <div className="mt-0.5 text-[10px] text-slate-400">
-                  {t("Overlay, alignment, sizing and positioning controls.")}
-                </div>
-              </div>
-              <ChevronDown className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-slate-100 p-4 sm:p-5">
-              <div className="mb-4 grid gap-4 sm:grid-cols-2">
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Content alignment")}
-                  </span>
-                  <select
-                    value={form.contentAlignment}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        contentAlignment: e.target.value as HeroAlignment,
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="start">{t("Start")}</option>
-                    <option value="center">{t("Center")}</option>
-                    <option value="end">{t("End")}</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="mb-1.5 flex justify-between text-[11px] font-bold text-slate-600">
-                    <span>{t("Overlay opacity")}</span>
-                    <span>{form.overlayOpacity}%</span>
-                  </span>
-                  <input
-                    type="range"
-                    min="0"
-                    max="90"
-                    step="5"
-                    value={form.overlayOpacity}
-                    onChange={(e) =>
-                      setForm((current) => ({ ...current, overlayOpacity: Number(e.target.value) }))
-                    }
-                    className="w-full"
-                  />
-                </label>
-              </div>
-
-              <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Vertical position")}
-                  </span>
-                  <select
-                    value={form.visualConfig.vertical}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        visualConfig: {
-                          ...current.visualConfig,
-                          vertical: e.target.value as HeroVisualConfig["vertical"],
-                        },
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="top">{t("Top")}</option>
-                    <option value="center">{t("Center")}</option>
-                    <option value="bottom">{t("Bottom")}</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Title size")}
-                  </span>
-                  <select
-                    value={form.visualConfig.titleSize}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        visualConfig: {
-                          ...current.visualConfig,
-                          titleSize: e.target.value as HeroVisualConfig["titleSize"],
-                        },
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="compact">{t("Compact")}</option>
-                    <option value="standard">{t("Standard")}</option>
-                    <option value="large">{t("Large")}</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Content width")}
-                  </span>
-                  <select
-                    value={form.visualConfig.contentWidth}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        visualConfig: {
-                          ...current.visualConfig,
-                          contentWidth: e.target.value as HeroVisualConfig["contentWidth"],
-                        },
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="narrow">{t("Narrow")}</option>
-                    <option value="standard">{t("Standard")}</option>
-                    <option value="wide">{t("Wide")}</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-[11px] font-bold text-slate-600">
-                    {t("Button shape")}
-                  </span>
-                  <select
-                    value={form.visualConfig.buttonRadius}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        visualConfig: {
-                          ...current.visualConfig,
-                          buttonRadius: e.target.value as HeroVisualConfig["buttonRadius"],
-                        },
-                      }))
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px]"
-                  >
-                    <option value="soft">{t("Soft")}</option>
-                    <option value="rounded">{t("Rounded")}</option>
-                    <option value="pill">{t("Pill")}</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-          </details>
-        </div>
-      </div>
-
-      {dirty ? (
-        <div className="dashboard-bottom-float fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-24px)] max-w-sm -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl lg:bottom-5 lg:w-auto lg:max-w-none">
-          <span className="text-[11px] font-semibold text-slate-600">
-            {hasPendingHeroImages ? t("Hero image ready to upload") : t("Unsaved Hero changes")}
-          </span>
-          <button
-            onClick={() => void save()}
-            disabled={busy || hasPendingHeroImages}
-            className="rounded-lg bg-[#5968ea] px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
-          >
-            {t("Save")}
-          </button>
-        </div>
-      ) : null}
+          </div>
+        )}
+      </fieldset>
 
       {mediaTarget ? (
         <MediaLibraryModal
@@ -1907,7 +1788,6 @@ export default function HeroBannersPage() {
           onClose={() => setMediaTarget(null)}
         />
       ) : null}
-      </fieldset>
-    </div>
+    </>
   );
 }

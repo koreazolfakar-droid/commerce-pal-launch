@@ -1,5 +1,5 @@
-import { ImagePlus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ImagePlus, Loader2 } from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import { toast } from "@/dashboard/lib/toast";
 
 import { AdCardHeading } from "@/components/AdCardHeading";
@@ -11,8 +11,8 @@ import {
   toLocalInput,
   useObjectUrl,
 } from "@/dashboard/components/campaignFormFields";
-import DashboardModal from "@/dashboard/components/DashboardModal";
 import ImageOptimizationPreview from "@/dashboard/components/ImageOptimizationPreview";
+import Dialog from "@/dashboard/components/page/Dialog";
 import { useSmartImageEditor } from "@/dashboard/components/SmartImageEditor";
 import {
   AD_CARD_PLACE,
@@ -66,6 +66,7 @@ export default function AdCardForm({
   onClose: () => void;
 }) {
   const { t, lang } = useLanguage();
+  const formId = useId();
   const [initial] = useState<AdCardInput>(() => {
     if (!card) return NEW_CARD;
     const { id: _id, ...input } = card;
@@ -187,8 +188,8 @@ export default function AdCardForm({
   };
 
   const imageButton = (field: ImageField, label: string, action: string) => (
-    <label className="dashboard-button min-h-11 cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-      <ImagePlus className="size-4" aria-hidden="true" />
+    <label className="sc-btn is-tall st-pick">
+      <ImagePlus aria-hidden="true" />
       <span aria-hidden="true">{action}</span>
       <input
         type="file"
@@ -205,48 +206,220 @@ export default function AdCardForm({
   );
 
   return (
-    <DashboardModal
-      title={card ? "Edit card" : "New card"}
-      subtitle="The brand or collection, the phrase and the picture are required to turn it on."
-      size="lg"
+    <Dialog
+      wide
+      title={card ? t("Edit card") : t("New card")}
+      subtitle={t(
+        "The brand or collection, the phrase and the picture are required to turn it on.",
+      )}
+      closeLabel={t("Close dialog")}
+      busy={saving}
+      typed={dirty}
       onClose={requestClose}
+      footer={
+        <>
+          <span className="st-foot-state">
+            {error ? <span role="alert">{t(error)}</span> : dirty ? t("Unsaved changes") : ""}
+          </span>
+          <button type="button" className="sc-btn is-tall" onClick={requestClose} disabled={saving}>
+            {t("Cancel")}
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            className="sc-btn is-tall is-primary"
+            disabled={saving}
+          >
+            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {saving ? t("Saving…") : t("Save")}
+          </button>
+        </>
+      }
     >
       <form
-        className="space-y-5"
+        id={formId}
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
         {/* The save sends the form as it was when it started, so it stays closed until then. */}
-        <fieldset disabled={saving} className="min-w-0 space-y-5">
-          <Switch
-            label={t("Visible on the store")}
-            hint={t("When it is off, the whole card disappears and leaves no gap.")}
-            checked={form.isEnabled}
-            onChange={(isEnabled) => change({ isEnabled })}
-          />
-
-          <Field
-            label={t("Place on the home page")}
-            hint={t("From the top of the page to its end.")}
-          >
-            <select
-              className="sc-sf-input min-h-11"
-              value={form.placement}
-              onChange={(event) => change({ placement: event.target.value as AdCardPlacement })}
+        <fieldset disabled={saving} className="st-campaign">
+          <div className="st-stack">
+            <Switch
+              label={t("Visible on the store")}
+              hint={t("When it is off, the whole card disappears and leaves no gap.")}
+              checked={form.isEnabled}
+              onChange={(isEnabled) => change({ isEnabled })}
+            />
+            <Field
+              label={t("Opens this brand or collection")}
+              hint={
+                form.linkSlug && !page
+                  ? t("This brand or collection no longer exists. Choose another one.")
+                  : page && !page.onStore
+                    ? t("This page is hidden on the store, so the card will not show yet.")
+                    : undefined
+              }
             >
-              {AD_CARD_PLACEMENTS.map((placement) => (
-                <option key={placement} value={placement}>
-                  {t(AD_CARD_PLACE[placement])}
+              <select
+                value={page ? `${page.type}:${page.slug}` : ""}
+                onChange={(event) => {
+                  const [linkType, ...slug] = event.target.value.split(":");
+                  change({ linkType: linkType as AdCardLinkType, linkSlug: slug.join(":") });
+                }}
+              >
+                <option value="" disabled>
+                  {t("Choose a brand or collection")}
                 </option>
-              ))}
-            </select>
-          </Field>
+                {(["brand", "collection"] as const).map((type) => (
+                  <optgroup key={type} label={type === "brand" ? t("Brands") : t("Collections")}>
+                    {pages
+                      .filter((entry) => entry.type === type)
+                      .map((entry) => (
+                        <option key={entry.slug} value={`${type}:${entry.slug}`}>
+                          {name(entry)}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </Field>
 
-          <div className="space-y-3">
-            <div className="sc-sf-label">{t("This is how it will look")}</div>
-            <div className="ad-card !mt-0 !mb-3 max-w-[358px]" data-ad-card-preview>
+            <div className="st-fields is-two">
+              <Field label={t("Phrase in Arabic")}>
+                <input
+                  dir="rtl"
+                  maxLength={80}
+                  value={form.titleAr}
+                  onChange={(event) => change({ titleAr: event.target.value })}
+                />
+              </Field>
+              <Field label={t("Phrase in English")}>
+                <input
+                  dir="ltr"
+                  maxLength={80}
+                  value={form.titleEn}
+                  onChange={(event) => change({ titleEn: event.target.value })}
+                />
+              </Field>
+              <p className="sc-muted is-full">
+                {t("With one language only, the same phrase is shown in both.")}
+              </p>
+            </div>
+
+            <Field
+              label={t("Place on the home page")}
+              hint={t("From the top of the page to its end.")}
+            >
+              <select
+                value={form.placement}
+                onChange={(event) => change({ placement: event.target.value as AdCardPlacement })}
+              >
+                {AD_CARD_PLACEMENTS.map((placement) => (
+                  <option key={placement} value={placement}>
+                    {t(AD_CARD_PLACE[placement])}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <section className="st-group">
+              <h3>{t("The three products")}</h3>
+              <p className="sc-muted">
+                {t(
+                  "Leave a place on Automatic, and an in-stock product of the same brand or collection fills it. The same happens when a product you chose sells out.",
+                )}
+              </p>
+              {places.map((value, place) => (
+                <Field key={place} label={`${t("Product")} ${place + 1}`}>
+                  <select
+                    value={value}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      setError("");
+                      setPlaces((current) =>
+                        current.map((entry, index) => (index === place ? id : entry)),
+                      );
+                    }}
+                  >
+                    <option value="">{t("Automatic")}</option>
+                    {productGroups.map((group) => (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.options
+                          .filter((option) => option.id === value || !places.includes(option.id))
+                          .map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.label}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                    {value && !known.has(value) ? (
+                      <option value={value}>{t("Archived product")}</option>
+                    ) : null}
+                  </select>
+                </Field>
+              ))}
+            </section>
+
+            <div className="st-fields is-two">
+              <Field label={t("Starts (optional)")}>
+                <input
+                  type="datetime-local"
+                  max={LAST_DATE}
+                  value={toLocalInput(form.startsAt)}
+                  onChange={(event) => change({ startsAt: fromLocalInput(event.target.value) })}
+                />
+              </Field>
+              <Field label={t("Ends (optional)")}>
+                <input
+                  type="datetime-local"
+                  max={LAST_DATE}
+                  value={toLocalInput(form.endsAt)}
+                  onChange={(event) => change({ endsAt: fromLocalInput(event.target.value) })}
+                />
+              </Field>
+            </div>
+
+            <section className="st-group">
+              <h3>{t("Logo (optional)")}</h3>
+              <p className="sc-muted">
+                {t("Without it, a brand card shows the logo of the brand.")}
+              </p>
+              <div className="st-picks">
+                {imageButton(
+                  "logoUrl",
+                  t("Card logo"),
+                  logoUrl ? t("Change the logo") : t("Add a logo"),
+                )}
+                {logoUrl ? (
+                  <button
+                    type="button"
+                    className="sc-btn is-tall is-ghost is-danger"
+                    onClick={() => {
+                      setFiles((current) => ({ ...current, logoUrl: null }));
+                      change({ logoUrl: "" });
+                    }}
+                  >
+                    {t("Remove the logo")}
+                  </button>
+                ) : null}
+              </div>
+              {files.logoUrl ? (
+                <ImageOptimizationPreview
+                  files={[files.logoUrl]}
+                  resolution={AD_CARD_RESOLUTION.logoUrl}
+                  title={t("Card logo compression preview")}
+                  compact
+                />
+              ) : null}
+            </section>
+          </div>
+
+          <section className="st-preview-panel st-stack st-campaign-side">
+            <h2 className="st-label">{t("This is how it will look")}</h2>
+            <div className="ad-card st-ad-card" data-ad-card-preview>
               <div className="ad-card-header">
                 <AdCardHeading
                   title={title || t("The phrase of the card")}
@@ -257,25 +430,19 @@ export default function AdCardForm({
                 />
               </div>
               {imageUrl ? (
-                <div className="ad-card-picture !static !min-h-0">
-                  <img src={imageUrl} alt="" className="!static !aspect-[2]" />
-                </div>
+                <img src={imageUrl} alt="" className="st-ad-picture" />
               ) : (
-                <div className="grid aspect-[2] place-items-center bg-muted text-[13px] text-muted-foreground">
-                  {t("No image yet")}
-                </div>
+                <div className="st-ad-picture is-empty">{t("No image yet")}</div>
               )}
-              <p className="m-0 px-3.5 py-3 text-[13px] text-muted-foreground">
-                {t("The three products come here.")}
-              </p>
+              <p className="sc-muted">{t("The three products come here.")}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="st-picks">
               {imageButton(
                 "imageUrl",
                 t("Card picture"),
                 imageUrl ? t("Change the image") : t("Add an image"),
               )}
-              <span className="text-[13px] text-muted-foreground">
+              <span className="sc-muted">
                 {t("Best size")} <bdi dir="ltr">1600 × 800</bdi>
               </span>
             </div>
@@ -287,190 +454,10 @@ export default function AdCardForm({
                 compact
               />
             ) : null}
-          </div>
-
-          <Field
-            label={t("Opens this brand or collection")}
-            hint={
-              form.linkSlug && !page
-                ? t("This brand or collection no longer exists. Choose another one.")
-                : page && !page.onStore
-                  ? t("This page is hidden on the store, so the card will not show yet.")
-                  : undefined
-            }
-          >
-            <select
-              className="sc-sf-input min-h-11"
-              value={page ? `${page.type}:${page.slug}` : ""}
-              onChange={(event) => {
-                const [linkType, ...slug] = event.target.value.split(":");
-                change({ linkType: linkType as AdCardLinkType, linkSlug: slug.join(":") });
-              }}
-            >
-              <option value="" disabled>
-                {t("Choose a brand or collection")}
-              </option>
-              {(["brand", "collection"] as const).map((type) => (
-                <optgroup key={type} label={type === "brand" ? t("Brands") : t("Collections")}>
-                  {pages
-                    .filter((entry) => entry.type === type)
-                    .map((entry) => (
-                      <option key={entry.slug} value={`${type}:${entry.slug}`}>
-                        {name(entry)}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-          </Field>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("Phrase in Arabic")}>
-              <input
-                dir="rtl"
-                className="sc-sf-input min-h-11"
-                maxLength={80}
-                value={form.titleAr}
-                onChange={(event) => change({ titleAr: event.target.value })}
-              />
-            </Field>
-            <Field label={t("Phrase in English")}>
-              <input
-                dir="ltr"
-                className="sc-sf-input min-h-11"
-                maxLength={80}
-                value={form.titleEn}
-                onChange={(event) => change({ titleEn: event.target.value })}
-              />
-            </Field>
-          </div>
-          <p className="!mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-            {t("With one language only, the same phrase is shown in both.")}
-          </p>
-
-          <div className="space-y-3">
-            <div className="sc-sf-label">{t("The three products")}</div>
-            <p className="text-[13px] leading-relaxed text-muted-foreground">
-              {t(
-                "Leave a place on Automatic, and an in-stock product of the same brand or collection fills it. The same happens when a product you chose sells out.",
-              )}
-            </p>
-            {places.map((value, place) => (
-              <Field key={place} label={`${t("Product")} ${place + 1}`}>
-                <select
-                  className="sc-sf-input min-h-11"
-                  value={value}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    setError("");
-                    setPlaces((current) =>
-                      current.map((entry, index) => (index === place ? id : entry)),
-                    );
-                  }}
-                >
-                  <option value="">{t("Automatic")}</option>
-                  {productGroups.map((group) => (
-                    <optgroup key={group.label} label={group.label}>
-                      {group.options
-                        .filter((option) => option.id === value || !places.includes(option.id))
-                        .map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
-                  {value && !known.has(value) ? (
-                    <option value={value}>{t("Archived product")}</option>
-                  ) : null}
-                </select>
-              </Field>
-            ))}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("Starts (optional)")}>
-              <input
-                type="datetime-local"
-                className="sc-sf-input min-h-11"
-                max={LAST_DATE}
-                value={toLocalInput(form.startsAt)}
-                onChange={(event) => change({ startsAt: fromLocalInput(event.target.value) })}
-              />
-            </Field>
-            <Field label={t("Ends (optional)")}>
-              <input
-                type="datetime-local"
-                className="sc-sf-input min-h-11"
-                max={LAST_DATE}
-                value={toLocalInput(form.endsAt)}
-                onChange={(event) => change({ endsAt: fromLocalInput(event.target.value) })}
-              />
-            </Field>
-          </div>
-
-          <div className="space-y-3">
-            <div className="sc-sf-label">{t("Logo (optional)")}</div>
-            <p className="text-[13px] leading-relaxed text-muted-foreground">
-              {t("Without it, a brand card shows the logo of the brand.")}
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              {imageButton(
-                "logoUrl",
-                t("Card logo"),
-                logoUrl ? t("Change the logo") : t("Add a logo"),
-              )}
-              {logoUrl ? (
-                <button
-                  type="button"
-                  className="dashboard-button min-h-11"
-                  onClick={() => {
-                    setFiles((current) => ({ ...current, logoUrl: null }));
-                    change({ logoUrl: "" });
-                  }}
-                >
-                  {t("Remove the logo")}
-                </button>
-              ) : null}
-            </div>
-            {files.logoUrl ? (
-              <ImageOptimizationPreview
-                files={[files.logoUrl]}
-                resolution={AD_CARD_RESOLUTION.logoUrl}
-                title={t("Card logo compression preview")}
-                compact
-              />
-            ) : null}
-          </div>
+          </section>
         </fieldset>
-
-        <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-wrap items-center gap-3 border-t border-border bg-card px-5 py-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6">
-          {error ? (
-            <p role="alert" className="w-full text-sm font-medium text-destructive">
-              {t(error)}
-            </p>
-          ) : null}
-          <span className="me-auto text-[13px] text-muted-foreground">
-            {dirty ? t("Unsaved changes") : ""}
-          </span>
-          <button
-            type="button"
-            className="dashboard-button min-h-11"
-            onClick={requestClose}
-            disabled={saving}
-          >
-            {t("Cancel")}
-          </button>
-          <button
-            type="submit"
-            className="dashboard-button dashboard-button-primary min-h-11"
-            disabled={saving}
-          >
-            {saving ? t("Saving…") : t("Save")}
-          </button>
-        </div>
       </form>
       {editor.dialog}
-    </DashboardModal>
+    </Dialog>
   );
 }

@@ -1,17 +1,10 @@
+import { Field } from "@/dashboard/components/campaignFormFields";
+import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
+import Pill, { type PillTone } from "@/dashboard/components/page/Pill";
+import Thumb from "@/dashboard/components/page/Thumb";
+import { useConfirm } from "@/dashboard/components/store-content/useConfirm";
 import { useLanguage } from "@/dashboard/i18n";
-import {
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Images,
-  Loader2,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  WandSparkles,
-  XCircle,
-} from "lucide-react";
+import { ChevronDown, Loader2, RefreshCw, ShieldCheck, Trash2, WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { localizeMessage, toast } from "@/dashboard/lib/toast";
 
@@ -48,24 +41,40 @@ type Row = {
   status: "analyzing" | "ready" | "done" | "failed";
 };
 
-const SOURCE_LABELS: Record<GlobalImageSource | "all", string> = {
-  all: "All",
-  product: "Products",
-  brand: "Brands",
-  category: "Categories",
-  hero: "Hero",
-  section_banner: "Section banners",
-  ad_card: "Ad cards",
-  media: "Media library",
+const SOURCE_LABELS: Record<GlobalImageSource | "all", [string, string]> = {
+  all: ["All", "الكل"],
+  product: ["Products", "المنتجات"],
+  brand: ["Brands", "الماركات"],
+  category: ["Categories", "الفئات"],
+  hero: ["Hero", "البنرات الرئيسية"],
+  section_banner: ["Section banners", "لوحات الأقسام"],
+  ad_card: ["Ad cards", "كروت الإعلانات"],
+  media: ["Media library", "مكتبة الوسائط"],
+};
+
+const COMPRESSION_LABELS_AR: Record<ImageCompressionPreset, string> = {
+  light: "ضغط خفيف · جودة 92%",
+  balanced: "متوازن · جودة 86%",
+  strong: "ضغط قوي · جودة 76%",
+  maximum: "أقصى ضغط · جودة 65%",
+};
+
+const ROW_STATES: Record<Row["status"], [PillTone, string]> = {
+  analyzing: ["info", "Analyzing"],
+  ready: ["good", "Ready"],
+  done: ["good", "Converted"],
+  failed: ["bad", "Failed"],
 };
 
 function formatMime(value: string) {
-  if (!value) return "Unknown";
+  if (!value) return "";
   return value.replace("image/", "").toUpperCase();
 }
 
 export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boolean }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
+  const [confirm, confirmDialog] = useConfirm();
   const [open, setOpen] = useState(false);
   const [assets, setAssets] = useState<GlobalLegacyImageAsset[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -89,6 +98,8 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
   );
   const sourceFileCache = useRef(new Map<string, File>());
   const previewRunId = useRef(0);
+  /** The choice that was just converted; its results stay instead of being analyzed again. */
+  const convertedChoice = useRef("");
 
   const visibleAssets = useMemo(
     () => (filter === "all" ? assets : assets.filter((asset) => asset.source === filter)),
@@ -123,6 +134,7 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
     try {
       const next = await loadGlobalLegacyImageAssets();
       sourceFileCache.current.clear();
+      convertedChoice.current = "";
       setAssets(next);
       setSelected(new Set(next.map((asset) => asset.key)));
       setRows([]);
@@ -184,6 +196,8 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
 
   useEffect(() => {
     if (!open || !enabled || !selectedAssets.length || optimizing || loading) return;
+    if (convertedChoice.current === `${selectedSignature}~${resolution}~${compression}`) return;
+    convertedChoice.current = "";
     const timer = window.setTimeout(() => {
       void analyzeAssets(selectedAssets);
     }, 350);
@@ -214,11 +228,14 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
 
   const cleanOldOriginals = async () => {
     if (!cleanupScan?.candidates.length || cleaning || optimizing) return;
-    const confirmed = window.confirm(
-      localizeMessage(
+    const confirmed = await confirm({
+      title: ar ? "حذف الصور الأصلية القديمة؟" : "Delete old originals?",
+      description: localizeMessage(
         `Permanently delete ${cleanupScan.candidates.length} unreferenced old original${cleanupScan.candidates.length === 1 ? "" : "s"} and reclaim about ${formatImageBytes(cleanupScan.reclaimableBytes)}? References will be checked again immediately before deletion. This cannot be undone.`,
       ),
-    );
+      confirmLabel: t("Delete"),
+      destructive: true,
+    });
     if (!confirmed) return;
 
     setCleaning(true);
@@ -248,11 +265,13 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
       return;
     }
 
-    const confirmed = window.confirm(
-      localizeMessage(
+    const confirmed = await confirm({
+      title: ar ? "إنشاء الصور المصغّرة؟" : "Generate thumbnails?",
+      description: localizeMessage(
         "Generate lightweight 480px WebP thumbnails for all active primary product images still missing them? Processing stays sequential and original product images remain unchanged.",
       ),
-    );
+      confirmLabel: ar ? "إنشاء" : "Generate",
+    });
     if (!confirmed) return;
 
     setThumbnailBackfilling(true);
@@ -287,13 +306,18 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
   const optimize = async () => {
     const ready = rows.filter((row) => row.status === "ready" && row.conversion);
     if (!ready.length || optimizing) return;
-    const confirmed = window.confirm(
-      localizeMessage(
+    const confirmed = await confirm({
+      title: ar ? "تحويل الصور إلى WebP؟" : "Convert images to WebP?",
+      description: localizeMessage(
         `Convert ${ready.length} analyzed image reference${ready.length === 1 ? "" : "s"} to WebP and update their database references? Existing source files are kept for safety.`,
       ),
-    );
+      confirmLabel: ar ? "تحويل" : "Convert",
+    });
     if (!confirmed) return;
 
+    // An analysis that still runs would write over the results of the conversion.
+    previewRunId.current += 1;
+    setAnalyzing(false);
     setOptimizing(true);
     const next = [...rows];
     const savedByKey = new Map<string, GlobalLegacyImageAsset>();
@@ -323,6 +347,7 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
     }
     const failed = next.filter((row) => row.status === "failed").length;
     if (failed) toast.error(`${failed} image${failed === 1 ? "" : "s"} need manual review.`);
+    convertedChoice.current = `${selectedSignature}~${resolution}~${compression}`;
     setOptimizing(false);
   };
 
@@ -330,55 +355,43 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
 
   const allVisibleSelected =
     visibleAssets.length > 0 && visibleAssets.every((asset) => selected.has(asset.key));
+  const sourceLabel = (source: GlobalImageSource | "all") => SOURCE_LABELS[source][ar ? 1 : 0];
+  const size = (value: string) => <bdi dir="ltr">{value}</bdi>;
+  const spin = <Loader2 className="animate-spin" aria-hidden="true" />;
 
   return (
-    <div className="mb-5 overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-[0_10px_30px_rgba(33,47,82,.06)]">
+    <section className="sc-box st-optimizer" data-image-optimizer>
+      {confirmDialog}
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => {
           setOpen((value) => !value);
           if (!open && !assets.length) void load();
         }}
-        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-start"
+        className="st-optimizer-open"
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-            <Images className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[13px] font-black text-slate-800">
-              {t("Global old-image WebP optimizer")}
-            </div>
-            <div className="mt-0.5 text-[10px] leading-4 text-slate-500">
-              {t("Products, brands, categories, hero and media library in one scan.")}
-            </div>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-black text-emerald-700 sm:inline-flex">
-            {t("Admin · safe migration")}
+        <span className="grow">
+          <span className="sc-strong">{t("Global old-image WebP optimizer")}</span>
+          <span className="sc-sub-line">
+            {t("Products, brands, categories, hero and media library in one scan.")}
           </span>
-          {open ? (
-            <ChevronUp className="size-4 text-slate-400" />
-          ) : (
-            <ChevronDown className="size-4 text-slate-400" />
-          )}
-        </div>
+        </span>
+        <span className="sc-muted st-optimizer-tag">{t("Admin · safe migration")}</span>
+        <ChevronDown aria-hidden="true" />
       </button>
 
       {open ? (
-        <div className="border-t border-slate-100 p-4">
-          <section className="mb-4 rounded-xl border border-sky-200 bg-sky-50/70 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[11px] font-black text-slate-800">
-                  {t("Mobile product-card thumbnails")}
-                </div>
-                <div className="mt-1 max-w-2xl text-[9px] leading-4 text-slate-500">
+        <div className="st-optimizer-body">
+          <section className="st-part">
+            <div className="st-part-head">
+              <div className="grow">
+                <h2 className="sc-strong">{t("Mobile product-card thumbnails")}</h2>
+                <p className="sc-muted">
                   {t(
                     "Creates dedicated 480px WebP files for primary product cards. Product-page originals remain unchanged. Runs one image at a time to stay phone-friendly.",
                   )}
-                </div>
+                </p>
               </div>
               <button
                 type="button"
@@ -391,376 +404,344 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
                   cleaning ||
                   scanningCleanup
                 }
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-sky-600 px-4 text-[10px] font-black text-white disabled:opacity-50"
+                className="sc-btn is-tall"
               >
-                {thumbnailBackfilling ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <WandSparkles className="size-3.5" />
-                )}
+                {thumbnailBackfilling ? spin : <WandSparkles aria-hidden="true" />}
                 {thumbnailBackfilling ? t("Generating…") : t("Generate all missing thumbnails")}
               </button>
             </div>
 
             {thumbnailProgress ? (
-              <div className="mt-3">
-                <div className="flex items-center justify-between gap-3 text-[9px] font-bold text-slate-600">
-                  <span className="truncate">
-                    {thumbnailBackfilling
-                      ? `Processing: ${thumbnailProgress.currentLabel}`
-                      : t("Thumbnail pass complete")}
-                  </span>
-                  <span className="shrink-0">
-                    {thumbnailProgress.completed}/{thumbnailProgress.total}
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sky-100">
-                  <div
-                    className="h-full rounded-full bg-sky-600 transition-[width] duration-300"
-                    style={{
-                      width: `${
-                        thumbnailProgress.total
-                          ? Math.round(
-                              (thumbnailProgress.completed / thumbnailProgress.total) * 100,
-                            )
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
+              <div className="st-progress" role="status">
+                <span className="grow">
+                  {thumbnailBackfilling ? (
+                    <>
+                      {ar ? "عم نعالج" : "Processing"}: <bdi>{thumbnailProgress.currentLabel}</bdi>
+                    </>
+                  ) : (
+                    t("Thumbnail pass complete")
+                  )}
+                </span>
+                <span>{size(`${thumbnailProgress.completed}/${thumbnailProgress.total}`)}</span>
+                <progress
+                  aria-label={t("Mobile product-card thumbnails")}
+                  max={thumbnailProgress.total || 1}
+                  value={thumbnailProgress.completed}
+                />
               </div>
             ) : null}
 
             {thumbnailResult ? (
-              <div className="mt-3 grid gap-2 sm:grid-cols-4">
-                {[
-                  ["Generated", String(thumbnailResult.processed)],
-                  ["Still pending", String(thumbnailResult.remaining)],
-                  ["Source bytes", formatImageBytes(thumbnailResult.sourceBytes)],
-                  ["Card thumbnails", formatImageBytes(thumbnailResult.thumbnailBytes)],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg bg-white px-3 py-2">
-                    <div className="text-[8px] font-black uppercase tracking-[.1em] text-slate-400">
-                      {t(label)}
-                    </div>
-                    <div className="mt-1 text-[10px] font-black text-slate-700">{value}</div>
-                  </div>
-                ))}
-              </div>
+              <Figures
+                items={[
+                  [ar ? "صور انعملت" : "Generated", String(thumbnailResult.processed)],
+                  [ar ? "بعدها ناقصة" : "Still pending", String(thumbnailResult.remaining)],
+                  [
+                    ar ? "حجم الصور الأصلية" : "Source bytes",
+                    formatImageBytes(thumbnailResult.sourceBytes),
+                  ],
+                  [
+                    ar ? "حجم الصور المصغّرة" : "Card thumbnails",
+                    formatImageBytes(thumbnailResult.thumbnailBytes),
+                  ],
+                ]}
+              />
             ) : null}
           </section>
 
-          <div className="mb-3 flex flex-wrap gap-2">
-            {(Object.keys(SOURCE_LABELS) as Array<GlobalImageSource | "all">).map((source) => (
-              <button
-                key={source}
-                type="button"
-                onClick={() => setFilter(source)}
-                className={
-                  "rounded-full px-3 py-1.5 text-[9px] font-black transition " +
-                  (filter === source
-                    ? "bg-slate-900 text-white"
-                    : "border border-slate-200 bg-white text-slate-500")
-                }
-              >
-                {SOURCE_LABELS[source]} · {sourceCounts[source] ?? 0}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
-            <label className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5">
-              <span className="block text-[8px] font-black uppercase tracking-[.12em] text-slate-400">
-                {t("Max resolution")}
-              </span>
-              <select
-                value={resolution}
-                onChange={(event) => {
-                  setResolution(event.target.value as ProductImageResolution);
-                }}
-                className="mt-1 w-full bg-transparent text-[11px] font-bold text-slate-700 outline-none"
-              >
-                {PRODUCT_IMAGE_RESOLUTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5">
-              <span className="block text-[8px] font-black uppercase tracking-[.12em] text-slate-400">
-                {t("WebP quality")}
-              </span>
-              <select
-                value={compression}
-                onChange={(event) => {
-                  const value = event.target.value as ImageCompressionPreset;
-                  setCompression(value);
-                  setImageCompressionPreset(value);
-                }}
-                className="mt-1 w-full bg-transparent text-[11px] font-bold text-slate-700 outline-none"
-              >
-                {IMAGE_COMPRESSION_PRESETS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[8px] text-slate-400">
-                {t("Encoder quality")} {Math.round(imageCompressionQuality(compression) * 100)}%
-              </span>
-            </label>
-
-            <div className="flex items-stretch gap-2">
-              <button
-                type="button"
-                onClick={() => void analyze()}
-                disabled={
-                  !selectedAssets.length ||
-                  analyzing ||
-                  optimizing ||
-                  loading ||
-                  thumbnailBackfilling
-                }
-                className="flex min-h-14 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 text-[10px] font-black text-indigo-700 disabled:opacity-50"
-              >
-                {analyzing ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <WandSparkles className="size-4" />
-                )}{" "}
-                {t("Analyze selected")}
-              </button>
-              <button
-                type="button"
-                onClick={() => void optimize()}
-                disabled={
-                  optimizing || thumbnailBackfilling || !rows.some((row) => row.status === "ready")
-                }
-                className="flex min-h-14 items-center gap-2 rounded-xl bg-[#5968ea] px-4 text-[10px] font-black text-white disabled:opacity-40"
-              >
-                {optimizing ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Images className="size-4" />
-                )}{" "}
-                {t("Convert all ready")}
-              </button>
+          <section className="st-part">
+            <div className="sc-tabs-row">
+              <ListStatusTabs<GlobalImageSource | "all">
+                label={t("Source")}
+                value={filter}
+                onChange={setFilter}
+                tabs={(Object.keys(SOURCE_LABELS) as Array<GlobalImageSource | "all">).map(
+                  (source) => ({
+                    value: source,
+                    label: sourceLabel(source),
+                    count: loading ? null : (sourceCounts[source] ?? 0),
+                  }),
+                )}
+              />
             </div>
-          </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-            <div className="flex items-center gap-3">
-              <label className="inline-flex items-center gap-2 text-[10px] font-bold text-slate-600">
+            <div className="st-convert">
+              <Field label={t("Max resolution")}>
+                <select
+                  value={resolution}
+                  onChange={(event) => {
+                    setResolution(event.target.value as ProductImageResolution);
+                  }}
+                >
+                  {PRODUCT_IMAGE_RESOLUTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                label={
+                  <>
+                    {t("WebP quality")}
+                    <span className="sc-muted">
+                      {t("Encoder quality")}{" "}
+                      {Math.round(imageCompressionQuality(compression) * 100)}%
+                    </span>
+                  </>
+                }
+              >
+                <select
+                  value={compression}
+                  onChange={(event) => {
+                    const value = event.target.value as ImageCompressionPreset;
+                    setCompression(value);
+                    setImageCompressionPreset(value);
+                  }}
+                >
+                  {IMAGE_COMPRESSION_PRESETS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {ar ? COMPRESSION_LABELS_AR[option.value] : option.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="st-convert-actions">
+                <button
+                  type="button"
+                  onClick={() => void analyze()}
+                  disabled={
+                    !selectedAssets.length ||
+                    analyzing ||
+                    optimizing ||
+                    loading ||
+                    thumbnailBackfilling
+                  }
+                  className="sc-btn is-tall"
+                >
+                  {analyzing ? spin : null}
+                  {t("Analyze selected")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void optimize()}
+                  disabled={
+                    optimizing ||
+                    thumbnailBackfilling ||
+                    !rows.some((row) => row.status === "ready")
+                  }
+                  className="sc-btn is-tall is-primary"
+                >
+                  {optimizing ? spin : null}
+                  {t("Convert all ready")}
+                </button>
+              </div>
+            </div>
+
+            {totals.count ? (
+              <Figures
+                items={[
+                  [ar ? "صور انفحصت" : "Analyzed", String(totals.count)],
+                  [t("Before"), formatImageBytes(totals.before)],
+                  [t("After"), formatImageBytes(totals.after)],
+                  [ar ? "التوفير المتوقع" : "Estimated saving", `${totals.reduction}%`],
+                ]}
+              />
+            ) : null}
+
+            <div className="st-part-head">
+              <label className="st-check">
                 <input
                   type="checkbox"
                   checked={allVisibleSelected}
                   onChange={(event) => toggleVisible(event.target.checked)}
-                  className="size-4 rounded border-slate-300"
                 />
-                {t("Select visible (")} {visibleAssets.length})
+                <span>
+                  {t("Select visible (")}
+                  {visibleAssets.length})
+                </span>
               </label>
-              <span className="text-[10px] text-slate-400">
-                {selectedAssets.length} {t("total selected")}
+              <span className="sc-muted">
+                {ar ? `${selectedAssets.length} محددة` : `${selectedAssets.length} total selected`}
+              </span>
+              <span className="sc-muted st-safe">
+                <ShieldCheck aria-hidden="true" />
+                {t("Database reference changes only after WebP upload succeeds")}
               </span>
             </div>
-            <div className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-500">
-              <ShieldCheck className="size-3.5 text-emerald-600" />
-              {t("Database reference changes only after WebP upload succeeds")}
-            </div>
-          </div>
 
-          {totals.count ? (
-            <div className="mt-3 grid gap-2 sm:grid-cols-4">
-              {[
-                ["Analyzed", String(totals.count)],
-                ["Before", formatImageBytes(totals.before)],
-                ["After", formatImageBytes(totals.after)],
-                ["Estimated saving", `${totals.reduction}%`],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-xl bg-slate-900 px-3 py-2.5 text-white">
-                  <div className="text-[8px] font-black uppercase tracking-[.12em] text-slate-400">
-                    {t(label)}
-                  </div>
-                  <div className="mt-1 text-[12px] font-black">{value}</div>
+            {visibleAssets.length ? (
+              <div className="st-optimize-list" aria-busy={analyzing || optimizing}>
+                <div className="st-optimize-head" aria-hidden="true">
+                  <span>{t("Image")}</span>
+                  <span>{t("Before conversion")}</span>
+                  <span>{t("After conversion")}</span>
+                  <span>{ar ? "التوفير" : "Saved"}</span>
+                  <span>{t("Status")}</span>
                 </div>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="mt-3 max-h-[520px] overflow-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[1220px] border-collapse text-start">
-              <thead className="sticky top-0 z-10 bg-slate-50">
-                <tr className="border-b border-slate-200 text-[8px] font-black uppercase tracking-[.1em] text-slate-400">
-                  <th className="w-10 px-3 py-2.5">{t("Use")}</th>
-                  <th className="px-3 py-2.5">{t("Source")}</th>
-                  <th className="px-3 py-2.5">{t("Image")}</th>
-                  <th className="px-3 py-2.5">{t("Current format")}</th>
-                  <th className="px-3 py-2.5">{t("Current size")}</th>
-                  <th className="px-3 py-2.5">{t("Current resolution")}</th>
-                  <th className="px-3 py-2.5">{t("After format")}</th>
-                  <th className="px-3 py-2.5">{t("After WebP size")}</th>
-                  <th className="px-3 py-2.5">{t("New resolution")}</th>
-                  <th className="px-3 py-2.5">{t("Saved")}</th>
-                  <th className="px-3 py-2.5">{t("Status")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleAssets.map((item) => {
-                  const row = rows.find((candidate) => candidate.asset.key === item.key);
-                  const conversion = row?.conversion;
-                  const saving =
-                    conversion && conversion.source.bytes > 0
-                      ? Math.round((1 - conversion.output.bytes / conversion.source.bytes) * 100)
-                      : null;
-                  return (
-                    <tr key={item.key} className="border-b border-slate-100 last:border-0">
-                      <td className="px-3 py-2.5">
-                        <input
-                          type="checkbox"
-                          checked={selected.has(item.key)}
-                          disabled={analyzing || optimizing}
-                          onChange={() => {
-                            setSelected((current) => {
-                              const next = new Set(current);
-                              if (next.has(item.key)) next.delete(item.key);
-                              else next.add(item.key);
-                              return next;
-                            });
-                            // Automatic preview recalculates for the new selection.
-                          }}
-                          className="size-4 rounded border-slate-300"
-                        />
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[8px] font-black uppercase text-slate-600">
-                          {SOURCE_LABELS[item.source]}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <img
-                            src={item.url}
-                            alt=""
-                            loading="lazy"
-                            className="size-10 rounded-lg bg-slate-50 object-contain"
+                <ul>
+                  {visibleAssets.map((item) => {
+                    const row = rows.find((candidate) => candidate.asset.key === item.key);
+                    const conversion = row?.conversion;
+                    const saving =
+                      conversion && conversion.source.bytes > 0
+                        ? Math.round((1 - conversion.output.bytes / conversion.source.bytes) * 100)
+                        : null;
+                    const mime =
+                      formatMime(conversion ? conversion.source.mimeType : item.mimeType) ||
+                      (ar ? "صيغة غير معروفة" : "Unknown");
+                    return (
+                      <li key={item.key} data-optimize={item.key}>
+                        <label className="st-check">
+                          <input
+                            type="checkbox"
+                            aria-label={`${t("Use")}: ${item.label}`}
+                            checked={selected.has(item.key)}
+                            disabled={analyzing || optimizing}
+                            onChange={() => {
+                              setSelected((current) => {
+                                const next = new Set(current);
+                                if (next.has(item.key)) next.delete(item.key);
+                                else next.add(item.key);
+                                return next;
+                              });
+                              // Automatic preview recalculates for the new selection.
+                            }}
                           />
-                          <div className="min-w-0">
-                            <div className="max-w-[220px] truncate text-[10px] font-bold text-slate-700">
+                          <Thumb src={item.url} />
+                          <span className="grow">
+                            <span className="sc-one-line sc-strong" dir="auto">
                               {item.label}
-                            </div>
-                            <div className="max-w-[220px] truncate text-[8px] text-slate-400">
-                              {item.fileName}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="text-[10px] font-black text-slate-700">
-                          {conversion
-                            ? formatMime(conversion.source.mimeType)
-                            : formatMime(item.mimeType)}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="text-[11px] font-black text-slate-800">
-                          {conversion
-                            ? formatImageBytes(conversion.source.bytes)
-                            : item.sizeBytes
-                              ? formatImageBytes(item.sizeBytes)
-                              : t("Run Analyze")}
-                        </div>
-                        <div className="mt-0.5 text-[8px] text-slate-400">
-                          {t("Before conversion")}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-[10px] font-semibold text-slate-600">
-                        {conversion
-                          ? `${conversion.source.width} × ${conversion.source.height}`
-                          : t("Analyze to inspect")}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="text-[10px] font-black text-emerald-700">
-                          {conversion ? t("WEBP") : "—"}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="text-[11px] font-black text-emerald-700">
-                          {conversion ? formatImageBytes(conversion.output.bytes) : "—"}
-                        </div>
-                        <div className="mt-0.5 text-[8px] text-slate-400">
-                          {t("After conversion")}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2.5 text-[10px] font-semibold text-slate-600">
-                        {conversion
-                          ? `${conversion.output.width} × ${conversion.output.height}`
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {saving !== null && conversion ? (
-                          <div>
-                            <span
-                              className={
-                                "rounded-full px-2 py-1 text-[9px] font-black " +
-                                (saving >= 0
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-amber-50 text-amber-700")
-                              }
-                            >
-                              {saving >= 0 ? `${saving}% smaller` : `${Math.abs(saving)}% larger`}
                             </span>
-                            <div className="mt-1.5 text-[8px] font-bold text-slate-500">
-                              {saving >= 0
-                                ? `Saved ${formatImageBytes(conversion.source.bytes - conversion.output.bytes)}`
-                                : `+${formatImageBytes(conversion.output.bytes - conversion.source.bytes)}`}
-                            </div>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {row?.status === "analyzing" ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-indigo-600">
-                            <Loader2 className="size-3 animate-spin" /> {t("Analyzing")}
+                            <span className="sc-muted sc-one-line" title={item.fileName}>
+                              {sourceLabel(item.source)}
+                              {item.fileName === item.label ? null : <> · {size(item.fileName)}</>}
+                            </span>
                           </span>
-                        ) : row?.status === "ready" ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700">
-                            <Check className="size-3" /> {t("Ready")}
-                          </span>
-                        ) : row?.status === "done" ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700">
-                            <CheckCircle2 className="size-3" /> {t("Converted")}
-                          </span>
-                        ) : row?.status === "failed" ? (
-                          <span
-                            className="inline-flex max-w-[230px] items-center gap-1 text-[9px] font-bold text-rose-600"
-                            title={row.error}
-                          >
-                            <XCircle className="size-3 shrink-0" />
-                            <span className="truncate">{row.error}</span>
-                          </span>
-                        ) : (
-                          <span className="text-[9px] text-slate-400">{t("Not analyzed")}</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </label>
+                        <dl className="st-state" data-when={t("Before")}>
+                          <dt className="sr-only">{t("Current size")}</dt>
+                          <dd className="sc-strong">
+                            {conversion
+                              ? size(formatImageBytes(conversion.source.bytes))
+                              : item.sizeBytes
+                                ? size(formatImageBytes(item.sizeBytes))
+                                : t("Run Analyze")}
+                          </dd>
+                          <dt className="sr-only">{t("Current format")}</dt>
+                          <dd className="sc-muted">{size(mime)}</dd>
+                          <dt className="sr-only">{t("Current resolution")}</dt>
+                          <dd className="sc-muted">
+                            {conversion
+                              ? size(`${conversion.source.width} × ${conversion.source.height}`)
+                              : t("Analyze to inspect")}
+                          </dd>
+                        </dl>
+                        <dl className="st-state" data-when={t("After")}>
+                          {conversion ? (
+                            <>
+                              <dt className="sr-only">{t("After WebP size")}</dt>
+                              <dd className="sc-strong">
+                                {size(formatImageBytes(conversion.output.bytes))}
+                              </dd>
+                              <dt className="sr-only">{t("After format")}</dt>
+                              <dd className="sc-muted">{size("WEBP")}</dd>
+                              <dt className="sr-only">{t("New resolution")}</dt>
+                              <dd className="sc-muted">
+                                {size(`${conversion.output.width} × ${conversion.output.height}`)}
+                              </dd>
+                            </>
+                          ) : (
+                            <>
+                              <dt className="sr-only">{t("After WebP size")}</dt>
+                              <dd className="sc-muted">—</dd>
+                            </>
+                          )}
+                        </dl>
+                        <div className="st-saving">
+                          {saving !== null && conversion ? (
+                            <>
+                              <span className={saving >= 0 ? "st-good" : "sc-warn"}>
+                                {ar
+                                  ? `${saving >= 0 ? "أصغر" : "أكبر"} بـ ${Math.abs(saving)}%`
+                                  : saving >= 0
+                                    ? `${saving}% smaller`
+                                    : `${Math.abs(saving)}% larger`}
+                              </span>
+                              <span className="sc-muted">
+                                {saving < 0
+                                  ? size(
+                                      `+${formatImageBytes(conversion.output.bytes - conversion.source.bytes)}`,
+                                    )
+                                  : ar
+                                    ? size(
+                                        formatImageBytes(
+                                          conversion.source.bytes - conversion.output.bytes,
+                                        ),
+                                      )
+                                    : `Saved ${formatImageBytes(conversion.source.bytes - conversion.output.bytes)}`}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="sc-muted">—</span>
+                          )}
+                        </div>
+                        <div className="st-optimize-state">
+                          {row ? (
+                            <Pill tone={ROW_STATES[row.status][0]}>
+                              {row.status === "failed" && ar
+                                ? "ما مشي"
+                                : t(ROW_STATES[row.status][1])}
+                            </Pill>
+                          ) : (
+                            <span className="sc-muted">{t("Not analyzed")}</span>
+                          )}
+                          {row?.error ? (
+                            <span className="sc-bad" title={row.error}>
+                              {localizeMessage(row.error)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              <p role="status" className="sc-muted st-optimize-none">
+                {loading
+                  ? ar
+                    ? "عم نفحص كل الصور…"
+                    : "Scanning all images…"
+                  : ar
+                    ? "ما في صور من هالمصدر."
+                    : "No images from this source."}
+              </p>
+            )}
 
-          <section className="mt-4 rounded-2xl border border-rose-100 bg-rose-50/40 p-4">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <div className="flex items-center gap-2 text-[12px] font-black text-slate-800">
-                  <Trash2 className="size-4 text-rose-500" />
-                  {t("Clean old originals safely")}
-                </div>
-                <p className="mt-1 max-w-2xl text-[9px] leading-4 text-slate-500">
+            <div className="st-part-head">
+              <p className="sc-muted grow">
+                {t(
+                  "JPG, PNG, AVIF and existing WebP are supported. GIF, SVG and HEIC/HEIF are skipped for manual review.",
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => void load()}
+                disabled={loading || analyzing || optimizing || thumbnailBackfilling}
+                className="sc-btn is-ghost"
+              >
+                <RefreshCw className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                {t("Rescan all sources")}
+              </button>
+            </div>
+          </section>
+
+          <section className="st-part">
+            <div className="st-part-head">
+              <div className="grow">
+                <h2 className="sc-strong">{t("Clean old originals safely")}</h2>
+                <p className="sc-muted">
                   {t(
                     "Scans managed media storage and only proposes old files with no current Product, Variant, Brand, Category, Hero, Media Library or Store Logo reference. Optimized files are never cleanup candidates.",
                   )}
@@ -770,112 +751,94 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
                 type="button"
                 onClick={() => void scanCleanup()}
                 disabled={scanningCleanup || cleaning || optimizing}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-[10px] font-black text-rose-600 disabled:opacity-50"
+                className="sc-btn is-tall"
               >
-                {scanningCleanup ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-3.5" />
-                )}{" "}
+                {scanningCleanup ? spin : <RefreshCw aria-hidden="true" />}
                 {t("Scan old originals")}
               </button>
             </div>
 
             {cleanupScan ? (
-              <div className="mt-3">
-                <div className="grid gap-2 sm:grid-cols-4">
-                  {[
-                    ["Safe to delete", String(cleanupScan.candidates.length)],
-                    ["Space to reclaim", formatImageBytes(cleanupScan.reclaimableBytes)],
-                    ["Storage objects scanned", String(cleanupScan.scannedObjects)],
-                    ["Known references protected", String(cleanupScan.referencedObjects)],
-                  ].map(([label, value]) => (
-                    <div
-                      key={label}
-                      className="rounded-xl border border-rose-100 bg-white px-3 py-2.5"
-                    >
-                      <div className="text-[8px] font-black uppercase tracking-[.1em] text-slate-400">
-                        {t(label)}
-                      </div>
-                      <div className="mt-1 text-[12px] font-black text-slate-800">{value}</div>
-                    </div>
-                  ))}
-                </div>
-
+              <>
+                <Figures
+                  items={[
+                    [ar ? "حذفها آمن" : "Safe to delete", String(cleanupScan.candidates.length)],
+                    [
+                      ar ? "مساحة بترجع" : "Space to reclaim",
+                      formatImageBytes(cleanupScan.reclaimableBytes),
+                    ],
+                    [
+                      ar ? "ملفات انفحصت" : "Storage objects scanned",
+                      String(cleanupScan.scannedObjects),
+                    ],
+                    [
+                      ar ? "صور مستعملة ومحمية" : "Known references protected",
+                      String(cleanupScan.referencedObjects),
+                    ],
+                  ]}
+                />
                 {cleanupScan.candidates.length ? (
                   <>
-                    <div className="mt-3 max-h-48 overflow-auto rounded-xl border border-rose-100 bg-white">
+                    <ul className="st-old-files">
                       {cleanupScan.candidates.slice(0, 100).map((item) => (
-                        <div
-                          key={item.key}
-                          className="flex items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 last:border-0"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-[9px] font-bold text-slate-600">
+                        <li key={item.key}>
+                          <span className="grow">
+                            <bdi dir="ltr" className="st-code">
                               {item.objectPath}
-                            </div>
-                            <div className="mt-0.5 text-[8px] text-slate-400">
-                              {item.mimeType || t("image")} {t("· no active database reference")}
-                            </div>
-                          </div>
-                          <div className="shrink-0 text-[9px] font-black text-rose-600">
-                            {formatImageBytes(item.sizeBytes)}
-                          </div>
-                        </div>
+                            </bdi>
+                            <span className="sc-muted">
+                              <bdi dir="ltr">{item.mimeType || t("image")}</bdi>{" "}
+                              {t("· no active database reference")}
+                            </span>
+                          </span>
+                          {size(formatImageBytes(item.sizeBytes))}
+                        </li>
                       ))}
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-emerald-700">
-                        <ShieldCheck className="size-3.5" />
+                    </ul>
+                    <div className="st-part-head">
+                      <span className="sc-muted st-safe grow">
+                        <ShieldCheck aria-hidden="true" />
                         {t("References are checked again immediately before deletion.")}
                       </span>
                       <button
                         type="button"
                         onClick={() => void cleanOldOriginals()}
                         disabled={cleaning || scanningCleanup || optimizing || thumbnailBackfilling}
-                        className="inline-flex h-10 items-center gap-2 rounded-xl bg-rose-600 px-4 text-[10px] font-black text-white disabled:opacity-50"
+                        className="sc-btn is-tall is-danger"
                       >
-                        {cleaning ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="size-3.5" />
-                        )}{" "}
-                        {t("Delete")} {cleanupScan.candidates.length} {t("safe originals ·")}{" "}
-                        {formatImageBytes(cleanupScan.reclaimableBytes)}
+                        {cleaning ? spin : <Trash2 aria-hidden="true" />}
+                        <span>
+                          {t("Delete")} {cleanupScan.candidates.length} {t("safe originals ·")}{" "}
+                          {size(formatImageBytes(cleanupScan.reclaimableBytes))}
+                        </span>
                       </button>
                     </div>
                   </>
                 ) : (
-                  <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-3 text-[10px] font-bold text-emerald-700">
+                  <p role="status" className="sc-notice" data-tone="good">
                     {t("Nothing is eligible for safe cleanup right now.")}
-                  </div>
+                  </p>
                 )}
-              </div>
+              </>
             ) : null}
           </section>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[9px] leading-4 text-slate-400">
-            <span>
-              {t(
-                "JPG, PNG, AVIF and existing WebP are supported. GIF, SVG and HEIC/HEIF are skipped for manual review.",
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={() => void load()}
-              disabled={loading || analyzing || optimizing || thumbnailBackfilling}
-              className="inline-flex items-center gap-1.5 font-bold text-slate-500"
-            >
-              {loading ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <RefreshCw className="size-3" />
-              )}{" "}
-              {t("Rescan all sources")}
-            </button>
-          </div>
         </div>
       ) : null}
-    </div>
+    </section>
+  );
+}
+
+function Figures({ items }: { items: [label: string, value: string][] }) {
+  return (
+    <dl className="sc-figures">
+      {items.map(([label, value]) => (
+        <div key={label} className="sc-figure">
+          <dt>{label}</dt>
+          <dd>
+            <bdi dir="ltr">{value}</bdi>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
