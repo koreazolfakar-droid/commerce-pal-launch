@@ -266,14 +266,14 @@ html:not(.dark) .dashboard-theme-scope,
   border-color: var(--color-input);
   box-shadow: none;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger) {
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-menu-trigger) {
   width: 36px;
   height: 36px;
   border-color: transparent;
   border-radius: var(--pro-radius-control);
   background: transparent;
 }
-.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-theme-toggle, .dashboard-menu-trigger):hover {
+.dashboard-theme-scope .dashboard-header :is(.dashboard-toolbar-button, .dashboard-menu-trigger):hover {
   background: var(--sc-command-hover);
   border-color: transparent;
 }
