@@ -9,9 +9,12 @@ import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
+import { useDisplayCollections } from "@/hooks/useDisplayCollections";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
+import { quickBrandOptions } from "@/lib/quickChoices";
 import { sectionCatalog, sectionNavigation } from "@/lib/sectionCatalog";
 import { collectionsQueryOptions } from "@/lib/queries";
-import { buildCatalogIndex, categoryDefinition, displayCollections, productsInCategory } from "@/lib/taxonomy";
+import { buildCatalogIndex, categoryDefinition, productsInCategory } from "@/lib/taxonomy";
 import { productsInManagedCategory } from "@/lib/categoryAssignments";
 import { breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd, socialMeta } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
@@ -158,7 +161,8 @@ function CategoryPage() {
   const { slug } = Route.useParams();
   const loaderData = Route.useLoaderData();
   const catalog = useMemo(() => buildCatalogIndex(loaderData.products), [loaderData.products]);
-  const { data: collections } = useQuery(collectionsQueryOptions());
+  const collections = useDisplayCollections();
+  const { data: cms } = useQuery(cmsQueryOptions());
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
@@ -193,10 +197,14 @@ function CategoryPage() {
         description={loaderData.description?.trim() || undefined}
         products={products}
         total={inCategory.length}
+        quickRow={{
+          kind: "brand",
+          options: quickBrandOptions(inCategory, catalog, cms?.brands ?? []),
+        }}
         filters={filters}
         facets={{
           brands,
-          collections: displayCollections(collections ?? []),
+          collections,
         }}
         priceMin={catalog.priceMin}
         priceMax={catalog.priceMax}

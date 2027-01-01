@@ -25,8 +25,8 @@ test("category detail keeps Dashboard-managed description without a custom hero"
 });
 
 test("catalog controls remain usable on narrow phones and precise on desktop", () => {
-  assert.match(catalog, /\[scrollbar-width:none\]/);
-  assert.match(catalog, /sm:flex-nowrap/);
+  assert.match(catalog, /<CatalogQuickBar/);
+  assert.match(catalog, /hidden items-center justify-between gap-2 lg:flex/);
   assert.match(catalog, /lg:grid-cols-\[224px_minmax\(0,1fr\)\]/);
   assert.match(catalog, /xl:grid-cols-\[240px_minmax\(0,1fr\)\]/);
   assert.match(catalog, /sticky top-\[5\.75rem\]/);

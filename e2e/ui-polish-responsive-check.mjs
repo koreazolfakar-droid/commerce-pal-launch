@@ -455,11 +455,14 @@ async function checkBrandNavigation(browser) {
       page.on("request", (request) => {
         if (request.resourceType() === "document") documents.push(request.url());
       });
-      let reads = 0;
+      // The brand's own products, and for a small brand those of other brands
+      // in the same category: one read each, none repeated on a second visit.
+      const reads = [];
+      const ownReads = () => reads.filter((ids) => ids.includes("fixture-product-1,"));
       await page.route("**/rest/v1/store_products?*", async (route) => {
         const query = new URL(route.request().url()).searchParams;
         if (query.has("id") && query.get("select")?.includes("images:store_product_images")) {
-          reads++;
+          reads.push(query.get("id"));
           await held;
         }
         await route.fallback();
@@ -472,14 +475,18 @@ async function checkBrandNavigation(browser) {
       release();
       const heading = page.locator("main h1").filter({ hasText: /Samsung/i });
       await heading.waitFor({ state: "visible", timeout: 8000 });
-      assert.equal(reads, 1);
+      const related = page.getByTestId("brand-related");
+      await related.waitFor({ state: "visible", timeout: 8000 });
+      assert.equal(ownReads().length, 1);
+      assert.equal(reads.length, 2);
       await page.goBack();
       await link.waitFor({ state: "visible", timeout: 8000 });
       await activate();
       await heading.waitFor({ state: "visible", timeout: 8000 });
-      assert.equal(reads, 1, "returning to the same brand should reuse its products");
+      await related.waitFor({ state: "visible", timeout: 8000 });
+      assert.equal(reads.length, 2, "returning to the same brand should reuse its products");
       assert.deepEqual(documents, [], "brand navigation must stay in the same document");
-      console.log(`PASS brand navigation ${width}px, two visits, ${reads} scoped read`);
+      console.log(`PASS brand navigation ${width}px, two visits, ${reads.length} scoped reads`);
     } finally {
       release();
       await page.close();

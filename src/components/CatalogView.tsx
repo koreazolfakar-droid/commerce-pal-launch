@@ -1,8 +1,10 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { CatalogQuickBar, quickBarActionClass } from "@/components/CatalogQuickBar";
 import { ProductGrid } from "@/components/ProductGrid";
 import { ProductViewToggle } from "@/components/ProductViewToggle";
+import { SingleProductCard } from "@/components/SingleProductCard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,11 +12,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import {
   activeFilterCount,
   parseProductSearch,
+  SORT_LABEL_KEYS,
   SORT_OPTIONS,
   type ProductFilters,
 } from "@/lib/filters";
+import { brandCountLabel } from "@/lib/brandDirectory";
 import { collectionTitle } from "@/lib/collectionText";
 import { formatPrice } from "@/lib/productPricing";
+import type { QuickRow } from "@/lib/quickChoices";
 import type { StoreCollection, StoreProduct } from "@/lib/storeTypes";
 import type { CatalogFacet } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
@@ -199,6 +204,8 @@ function FilterControls({
 }
 
 const CATALOG_RENDER_PAGE_SIZE = 24;
+/** Up to this many products fit on a screen or two: nothing to filter or sort. */
+export const SMALL_CATALOG_SIZE = 4;
 
 export function CatalogView({
   title,
@@ -215,6 +222,8 @@ export function CatalogView({
   header,
   topContent,
   hideHeading = false,
+  titleLogo,
+  quickRow,
 }: {
   title: string;
   description?: string;
@@ -230,9 +239,24 @@ export function CatalogView({
   header?: React.ReactNode;
   topContent?: React.ReactNode;
   hideHeading?: boolean;
+  titleLogo?: React.ReactNode;
+  /** The brands or categories to pick from in the one row of controls below `lg`. */
+  quickRow: QuickRow;
 }) {
   const { t, direction, language } = useLanguage();
   const activeCount = activeFilterCount(filters);
+  const quickSelected = filters[quickRow.kind];
+  // A choice made in the quick bar is already marked there, so phones do not repeat it below.
+  const shownInQuickBar = (kind: QuickRow["kind"], slug: string) =>
+    kind === quickRow.kind &&
+    quickRow.options.length > 1 &&
+    quickRow.options.some((option) => option.slug === slug);
+  const activeBelowQuickBar =
+    activeCount -
+    (quickSelected ?? []).filter((slug) => shownInQuickBar(quickRow.kind, slug)).length;
+  // Controls stay when a filter is on, so a shared link can always be cleared.
+  const small = total <= SMALL_CATALOG_SIZE && activeCount === 0;
+  const intro = description ?? (small && total > 0 ? brandCountLabel(total, language) : undefined);
   const [viewMode, setViewMode] = useProductViewMode("grid", "space-call-catalog-view-mode");
   const [visibleCount, setVisibleCount] = useState(CATALOG_RENDER_PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -260,149 +284,161 @@ export function CatalogView({
     return () => observer.disconnect();
   }, [hasMoreProducts, products.length]);
 
+  const filterSheet = (trigger: React.ReactNode) => (
+    <Sheet>
+      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <SheetContent
+        side={direction === "rtl" ? "right" : "left"}
+        dir={direction}
+        className="w-[88vw] max-w-sm overflow-y-auto"
+      >
+        <SheetHeader>
+          <SheetTitle>{t("filters")}</SheetTitle>
+        </SheetHeader>
+        <div className="mt-6 pb-10">
+          <FilterControls
+            filters={filters}
+            facets={facets}
+            priceMin={priceMin}
+            priceMax={priceMax}
+            currency={currency}
+            onChange={onChange}
+          />
+          {activeCount > 0 && (
+            <Button variant="ghost" className="mt-5 w-full" onClick={onReset}>
+              {t("clearAll")}
+            </Button>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+
   return (
     <div className="catalog-page mx-auto w-full max-w-[80rem] bg-white px-3 py-4 min-[390px]:px-4 sm:px-5 sm:py-6 lg:px-6 lg:py-8 xl:px-7 dark:bg-background">
       {topContent}
       {!hideHeading ? (
-        <header className="mb-4 sm:mb-5">
-          <h1 className="text-2xl font-bold tracking-[-0.02em] lg:text-[2rem]">{title}</h1>
-          {description && (
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              {description}
-            </p>
-          )}
+        <header className="mb-4 flex items-center gap-3 sm:mb-5 sm:gap-4">
+          {titleLogo}
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-[-0.02em] lg:text-[2rem]">{title}</h1>
+            {intro && (
+              <p
+                className={cn(
+                  "max-w-2xl text-sm leading-relaxed text-muted-foreground",
+                  titleLogo ? "mt-0.5" : "mt-1.5",
+                )}
+              >
+                {intro}
+              </p>
+            )}
+          </div>
         </header>
       ) : null}
 
-      <div className="lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-9">
-        <aside className="hidden lg:block">
-          <div className="sticky top-[5.75rem] space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">{t("filters")}</h2>
-              {activeCount > 0 && (
-                <button
-                  type="button"
-                  onClick={onReset}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  {t("clearAll")}
-                </button>
-              )}
+      <div
+        className={
+          small
+            ? undefined
+            : "lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-9"
+        }
+      >
+        {small ? null : (
+          <aside className="hidden lg:block">
+            <div className="sticky top-[5.75rem] space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">{t("filters")}</h2>
+                {activeCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onReset}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t("clearAll")}
+                  </button>
+                )}
+              </div>
+              <FilterControls
+                filters={filters}
+                facets={facets}
+                priceMin={priceMin}
+                priceMax={priceMax}
+                currency={currency}
+                onChange={onChange}
+              />
             </div>
-            <FilterControls
-              filters={filters}
-              facets={facets}
-              priceMin={priceMin}
-              priceMax={priceMax}
-              currency={currency}
-              onChange={onChange}
-            />
-          </div>
-        </aside>
+          </aside>
+        )}
 
         <div>
-          <div className="-mx-3 mb-3.5 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[390px]:-mx-4 min-[390px]:px-4 sm:mx-0 sm:mb-4 sm:px-0 lg:hidden">
-            <button
-              type="button"
-              onClick={() => onChange({ category: undefined })}
-              aria-pressed={!filters.category?.length}
-              className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-            >
-              {t("all")}
-            </button>
-            {(facets.categories ?? []).slice(0, 6).map((category) => {
-              const pressed = filters.category?.includes(category.slug) ?? false;
-              return (
+          {small ? null : (
+            <CatalogQuickBar
+              row={quickRow}
+              total={total}
+              selected={quickSelected}
+              sort={filters.sort}
+              viewMode={viewMode}
+              filterTrigger={filterSheet(
                 <button
-                  key={category.slug}
                   type="button"
-                  onClick={() =>
-                    onChange({ category: toggleValue(filters.category, category.slug) })
-                  }
-                  aria-pressed={pressed}
-                  className="shrink-0 rounded-full border bg-card px-3.5 py-2 text-xs font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-accent"
+                  className={quickBarActionClass}
+                  aria-label={activeCount > 0 ? `${t("filters")} (${activeCount})` : t("filters")}
                 >
-                  {categoryLabel(category, language)}
-                </button>
-              );
-            })}
-          </div>
+                  <SlidersHorizontal aria-hidden className="h-[18px] w-[18px]" />
+                  {activeCount > 0 ? (
+                    <span
+                      aria-hidden
+                      className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground"
+                    >
+                      {activeCount}
+                    </span>
+                  ) : null}
+                </button>,
+              )}
+              onChoiceChange={(choice) => onChange({ [quickRow.kind]: choice })}
+              onSortChange={(sort) => onChange({ sort })}
+              onViewModeChange={setViewMode}
+            />
+          )}
 
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:flex-nowrap">
-            <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground sm:text-sm">
-              <span className="font-medium text-foreground">{products.length}</span> {t("ofLabel")}{" "}
-              {total} {products.length === 1 ? t("product") : t("products")}
-            </p>
-
-            <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-start">
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="outline" size="sm" className="press rounded-md lg:hidden">
-                    <SlidersHorizontal className="me-1.5 h-4 w-4" />
-                    {t("filters")}
-                    {activeCount > 0 && (
-                      <span className="ms-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
-                        {activeCount}
-                      </span>
-                    )}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent
-                  side={direction === "rtl" ? "right" : "left"}
-                  dir={direction}
-                  className="w-[88vw] max-w-sm overflow-y-auto"
-                >
-                  <SheetHeader>
-                    <SheetTitle>{t("filters")}</SheetTitle>
-                  </SheetHeader>
-                  <div className="mt-6 pb-10">
-                    <FilterControls
-                      filters={filters}
-                      facets={facets}
-                      priceMin={priceMin}
-                      priceMax={priceMax}
-                      currency={currency}
-                      onChange={onChange}
-                    />
-                    {activeCount > 0 && (
-                      <Button variant="ghost" className="mt-5 w-full" onClick={onReset}>
-                        {t("clearAll")}
-                      </Button>
-                    )}
-                  </div>
-                </SheetContent>
-              </Sheet>
+          {small ? null : (
+            <div className="mb-4 hidden items-center justify-between gap-2 lg:flex">
+              <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">{products.length}</span>{" "}
+                {t("ofLabel")} {total} {products.length === 1 ? t("product") : t("products")}
+              </p>
 
               <select
                 value={filters.sort ?? "featured"}
                 onChange={(event) =>
                   onChange({ sort: event.target.value as ProductFilters["sort"] })
                 }
-                className="h-9 min-w-0 max-w-[10.5rem] flex-1 rounded-md border bg-background px-3 text-[12px] font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 sm:max-w-none sm:flex-none sm:text-[13px]"
+                className="h-9 rounded-md border bg-background px-3 text-[13px] font-medium outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
                 aria-label={t("sort")}
               >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {(
-                      {
-                        featured: t("featured"),
-                        newest: t("newest"),
-                        "price-asc": t("priceLowHigh"),
-                        "price-desc": t("priceHighLow"),
-                        discount: t("biggestDiscount"),
-                        "title-asc": t("nameAZ"),
-                      } as Record<string, string>
-                    )[option.value] ?? option.label}
+                    {t(SORT_LABEL_KEYS[option.value])}
                   </option>
                 ))}
               </select>
 
               <ProductViewToggle mode={viewMode} onChange={setViewMode} />
             </div>
-          </div>
+          )}
 
           {activeCount > 0 && (
-            <div className="mb-3.5 flex flex-wrap gap-1.5 sm:mb-4 sm:gap-2">
+            <div
+              data-testid="active-filters"
+              className={cn(
+                "mb-3.5 flex-wrap items-center gap-1.5 sm:mb-4 sm:gap-2",
+                activeBelowQuickBar > 0 ? "flex" : "hidden lg:flex",
+              )}
+            >
+              <span className="me-1 text-xs text-muted-foreground lg:hidden">
+                <span className="font-medium text-foreground">{products.length}</span>{" "}
+                {t("ofLabel")} {total}
+              </span>
               {[
                 ...(filters.category ?? []).map((slug) => ({
                   key: `category-${slug}`,
@@ -414,11 +450,13 @@ export function CatalogView({
                     language,
                   ),
                   clear: () => onChange({ category: toggleValue(filters.category, slug) }),
+                  desktopOnly: shownInQuickBar("category", slug),
                 })),
                 ...(filters.brand ?? []).map((slug) => ({
                   key: `brand-${slug}`,
                   label: facets.brands?.find((facet) => facet.slug === slug)?.label ?? slug,
                   clear: () => onChange({ brand: toggleValue(filters.brand, slug) }),
+                  desktopOnly: shownInQuickBar("brand", slug),
                 })),
                 ...(filters.collection ?? []).map((handle) => {
                   const collection = facets.collections?.find((item) => item.handle === handle);
@@ -451,7 +489,12 @@ export function CatalogView({
                   key={chip.key}
                   type="button"
                   onClick={chip.clear}
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-surface px-3 py-1 text-xs font-medium hover:border-primary hover:text-primary"
+                  className={cn(
+                    "items-center gap-1.5 rounded-full border bg-surface px-3 py-1 text-xs font-medium hover:border-primary hover:text-primary",
+                    "desktopOnly" in chip && chip.desktopOnly
+                      ? "hidden lg:inline-flex"
+                      : "inline-flex",
+                  )}
                 >
                   {chip.label}
                   <X className="h-3 w-3" />
@@ -460,20 +503,24 @@ export function CatalogView({
             </div>
           )}
 
-          <ProductGrid
-            eagerCount={4}
-            products={visibleProducts}
-            showViewToggle={false}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            action={
-              activeCount > 0 ? (
-                <Button variant="outline" onClick={onReset}>
-                  {t("clearAll")}
-                </Button>
-              ) : undefined
-            }
-          />
+          {small && products.length === 1 ? (
+            <SingleProductCard product={products[0]!} />
+          ) : (
+            <ProductGrid
+              eagerCount={4}
+              products={visibleProducts}
+              showViewToggle={false}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              action={
+                activeCount > 0 ? (
+                  <Button variant="outline" onClick={onReset}>
+                    {t("clearAll")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
 
           {hasMoreProducts ? (
             <div ref={loadMoreRef} className="mt-6 flex justify-center sm:mt-8">

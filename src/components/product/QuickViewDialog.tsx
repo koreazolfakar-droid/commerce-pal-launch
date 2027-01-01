@@ -8,7 +8,12 @@ import { VariantPicker } from "@/components/product/VariantPicker";
 import { useLanguage } from "@/lib/i18n";
 import type { StoreProduct } from "@/lib/storeTypes";
 import { useCartStore } from "@/stores/cartStore";
-import { discountPercent, formatPrice, productPrimaryVariant } from "@/lib/productPricing";
+import {
+  discountBadge,
+  discountPercent,
+  formatPrice,
+  productPrimaryVariant,
+} from "@/lib/productPricing";
 import { optionsForVariant, selectProductVariant } from "@/lib/productVariantSelection";
 
 export default function QuickViewDialog({
@@ -34,6 +39,7 @@ export default function QuickViewDialog({
   const price = variant?.price ?? node.priceRange.minVariantPrice;
   const compareAt = variant?.compareAtPrice?.amount;
   const discount = discountPercent(price.amount, compareAt);
+  const badge = discountBadge(discount);
   const amount = Number(quantity);
   const stockLimit =
     variant?.trackInventory && !variant.allowBackorder
@@ -103,9 +109,11 @@ export default function QuickViewDialog({
               <del className="text-sm text-muted-foreground">
                 <bdi>{formatPrice(compareAt, price.currencyCode)}</bdi>
               </del>
-              <span className="rounded-full bg-destructive px-2 py-1 text-xs font-bold text-destructive-foreground">
-                −{discount}%
-              </span>
+              {badge !== null ? (
+                <span className="rounded-full bg-destructive px-2 py-1 text-xs font-bold text-destructive-foreground">
+                  −{badge}%
+                </span>
+              ) : null}
             </>
           )}
         </div>

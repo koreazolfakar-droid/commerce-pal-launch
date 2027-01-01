@@ -14,6 +14,16 @@ export const SORT_OPTIONS = [
 
 export type SortValue = (typeof SORT_OPTIONS)[number]["value"];
 
+/** Translation key of each order, shared by every sort control. */
+export const SORT_LABEL_KEYS = {
+  featured: "featured",
+  newest: "newest",
+  "price-asc": "priceLowHigh",
+  "price-desc": "priceHighLow",
+  discount: "biggestDiscount",
+  "title-asc": "nameAZ",
+} as const satisfies Record<SortValue, string>;
+
 export interface ProductFilters {
   q?: string | undefined;
   category?: string[] | undefined;

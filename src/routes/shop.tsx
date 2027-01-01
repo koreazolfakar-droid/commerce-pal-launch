@@ -17,7 +17,8 @@ import {
   catalogQueryOptions,
   collectionsQueryOptions,
 } from "@/lib/queries";
-import { displayCollections } from "@/lib/taxonomy";
+import { useDisplayCollections } from "@/hooks/useDisplayCollections";
+import { quickCategoryOptions } from "@/lib/quickChoices";
 import { breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd, socialMeta } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
 import { useLanguage } from "@/lib/i18n";
@@ -82,7 +83,7 @@ function ShopPending() {
 function ShopPage() {
   const { language } = useLanguage();
   const { data: previewCatalog } = useSuspenseQuery(catalogPreviewQueryOptions());
-  const { data: collections } = useQuery(collectionsQueryOptions());
+  const collections = useDisplayCollections();
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const [fullCatalogEnabled, setFullCatalogEnabled] = useState(false);
@@ -152,11 +153,12 @@ function ShopPage() {
         title={language === "ar" ? "تصفّح كل المنتجات" : "Shop all products"}
         products={products}
         total={catalog.products.length}
+        quickRow={{ kind: "category", options: quickCategoryOptions(catalog) }}
         filters={filters}
         facets={{
           categories: catalog.categories,
           brands: catalog.brands,
-          collections: displayCollections(collections ?? []),
+          collections,
         }}
         priceMin={catalog.priceMin}
         priceMax={catalog.priceMax}

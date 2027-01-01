@@ -16,6 +16,7 @@ import type { HomeAdCard } from "@/lib/adCardsQuery";
 import { isHomepageMerchandise } from "@/lib/homeMerchandising";
 import { useLanguage } from "@/lib/i18n";
 import {
+  discountBadge,
   discountPercent,
   formatPrice,
   productCompareAt,
@@ -58,6 +59,7 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
   const price = variant?.price ?? node.priceRange.minVariantPrice;
   const compareAt = productCompareAt(product);
   const discount = discountPercent(price.amount, compareAt);
+  const badge = discountBadge(discount);
   const quantity = useCartStore(
     (state) => state.items.find((item) => item.variantId === variant?.id)?.quantity ?? 0,
   );
@@ -112,9 +114,9 @@ function AdCardProduct({ product }: { product: StoreProduct }) {
             imageClassName="bg-transparent p-[9%] [mix-blend-mode:var(--home-card-blend)] sm:p-[9%]"
           />
         </Link>
-        {discount ? (
+        {badge !== null ? (
           <span className="ad-card-badge">
-            <bdi>-{discount}%</bdi>
+            <bdi>-{badge}%</bdi>
           </span>
         ) : null}
       </div>

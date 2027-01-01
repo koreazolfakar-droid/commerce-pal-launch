@@ -21,6 +21,14 @@ export function discountPercent(price?: string | null, compareAt?: string | null
   return Math.round(((was - current) / was) * 100);
 }
 
+/** A red "-1%" makes an offer look weak: below this the struck price speaks for itself. */
+const MIN_BADGE_PERCENT = 5;
+
+/** The saving to print on a badge, or null when it is too small to advertise. */
+export function discountBadge(percent: number | null) {
+  return percent !== null && percent >= MIN_BADGE_PERCENT ? percent : null;
+}
+
 /** Short "256GB • Titanium" style summary from a variant's selected options. */
 export function variantSummary(options?: Array<{ name: string; value: string }>) {
   if (!options?.length) return "";

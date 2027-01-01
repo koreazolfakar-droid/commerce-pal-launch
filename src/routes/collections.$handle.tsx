@@ -4,7 +4,10 @@ import { CatalogView } from "@/components/CatalogView";
 import { StoreLayout } from "@/components/StoreLayout";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
 import { buildCatalogIndex } from "@/lib/taxonomy";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
+import { quickBrandOptions } from "@/lib/quickChoices";
 import { SiteHeader } from "@/components/SiteHeader";
 import { collectionSeo, collectionTitle } from "@/lib/collectionText";
 import { useLanguage } from "@/lib/i18n";
@@ -67,6 +70,7 @@ function CollectionPage() {
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { language } = useLanguage();
+  const { data: cms } = useQuery(cmsQueryOptions());
   const products = applyFilters(allProducts, catalog, filters);
   return (
     <StoreLayout>
@@ -75,6 +79,10 @@ function CollectionPage() {
         description={collection.description}
         products={products}
         total={allProducts.length}
+        quickRow={{
+          kind: "brand",
+          options: quickBrandOptions(allProducts, catalog, cms?.brands ?? []),
+        }}
         filters={filters}
         facets={{ categories: catalog.categories, brands: catalog.brands }}
         priceMin={catalog.priceMin}

@@ -1,15 +1,26 @@
 import { expect, test } from "@playwright/test";
 
+import { installStorefrontFixture } from "./helpers/storefront-fixture-fetch.mjs";
+
+test.beforeEach(({ page }) => installStorefrontFixture(page));
+
 test("combined filters, sorting and reset keep their URL state", async ({ page, isMobile }) => {
-  await page.goto("/shop?brand=apple,samsung&category=smartphones&min=540&max=660");
+  await page.goto("/shop?brand=apple,samsung&category=smartphone&min=540&max=660");
   const cards = page.locator("main article");
   await expect(cards).toHaveCount(2);
   await expect(cards.filter({ hasText: "Apple Fixture Phone 2" })).toHaveCount(1);
   await expect(cards.filter({ hasText: "Samsung Fixture Phone 4" })).toHaveCount(1);
-  await page.getByLabel("Sort", { exact: true }).selectOption("price-desc");
+  if (isMobile) {
+    await page.getByRole("button", { name: "Sort: Featured", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Price: high to low", exact: true }).click();
+  } else await page.getByLabel("Sort", { exact: true }).selectOption("price-desc");
   await expect(cards.first()).toContainText("Samsung Fixture Phone 4");
   await page.reload();
-  await expect(page.getByLabel("Sort", { exact: true })).toHaveValue("price-desc");
+  if (isMobile)
+    await expect(
+      page.getByRole("button", { name: "Sort: Price: high to low", exact: true }),
+    ).toBeVisible();
+  else await expect(page.getByLabel("Sort", { exact: true })).toHaveValue("price-desc");
   if (isMobile) {
     await page.getByRole("button", { name: /^Filters/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Clear all", exact: true }).click();
