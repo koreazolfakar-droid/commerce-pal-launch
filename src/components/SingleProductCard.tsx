@@ -33,7 +33,7 @@ export function SingleProductCard({ product }: { product: StoreProduct }) {
   const discount = discountPercent(price.amount, compareAt);
   const badge = discountBadge(discount);
   const options = productCardOptions(variant?.selectedOptions, language);
-  const inStock = variant?.availableForSale ?? node.availableForSale ?? true;
+  const inStock = variant?.availableForSale ?? false;
 
   const handleAdd = async () => {
     if (!variant || isAdding) return;

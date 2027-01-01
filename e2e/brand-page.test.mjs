@@ -148,6 +148,15 @@ test("a sold out single product cannot be added", () => {
   assert.match(view({ products: [product] }), /<button[^>]*disabled=""[^>]*>Sold out<\/button>/);
 });
 
+test("a single product with nothing to buy does not claim to be in stock", () => {
+  const product = structuredClone(products[0]);
+  product.node.availableForSale = true;
+  product.node.variants.edges = [];
+  const html = view({ products: [product] });
+  assert.doesNotMatch(html, /In stock/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Sold out<\/button>/);
+});
+
 test("collections wait for the browser, so the first paint matches the server", () => {
   const client = new QueryClient();
   client.setQueryData(
