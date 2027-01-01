@@ -1315,6 +1315,7 @@ html:not(.dark) .dashboard-theme-scope :where([class~="bg-slate-100"][class~="te
   /* The top bar names the page; the heading stays for screen readers. */
   .dashboard-theme-scope .dashboard-page-heading .dashboard-page-title {
     position: absolute;
+    min-inline-size: 1px;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
@@ -1434,8 +1435,16 @@ html:not(.dark) .dashboard-theme-scope :where([class~="bg-slate-100"][class~="te
   .dashboard-theme-scope .dashboard-page-header {
     margin-block-end: 12px;
   }
+  /* Nothing to show but the title: out of sight, still the page's heading. */
   .dashboard-theme-scope .dashboard-page-header:not(:has(.dashboard-page-actions > *)) {
-    display: none;
+    position: absolute;
+    min-inline-size: 1px;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

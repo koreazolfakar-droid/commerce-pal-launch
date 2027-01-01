@@ -85,6 +85,16 @@ export default function SourceField({
   const ar = lang === "ar";
   const { loading, options } = useSourceOptions(kind);
   const label = t(kind === "collection" ? "Collection" : kind === "brand" ? "Brand" : "Category");
+  // A list from the start, so nobody types in a box that is about to turn into one.
+  if (loading)
+    return (
+      <SelectField
+        label={label}
+        value={value}
+        options={[{ value: "", label: t("Loading…") }]}
+        onChange={onChange}
+      />
+    );
   if (!options)
     return (
       <TextField
@@ -93,11 +103,9 @@ export default function SourceField({
         onChange={onChange}
         placeholder={t("Collection, brand or category name / slug")}
         hint={
-          loading
-            ? t("Loading…")
-            : ar
-              ? "ما قدرنا نحمّل القائمة. اكتب الاسم متل ما هو بالمتجر."
-              : "The list could not be loaded. Type the name as it is in the store."
+          ar
+            ? "ما قدرنا نحمّل القائمة. اكتب الاسم متل ما هو بالمتجر."
+            : "The list could not be loaded. Type the name as it is in the store."
         }
       />
     );

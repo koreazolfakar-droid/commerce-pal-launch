@@ -1500,6 +1500,18 @@ html:not(.dark) .dashboard-theme-scope {
     inset-inline-end: 6px;
   }
 }
+.dashboard-theme-scope .sc-wide-list {
+  position: relative;
+}
+/* Small laptops: tighter columns, so the price and the row menu stay in view. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .dashboard-theme-scope .sc-wide-list .sc-stock .sc-bar {
+    display: none;
+  }
+  .dashboard-theme-scope .sc-wide-list .sc-table :is(th, td):not(.sc-check-cell, .sc-menu-cell) {
+    padding-inline: 9px;
+  }
+}
 @media (max-width: 1023px) {
   .dashboard-theme-scope .sc-only-wide,
   .dashboard-theme-scope .sc-wide-list,
@@ -1524,6 +1536,15 @@ html:not(.dark) .dashboard-theme-scope {
   /* Search, then one row of chips, then the count and the order. */
   .dashboard-theme-scope .sc-products > .sc-tools {
     order: 0;
+  }
+  /* More chips than the phone is wide: the row slides, the page does not. */
+  .dashboard-theme-scope .sc-tabs-row.sc-tabs-row {
+    max-width: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .dashboard-theme-scope .sc-tabs-row > * {
+    flex-shrink: 0;
   }
   .dashboard-theme-scope .sc-products > .sc-tabs-row.sc-tabs-row {
     order: 1;

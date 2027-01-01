@@ -1,4 +1,5 @@
 import { useLayerKeys } from "@/dashboard/hooks/useLayerKeys";
+import { swallowPress } from "@/dashboard/lib/outsidePress";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -48,7 +49,9 @@ export default function MoreMenu({
       ?.focus({ preventScroll: true });
     root.current?.querySelector<HTMLElement>('[role="menu"]')?.scrollIntoView({ block: "nearest" });
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      if (root.current?.contains(event.target as Node)) return;
+      swallowPress(event);
+      setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);

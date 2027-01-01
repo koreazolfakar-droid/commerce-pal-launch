@@ -460,7 +460,6 @@ export const messageTranslationsAr: Record<string, string> = {
   "Save failed.": "تعذّر الحفظ.",
   "Upload failed.": "تعذّر الرفع.",
   "Clipboard unavailable": "الحافظة غير متاحة.",
-  "Dashboard authentication is required.": "سجّل دخولك لتكمّل.",
   "File cleanup failed and the library entry could not be restored. Refresh and contact support.":
     "تعذّر حذف الملف وما رجعت الصورة عالمكتبة. حدّث الصفحة وتواصل مع الدعم.",
   "File cleanup failed. The library entry was restored; try again.":

@@ -1856,7 +1856,7 @@ tables.cms_sections = [
     buttonLink: "/collections/gifts-under-250",
   }),
 ];
-tables.cms_hero_slides ??= [0, 1, 2].map((index) => ({
+const homeSlides = [0, 1, 2].map((index) => ({
   id: uuid(1921 + index),
   title: products[index].title,
   title_en: products[index].title,
@@ -1870,27 +1870,10 @@ tables.cms_hero_slides ??= [0, 1, 2].map((index) => ({
   created_at: iso(30),
   updated_at: iso(3),
 }));
-tables.cms_ad_cards ??= [0, 1].map((index) => ({
-  id: uuid(1931 + index),
-  link_type: "brand",
-  link_slug: brands[index].slug,
-  title_en: `${brands[index].name} week`,
-  title_ar: `أسبوع ${brands[index].name}`,
-  logo_url: null,
-  image_url: null,
-  product_ids: [],
-  is_enabled: index === 0,
-  starts_at: null,
-  ends_at: null,
-  placement: "after_deals",
-  sort_order: index + 1,
-  created_at: iso(20),
-  updated_at: iso(2),
-}));
 Object.assign(tables, storeContentTables(products));
 
 export function dashboardSampleData(url, request) {
-  const scene = request.method() === "GET" ? storeContentPicture(url) : undefined;
+  const scene = storeContentPicture(url);
   if (scene) return scene;
   const drawing = url.pathname.match(/^\/__sample-art\/(\d+)\.svg$/);
   if (drawing)
@@ -1919,6 +1902,9 @@ export function dashboardSampleData(url, request) {
   }
   const lookedUp = name === "store_products" && request.method() === "GET" ? chatProductLookup(url) : undefined;
   if (lookedUp) return json(lookedUp);
+  // The home page builder counts three live banners, as in its approved picture.
+  if (name === "cms_hero_slides" && /\/dashboard\/homepage\/?(\?|$)/.test(request.frame?.().url() ?? ""))
+    return json(homeSlides, homeSlides.length);
   const rows = storeContentRows(name, url, tables) ?? tables[name];
   // The accounts an administrator can add to the repairs team.
   if (name === "user_roles" && url.searchParams.get("select") === "user_id,role,created_at")
@@ -1929,7 +1915,6 @@ export function dashboardSampleData(url, request) {
         created_at: iso(80 - index),
       })),
     );
-  const rows = tables[name];
   if (!rows || (request.method() !== "GET" && request.method() !== "HEAD")) return undefined;
   if (name === "store_sales") {
     const kept = filterRows(rows, url.searchParams);

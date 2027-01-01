@@ -294,8 +294,10 @@ describe("work and record pages", { concurrency: 2 }, () => {
             lang === "ar" ? "rtl" : "ltr",
           );
           if (record) {
-            // The trail names the record; phones show its own top bar instead of a trail.
-            const names = page.locator(".dashboard-breadcrumb [aria-current=page], main h1, header h1");
+            // The trail names the record; phones show its own top bar, or the line under it.
+            const names = page.locator(
+              ".dashboard-breadcrumb [aria-current=page], main h1, header h1, .sc-od-meta",
+            );
             await names.getByText(record).filter({ visible: true }).first().waitFor();
           }
           for (const width of phone ? PHONE_WIDTHS : DESKTOP_WIDTHS) {

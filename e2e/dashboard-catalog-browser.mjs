@@ -299,6 +299,11 @@ try {
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await details.getByRole("heading", { name: "Smartphones Copy", exact: true }).waitFor();
   assert.equal(last("POST store_categories")[1].is_active, false);
+  // A press beside an open menu only closes it: the row under the pointer stays closed.
+  await list.getByRole("button", { name: "Actions for Smartphones", exact: true }).click();
+  await list.getByText("Headphones", { exact: true }).click();
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  await details.getByRole("heading", { name: "Smartphones Copy", exact: true }).waitFor();
   await list.getByRole("button", { name: "Actions for Smartphones", exact: true }).click();
   await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const remove = page.getByRole("dialog", { name: "Delete Smartphones?" });

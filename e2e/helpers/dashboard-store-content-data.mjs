@@ -262,7 +262,11 @@ export function storeContentRows(name, url, tables) {
       ...product,
       variants: [],
     }));
-  if (name === "store_collections" && select.includes("links:store_collection_products("))
+  if (
+    name === "store_collections" &&
+    select.includes("links:store_collection_products(") &&
+    !select.includes("cover:")
+  )
     return tables.store_collections.map((collection) => ({
       ...collection,
       links: tables.store_collection_products.filter((row) => row.collection_id === collection.id),
