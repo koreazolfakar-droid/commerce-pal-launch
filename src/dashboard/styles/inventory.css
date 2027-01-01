@@ -17,6 +17,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A long note takes its own line before it is cut. */
+@media (min-width: 1024px) {
+  .dashboard-theme-scope .sc-inv-page .sc-figure > dd {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .dashboard-theme-scope .sc-inv-page .sc-figure small {
+    white-space: normal;
+  }
+}
 .dashboard-theme-scope .sc-inv-page .sc-figure small.sc-inv-limit-note {
   color: var(--sc-warn);
 }

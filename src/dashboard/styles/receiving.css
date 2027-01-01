@@ -336,6 +336,21 @@
   }
 }
 
+/* A narrow column beside the summary: fewer fields in a row (see purchase-orders.css). */
+@media (min-width: 1024px) {
+  @container sc-pu-items (max-width: 559px) {
+    .dashboard-theme-scope :is(.rc-tally-fields, .rc-tally-fields.is-seven) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .dashboard-theme-scope .rc-tally-fields.is-seven {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .dashboard-theme-scope .rc-result {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- scanning */
 
 .dashboard-theme-scope .rc-scan.is-blocked,
@@ -442,6 +457,16 @@
   .sc-seg
   > button[data-value="damaged"][aria-pressed="true"] {
   color: var(--sc-bad);
+}
+@media (max-width: 1023px) {
+  .dashboard-theme-scope .rc-scan-options .sc-seg > button {
+    position: relative;
+  }
+  .dashboard-theme-scope .rc-scan-options .sc-seg > button::after {
+    position: absolute;
+    inset: -9px 0;
+    content: "";
+  }
 }
 .dashboard-theme-scope .rc-scan-count {
   display: flex;

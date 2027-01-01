@@ -105,6 +105,9 @@ function SupportAccountOrderDetails({ orderId, viewerId, customerId, ar, additio
   </div>;
 }
 
+/** Brings an opened row menu into view once; the list may refresh behind it. */
+const showRowMenu = (menu: HTMLElement | null) => menu?.scrollIntoView({ block: "nearest" });
+
 export default function SupportMessagesPage() {
   const { user } = useCustomerAuth();
   const viewerId = user?.id ?? "";
@@ -473,7 +476,7 @@ function SupportInboxWorkspace({ viewerId }: { viewerId: string }) {
               </span>
             </button>
             {hasMenu && <button type="button" data-support-row-menu aria-label={ar ? "خيارات المحادثة" : "Conversation options"} aria-expanded={actionMenu === row.customer_id} onClick={() => setActionMenu(value => value === row.customer_id ? "" : row.customer_id)} className="sc-btn is-icon scm-row-more"><MoreVertical aria-hidden="true"/></button>}
-            {data?.enhanced && actionMenu === row.customer_id && !deletedChat(row) && <div data-support-row-menu ref={node => node?.scrollIntoView({ block: "nearest" })} role="group" aria-label={ar ? "خيارات المحادثة" : "Conversation options"} className="scm-row-menu">
+            {data?.enhanced && actionMenu === row.customer_id && !deletedChat(row) && <div data-support-row-menu ref={showRowMenu} role="group" aria-label={ar ? "خيارات المحادثة" : "Conversation options"} className="scm-row-menu">
               {([["pin",String(!row.pinned),row.pinned ? (ar ? "إلغاء التثبيت" : "Unpin") : (ar ? "تثبيت" : "Pin")],["archive",String(!row.archived),row.archived ? (ar ? "استعادة" : "Restore") : (ar ? "أرشفة" : "Archive")],["mark_all_read",undefined,ar ? "تحديد كمقروءة" : "Mark read"],["mark_unread",undefined,ar ? "تحديد كغير مقروءة" : "Mark unread"]] as const).map(([action,value,label]) => <button key={action} type="button" disabled={organization.isPending} onClick={() => organization.mutate({id: row.customer_id,action,value})} className="sc-more-item">{label}</button>)}
               <label className="sc-field-line"><span>{ar ? "التصنيف" : "Category"}</span><select aria-label={ar ? "تصنيف المحادثة" : "Conversation category"} value={row.category ?? ""} disabled={organization.isPending} onChange={e => organization.mutate({id:row.customer_id, action:"category", value:e.target.value})}>{categories.map(([value,en,arabic]) => <option key={value} value={value}>{ar ? arabic : en}</option>)}</select></label>
               <button type="button" className="sc-more-item" onClick={() => setActionMenu("")}>{ar ? "إغلاق" : "Close"}</button>

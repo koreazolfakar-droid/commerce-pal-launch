@@ -2,6 +2,7 @@ import PurchaseOrderStatus from "@/dashboard/components/purchasing/PurchaseOrder
 import { PageHeader } from "@/dashboard/components/layout/PageTitle";
 import FilterPanel from "@/dashboard/components/page/FilterPanel";
 import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
 import StageStrip, { type Stage } from "@/dashboard/components/page/StageStrip";
 import type { PurchaseOrderSummary, ReceivingWorkspace } from "@/dashboard/data/receiving";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -226,27 +227,35 @@ export default function PurchaseOrderList({
         title={ar ? "المشتريات" : "Purchase Orders"}
         description="Create, submit, filter and track supplier purchase orders before stock intake."
       >
-        <button
-          type="button"
-          className="sc-btn is-ghost"
-          onClick={() => onNavigate("/dashboard/suppliers")}
-        >
-          <Users aria-hidden="true" />
-          {t("Suppliers")}
-        </button>
-        <button type="button" className="sc-btn" onClick={() => onNavigate("/dashboard/receiving")}>
-          <Package aria-hidden="true" />
-          {ar ? "استلام بضاعة" : "Receive goods"}
-        </button>
-        <button
-          type="button"
-          className="sc-btn is-primary"
-          onClick={onCreate}
-          disabled={!workspace || busy || refreshing || !suppliers.length}
-        >
-          <Plus aria-hidden="true" />
-          {t("New PO")}
-        </button>
+        {phone ? null : (
+          <>
+            <button
+              type="button"
+              className="sc-btn is-ghost"
+              onClick={() => onNavigate("/dashboard/suppliers")}
+            >
+              <Users aria-hidden="true" />
+              {t("Suppliers")}
+            </button>
+            <button
+              type="button"
+              className="sc-btn"
+              onClick={() => onNavigate("/dashboard/receiving")}
+            >
+              <Package aria-hidden="true" />
+              {ar ? "استلام بضاعة" : "Receive goods"}
+            </button>
+            <button
+              type="button"
+              className="sc-btn is-primary"
+              onClick={onCreate}
+              disabled={!workspace || busy || refreshing || !suppliers.length}
+            >
+              <Plus aria-hidden="true" />
+              {t("New PO")}
+            </button>
+          </>
+        )}
       </PageHeader>
 
       <StageStrip
@@ -318,43 +327,72 @@ export default function PurchaseOrderList({
           />
         </label>
         {phone ? (
-          <FilterPanel compact label={ar ? "فلترة" : "Filters"} count={filterCount}>
-            {[
-              {
-                label: t("Supplier"),
-                name: supplierFilterLabel,
-                value: poSupplierFilter,
-                options: supplierOptions,
-                set: setPoSupplierFilter,
-              },
-              {
-                label: t("Expected delivery"),
-                name: deliveryFilterLabel,
-                value: poDeliveryFilter,
-                options: [
-                  { value: "all", label: t("All delivery dates") },
-                  ...deliveryOptions.slice(1),
-                ],
-                set: setPoDeliveryFilter,
-              },
-            ].map((field) => (
-              <label key={field.name} className="sc-field-line">
-                <span>{field.label}</span>
-                <select
-                  aria-label={field.name}
-                  value={field.value}
-                  onChange={(event) => field.set(event.target.value)}
-                >
-                  {field.options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {clear}
-          </FilterPanel>
+          <>
+            <FilterPanel compact label={ar ? "فلترة" : "Filters"} count={filterCount}>
+              {[
+                {
+                  label: t("Supplier"),
+                  name: supplierFilterLabel,
+                  value: poSupplierFilter,
+                  options: supplierOptions,
+                  set: setPoSupplierFilter,
+                },
+                {
+                  label: t("Expected delivery"),
+                  name: deliveryFilterLabel,
+                  value: poDeliveryFilter,
+                  options: [
+                    { value: "all", label: t("All delivery dates") },
+                    ...deliveryOptions.slice(1),
+                  ],
+                  set: setPoDeliveryFilter,
+                },
+              ].map((field) => (
+                <label key={field.name} className="sc-field-line">
+                  <span>{field.label}</span>
+                  <select
+                    aria-label={field.name}
+                    value={field.value}
+                    onChange={(event) => field.set(event.target.value)}
+                  >
+                    {field.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {clear}
+            </FilterPanel>
+            <button
+              type="button"
+              className="sc-btn is-icon is-primary"
+              aria-label={t("New PO")}
+              title={t("New PO")}
+              onClick={onCreate}
+              disabled={!workspace || busy || refreshing || !suppliers.length}
+            >
+              <Plus aria-hidden="true" />
+            </button>
+            <MoreMenu
+              label={ar ? "إجراءات المشتريات" : "Purchasing actions"}
+              items={[
+                {
+                  key: "receive",
+                  icon: Package,
+                  label: ar ? "استلام بضاعة" : "Receive goods",
+                  onSelect: () => onNavigate("/dashboard/receiving"),
+                },
+                {
+                  key: "suppliers",
+                  icon: Users,
+                  label: t("Suppliers"),
+                  onSelect: () => onNavigate("/dashboard/suppliers"),
+                },
+              ]}
+            />
+          </>
         ) : (
           <>
             <FilterSelect

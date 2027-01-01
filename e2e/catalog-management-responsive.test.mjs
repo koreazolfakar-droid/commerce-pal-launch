@@ -99,11 +99,12 @@ test("catalog editors and brand marks stay visually consistent across viewports"
 });
 
 test("brand editor and action menus use theme tokens and accessible controls", async () => {
-  const [form, shell, toggle, menu, list, page, css] = await Promise.all([
+  const [form, shell, toggle, menu, menuKeys, list, page, css] = await Promise.all([
     read("src/dashboard/components/brands/BrandForm.tsx"),
     read("src/dashboard/components/catalog/CatalogFormDialog.tsx"),
     read("src/dashboard/components/catalog/CatalogSwitch.tsx"),
     read("src/dashboard/components/page/MoreMenu.tsx"),
+    read("src/dashboard/hooks/useLayerKeys.ts"),
     read("src/dashboard/components/brands/BrandList.tsx"),
     read("src/dashboard/pages/BrandsPage.tsx"),
     read("src/dashboard/styles/categories-brands.css"),
@@ -117,7 +118,10 @@ test("brand editor and action menus use theme tokens and accessible controls", a
   for (const source of [form, shell, toggle, list, page])
     assert.doesNotMatch(source, /slate-|indigo-|font-black|#[0-9a-f]{6}/i);
   assert.match(menu, /onKeyDown/);
-  assert.match(menu, /event.key === "Escape"/);
+  // Escape is read before an open dialog sees it, so it closes the menu alone.
+  assert.match(menu, /useLayerKeys\(open, root, close/);
+  assert.match(menuKeys, /event.key !== "Escape"[\s\S]*stopImmediatePropagation[\s\S]*onEscape/);
+  assert.match(menuKeys, /window.addEventListener\("keydown", press, true\)/);
   assert.match(list, /await onBulkUpdate\(checkedIds, patch\)/);
   assert.match(
     page,

@@ -224,6 +224,14 @@ await table("store_purchase_orders", [
     created_at: minutesAgo(999),
   },
 ]);
+let failOrders = false;
+await context.route(
+  (url) => url.pathname.endsWith("/rest/v1/store_purchase_orders"),
+  (route) =>
+    failOrders
+      ? route.fulfill({ status: 500, json: { message: "orders refused" } })
+      : route.fallback(),
+);
 await table("store_purchase_order_items", [
   {
     id: uuid(701),
@@ -457,11 +465,17 @@ try {
     refuseStock = "inventory_stock_conflict";
     const cable = row("ACEFAST C24-03");
     await cable.getByRole("button", { name: /^Increase stock for/ }).click();
-    await page.getByText(/Adjusting inventory failed/).first().waitFor();
+    await page
+      .getByText(/Adjusting inventory failed/)
+      .first()
+      .waitFor();
     assert.equal(await quantity(cable).inputValue(), "3");
     await quantity(cable).fill("8");
     await quantity(cable).press("Enter");
-    await page.getByText(/Inventory changed in another session/).first().waitFor();
+    await page
+      .getByText(/Inventory changed in another session/)
+      .first()
+      .waitFor();
     assert.equal(await quantity(cable).inputValue(), "8");
     await cable.getByRole("button", { name: /^Save quantity/ }).waitFor();
     refuseStock = "";
@@ -481,6 +495,32 @@ try {
       [writes.at(-1).p_variant_id, writes.at(-1).p_min, writes.at(-1).p_max],
       [uuid(105), 4, null],
     );
+    // "Incoming" that cannot load says so; the rows of the last tab do not stand under it.
+    await open();
+    failOrders = true;
+    await page.getByRole("button", { name: /^Incoming/ }).click();
+    await page.getByRole("alert").waitFor();
+    assert.equal(await page.locator(".sc-inv-group").count(), 0);
+    failOrders = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.locator(".sc-inv-group").filter({ hasText: "alfa" }).waitFor();
+    assert.equal(await page.locator(".sc-inv-group").count(), 1);
+
+    // Arabic names on the controls; on phones the page's actions stand beside the search.
+    await setLanguage("AR");
+    await page.getByRole("button", { name: /^زيادة كمية .*ACEFAST M34/ }).waitFor();
+    await page.locator(".sc-inv-group .sc-inv-more").first().click();
+    await page.getByRole("menuitem", { name: "كل حركات المخزون" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "إغلاق", exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const actions = page.getByRole("button", { name: "إجراءات المخزون" });
+    assert.ok((await actions.boundingBox()).y < 200, "the actions are at the top");
+    await actions.click();
+    await page.getByRole("menuitem", { name: "تصدير" }).waitFor();
+    await page.getByRole("menuitem", { name: "أمر شراء للناقص" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setLanguage("EN");
     await open();
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     await shot("en-1440-dark");

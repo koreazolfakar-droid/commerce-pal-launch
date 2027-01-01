@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 import { dashboardSampleData } from "./helpers/dashboard-sample-data.mjs";
+import { pressHeight } from "./helpers/press-area.mjs";
 
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:4173";
 const calls = [];
@@ -131,6 +132,25 @@ try {
   const reads = count("support_inbox_v2");
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await until(() => count("support_inbox_v2") > reads, "Refresh reads the list");
+  // An open row menu is brought into view once, not again at each refresh behind it.
+  await rows.nth(1).hover();
+  await page.locator("[data-support-row-menu]").nth(1).click();
+  await page.locator(".scm-row-menu").waitFor();
+  await page.evaluate(() => {
+    window.pulls = 0;
+    const pull = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...args) {
+      window.pulls += 1;
+      return pull.apply(this, args);
+    };
+  });
+  const again = count("support_inbox_v2");
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await until(() => count("support_inbox_v2") > again, "the list refreshes behind the menu");
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator(".scm-row-menu").count(), 1);
+  assert.equal(await page.evaluate(() => window.pulls), 0, "the list stays where it was scrolled");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.keyboard.press("?");
   await page.getByRole("region", { name: "Keyboard shortcuts" }).waitFor();
   await page.keyboard.press("Escape");
@@ -334,6 +354,15 @@ try {
   await phone.locator("[data-support-row]").first().click();
   await phone.getByTestId("support-message-input").waitFor();
   assert.equal(await phone.locator(".dashboard-phone-top").isVisible(), false);
+  await phone.locator(".support-suggestions button").first().waitFor();
+  for (const [name, control] of [
+    ["a ready answer", phone.locator(".support-suggestions button").first()],
+    ["Reply", phone.getByTestId("support-reply-quote").first()],
+    ["the message menu", phone.getByTestId("support-message-actions").first()],
+  ]) {
+    const height = await pressHeight(control);
+    assert.ok(height >= 44, `a finger hits ${name} (${height}px)`);
+  }
   await phone.getByTestId("support-profile-toggle").click();
   await phone.getByTestId("support-customer-profile").getByText("آخر طلب").waitFor();
   assert.equal(await phone.getByTestId("support-message-input").isVisible(), false);

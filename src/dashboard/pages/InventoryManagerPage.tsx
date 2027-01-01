@@ -7,6 +7,7 @@ import DashboardListViews from "@/dashboard/components/layout/DashboardListViews
 import ListStatusTabs from "@/dashboard/components/layout/ListStatusTabs";
 import FilterPanel from "@/dashboard/components/page/FilterPanel";
 import FilterSelect from "@/dashboard/components/page/FilterSelect";
+import MoreMenu from "@/dashboard/components/page/MoreMenu";
 import { useDashboardIdentity } from "@/dashboard/contexts/DashboardIdentityContext";
 import { useMediaQuery } from "@/dashboard/hooks/useMediaQuery";
 import { useDashboardQueryState } from "@/dashboard/hooks/useDashboardQueryState";
@@ -125,6 +126,8 @@ export default function InventoryManagerPage() {
   const summaryCacheRef = useRef(new Map<number, InventorySummary>());
   const movementRequestRef = useRef(0);
   const hasLoadedRef = useRef(false);
+  /** Which list the rows on screen belong to. */
+  const loadedListRef = useRef("");
   const [movementVersion, setMovementVersion] = useState(0);
   const [incoming, setIncoming] = useState<StockFlow | null>(null);
   const [holds, setHolds] = useState<StockFlow | null>(null);
@@ -178,6 +181,7 @@ export default function InventoryManagerPage() {
   const load = useCallback(
     async (manual = false) => {
       const requestId = ++loadRequestRef.current;
+      const list = JSON.stringify([serverQuery, category, stockLimit, onlyLow, incomingOnly, page]);
       if (manual) setRefreshing(true);
       else if (!hasLoadedRef.current) setLoading(true);
 
@@ -217,6 +221,7 @@ export default function InventoryManagerPage() {
         setError("");
         setMovementVersion((current) => current + 1);
         hasLoadedRef.current = true;
+        loadedListRef.current = list;
 
         if (manual) toast.success("Inventory refreshed.");
       } catch (cause) {
@@ -224,6 +229,12 @@ export default function InventoryManagerPage() {
         const message = cause instanceof Error ? cause.message : "Unable to load inventory.";
         setError(message);
         setMovementLoading(false);
+        // Rows of another tab or filter must not stand under this one.
+        if (loadedListRef.current !== list) {
+          loadedListRef.current = "";
+          setRows([]);
+          setTotalCount(0);
+        }
         if (manual) toast.error(message);
       } finally {
         if (requestId === loadRequestRef.current) {
@@ -333,8 +344,9 @@ export default function InventoryManagerPage() {
   const pageVariantKey = pageRows.map((row) => row.variantId).join(",");
 
   useEffect(() => {
-    if (hasLoadedRef.current && !loading && page !== safePage) setPage(safePage);
-  }, [loading, page, safePage, setPage]);
+    // A failed load knows no page count: the wanted page stays for the retry.
+    if (hasLoadedRef.current && !loading && !error && page !== safePage) setPage(safePage);
+  }, [error, loading, page, safePage, setPage]);
 
   useEffect(() => {
     const variantIds = pageVariantKey ? pageVariantKey.split(",") : [];
@@ -616,28 +628,32 @@ export default function InventoryManagerPage() {
           : "Stock for every variant. Each change is recorded as a movement."
       }
     >
-      <button
-        type="button"
-        className="sc-btn is-ghost"
-        disabled={loading || exporting || !summary.variantCount}
-        aria-busy={exporting}
-        onClick={() => void exportRows()}
-      >
-        {exporting ? (
-          <Loader2 className="animate-spin" aria-hidden="true" />
-        ) : (
-          <Download aria-hidden="true" />
-        )}
-        {t("Export")}
-      </button>
-      <button type="button" className="sc-btn sc-only-wide" onClick={() => setScanning(true)}>
-        <Search aria-hidden="true" />
-        {ar ? "مسح باركود" : "Scan barcode"}
-      </button>
-      <button type="button" className="sc-btn is-primary" onClick={() => setOrdering(true)}>
-        <Truck aria-hidden="true" />
-        {ar ? "أمر شراء للناقص" : "Order what is low"}
-      </button>
+      {narrow && !(error && !summary.variantCount) ? null : (
+        <>
+          <button
+            type="button"
+            className="sc-btn is-ghost"
+            disabled={loading || exporting || !summary.variantCount}
+            aria-busy={exporting}
+            onClick={() => void exportRows()}
+          >
+            {exporting ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Download aria-hidden="true" />
+            )}
+            {t("Export")}
+          </button>
+          <button type="button" className="sc-btn sc-only-wide" onClick={() => setScanning(true)}>
+            <Search aria-hidden="true" />
+            {ar ? "مسح باركود" : "Scan barcode"}
+          </button>
+          <button type="button" className="sc-btn is-primary" onClick={() => setOrdering(true)}>
+            <Truck aria-hidden="true" />
+            {ar ? "أمر شراء للناقص" : "Order what is low"}
+          </button>
+        </>
+      )}
     </PageHeader>
   );
 
@@ -666,7 +682,8 @@ export default function InventoryManagerPage() {
     );
   }
 
-  if (error && !rows.length) {
+  // After a first good load the tabs stay, so another view is one press away.
+  if (error && !rows.length && !summary.variantCount) {
     return (
       <div className="sc-page has-late-actions sc-inv-page">
         {header}
@@ -836,14 +853,34 @@ export default function InventoryManagerPage() {
           )}
         </div>
         {narrow ? (
-          <button
-            type="button"
-            className="sc-btn is-primary"
-            aria-label={ar ? "مسح باركود" : "Scan barcode"}
-            onClick={() => setScanning(true)}
-          >
-            {ar ? "مسح" : "Scan"}
-          </button>
+          <>
+            <button
+              type="button"
+              className="sc-btn is-primary"
+              aria-label={ar ? "مسح باركود" : "Scan barcode"}
+              onClick={() => setScanning(true)}
+            >
+              {ar ? "مسح" : "Scan"}
+            </button>
+            <MoreMenu
+              label={ar ? "إجراءات المخزون" : "Inventory actions"}
+              items={[
+                {
+                  key: "order",
+                  icon: Truck,
+                  label: ar ? "أمر شراء للناقص" : "Order what is low",
+                  onSelect: () => setOrdering(true),
+                },
+                {
+                  key: "export",
+                  icon: Download,
+                  label: t("Export"),
+                  disabled: exporting || !summary.variantCount,
+                  onSelect: () => void exportRows(),
+                },
+              ]}
+            />
+          </>
         ) : (
           <>
             <FilterSelect
@@ -862,54 +899,56 @@ export default function InventoryManagerPage() {
         )}
       </div>
 
-      <div className="sc-box sc-table-box sc-inv-box" aria-busy={refreshing}>
-        <h2 className="sr-only">{t("Inventory products")}</h2>
-        {totalCount ? (
-          <InventoryGroupedList
-            rows={pageRows}
-            narrow={narrow}
-            completeGroups={paginationMode === "products"}
-            threshold={threshold}
-            savingId={savingId}
-            draftStocks={draftStocks}
-            movementLoading={movementLoading}
-            onDraftChange={(id, value) =>
-              setDraftStocks((current) => ({ ...current, [id]: value }))
-            }
-            onCommit={(row) => void commitAbsolute(row)}
-            onChangeBy={(row, delta) => void changeBy(row, delta)}
-            onHistory={(row) => setHistoryRow(row)}
-            levels={levels}
-            onLevel={setLevelRow}
-            incoming={incoming}
-            holds={holds}
-            suppliers={suppliers}
-            categoryName={categoryName}
-          />
-        ) : (
-          <div className="sc-empty sc-inv-empty">
-            <Boxes className="size-7" aria-hidden="true" />
-            <b>
-              {stockView === "incoming" && !query.trim() && category === "all"
-                ? ar
-                  ? "ما في شي جايي هلق"
-                  : "Nothing is on its way"
-                : t("No inventory variants match these filters.")}
-            </b>
-            {activeFilterCount > 0 ? (
-              <button type="button" onClick={resetFilters} className="sc-btn">
-                {t("Reset filters")}
-              </button>
-            ) : (
-              <p className="sc-muted">
-                {ar
-                  ? "أضف منتجًا مع تتبّع المخزون ليظهر هنا."
-                  : "Add a product with inventory tracking to manage its stock here."}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      {error && !totalCount ? null : (
+        <div className="sc-box sc-table-box sc-inv-box" aria-busy={refreshing}>
+          <h2 className="sr-only">{t("Inventory products")}</h2>
+          {totalCount ? (
+            <InventoryGroupedList
+              rows={pageRows}
+              narrow={narrow}
+              completeGroups={paginationMode === "products"}
+              threshold={threshold}
+              savingId={savingId}
+              draftStocks={draftStocks}
+              movementLoading={movementLoading}
+              onDraftChange={(id, value) =>
+                setDraftStocks((current) => ({ ...current, [id]: value }))
+              }
+              onCommit={(row) => void commitAbsolute(row)}
+              onChangeBy={(row, delta) => void changeBy(row, delta)}
+              onHistory={(row) => setHistoryRow(row)}
+              levels={levels}
+              onLevel={setLevelRow}
+              incoming={incoming}
+              holds={holds}
+              suppliers={suppliers}
+              categoryName={categoryName}
+            />
+          ) : (
+            <div className="sc-empty sc-inv-empty">
+              <Boxes className="size-7" aria-hidden="true" />
+              <b>
+                {stockView === "incoming" && !query.trim() && category === "all"
+                  ? ar
+                    ? "ما في شي جايي هلق"
+                    : "Nothing is on its way"
+                  : t("No inventory variants match these filters.")}
+              </b>
+              {activeFilterCount > 0 ? (
+                <button type="button" onClick={resetFilters} className="sc-btn">
+                  {t("Reset filters")}
+                </button>
+              ) : (
+                <p className="sc-muted">
+                  {ar
+                    ? "أضف منتجًا مع تتبّع المخزون ليظهر هنا."
+                    : "Add a product with inventory tracking to manage its stock here."}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {inventoryDirty ? (
         <div className="sc-notice sc-inv-unsaved" role="status">

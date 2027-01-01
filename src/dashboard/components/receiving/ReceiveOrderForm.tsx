@@ -9,7 +9,7 @@ import { previewReceivingLine } from "@/dashboard/data/receivingRules";
 import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { useLanguage } from "@/dashboard/i18n";
 import { integerOrZero } from "@/dashboard/lib/receivingWorkspace";
-import { toast } from "@/dashboard/lib/toast";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 import { AlertTriangle, Loader2, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import "@/dashboard/styles/order-detail.css";
@@ -149,7 +149,8 @@ export default function ReceiveOrderForm({
                 overageConfirmed: line.overageConfirmed,
                 overageReason: line.overageReason,
               });
-        if (preview && !preview.canSubmit) throw new Error(`${item.title}: ${preview.errors[0]}`);
+        if (preview && !preview.canSubmit)
+          throw new Error(`\u2068${item.title}\u2069: ${localizeMessage(preview.errors[0], lang)}`);
         return [
           {
             purchaseOrderItemId: item.id,

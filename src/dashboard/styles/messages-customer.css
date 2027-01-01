@@ -885,8 +885,11 @@
   > p:first-child {
   flex: 1 0 100%;
 }
-.dashboard-theme-scope .scm-page [data-testid="support-product-card"] :is(p, span, a, del) {
+.dashboard-theme-scope [data-testid="support-product-card"] :is(p, span, a, del) {
   font-size: 12px;
+}
+.dashboard-theme-scope [data-testid="support-product-card"] .text-success {
+  color: var(--sc-good);
 }
 .dashboard-theme-scope [data-support-staff-thread="true"] [data-testid="support-invite-add-item"] {
   min-height: 32px;
@@ -1517,9 +1520,36 @@
   .dashboard-theme-scope [data-support-staff-thread="true"] .support-message-bubble {
     max-width: 80%;
   }
+  /* Drawn lower than a finger needs: the press area reaches past the edge. */
+  .dashboard-theme-scope [data-support-staff-thread="true"] .support-suggestions {
+    row-gap: 8px;
+  }
   .dashboard-theme-scope .support-suggestions > .sc-btn.sc-btn.sc-btn {
+    position: relative;
     min-height: 36px;
     border-radius: 18px;
+  }
+  .dashboard-theme-scope .support-suggestions > .sc-btn::after {
+    position: absolute;
+    inset: -5px -1px;
+    content: "";
+  }
+  /* Touch screens draw these at 44px already; a mouse on a narrow window gets 28px. */
+  @media (hover: hover) and (pointer: fine) {
+    .dashboard-theme-scope [data-support-staff-thread="true"] .support-message-tools {
+      column-gap: 16px;
+    }
+    .dashboard-theme-scope [data-support-staff-thread="true"] .support-message-tools > button {
+      position: relative;
+    }
+    .dashboard-theme-scope
+      [data-support-staff-thread="true"]
+      .support-message-tools
+      > button::after {
+      position: absolute;
+      inset: -8px;
+      content: "";
+    }
   }
   .dashboard-theme-scope
     .dashboard-desktop-content

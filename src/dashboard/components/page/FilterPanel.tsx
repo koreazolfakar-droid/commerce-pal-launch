@@ -1,3 +1,4 @@
+import { useLayerKeys } from "@/dashboard/hooks/useLayerKeys";
 import { Filter } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -26,18 +27,12 @@ export default function FilterPanel({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
+  useLayerKeys(open, root, () => {
+    setOpen(false);
+    trigger.current?.focus();
+  });
   return (
-    <div
-      ref={root}
-      className="sc-filter-panel"
-      onKeyDown={(event) => {
-        if (open && event.key === "Escape") {
-          event.stopPropagation();
-          setOpen(false);
-          trigger.current?.focus();
-        }
-      }}
-    >
+    <div ref={root} className="sc-filter-panel">
       <button
         ref={trigger}
         type="button"

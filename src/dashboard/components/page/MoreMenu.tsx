@@ -1,3 +1,4 @@
+import { useLayerKeys } from "@/dashboard/hooks/useLayerKeys";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -53,11 +54,12 @@ export default function MoreMenu({
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  if (!shown.length) return null;
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
   };
+  useLayerKeys(open, root, close, () => setOpen(false));
+  if (!shown.length) return null;
   return (
     <div
       ref={root}
@@ -65,16 +67,6 @@ export default function MoreMenu({
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         if (!open) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          close();
-          return;
-        }
-        if (event.key === "Tab") {
-          setOpen(false);
-          return;
-        }
         const entries = [
           ...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
             []),

@@ -133,6 +133,27 @@
   }
 }
 
+/* Lists without a search row at their top keep the page's buttons there on phones. */
+@media (max-width: 1023px) {
+  .dashboard-theme-scope :is(.rc-list, .sc-buying) > .dashboard-page-header {
+    gap: 0;
+    margin: 0 !important;
+  }
+  .dashboard-theme-scope
+    :is(.rc-list, .sc-buying)
+    > .dashboard-page-header
+    > .dashboard-page-actions {
+    width: 100%;
+  }
+  .dashboard-theme-scope
+    :is(.rc-list, .sc-buying)
+    > .dashboard-page-header
+    > .dashboard-page-actions
+    > .sc-btn {
+    flex: 1;
+  }
+}
+
 /* ------------------------------------------------------------------- forms */
 
 .dashboard-theme-scope .sc-pu-fields {
@@ -484,8 +505,9 @@
   .dashboard-theme-scope .sc-pu-mapping-tools {
     flex-wrap: wrap;
   }
+  /* The search shares its row with two 44px buttons. */
   .dashboard-theme-scope .sc-pu-mapping-tools > .sc-search {
-    flex-basis: 100%;
+    flex-basis: calc(100% - 104px);
   }
   .dashboard-theme-scope .sc-pu-mapping-tools > .sc-filter {
     flex: 1;
@@ -813,6 +835,51 @@
   .dashboard-theme-scope .sc-pu-items dl > div {
     display: flex;
     gap: 6px;
+  }
+}
+
+/* Beside the menu and the summary the lines get narrow: the product takes its own row. */
+.dashboard-theme-scope .sc-od-col:has(> .sc-od-card :is(.sc-pu-lines, .sc-pu-items, .rc-tally)) {
+  container: sc-pu-items / inline-size;
+}
+@media (min-width: 1024px) {
+  @container sc-pu-items (max-width: 699px) {
+    .dashboard-theme-scope .sc-pu-lines-head {
+      display: none;
+    }
+    .dashboard-theme-scope .sc-pu-lines > li {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(84px, auto) 32px;
+    }
+    .dashboard-theme-scope .sc-pu-lines .is-product {
+      grid-column: 1 / -2;
+    }
+    .dashboard-theme-scope .sc-pu-lines .sc-btn.is-icon {
+      grid-area: 1 / 5;
+    }
+    .dashboard-theme-scope .sc-pu-line-total {
+      display: grid;
+      grid-column: 4 / -1;
+      align-self: end;
+      justify-items: end;
+      gap: 2px;
+    }
+    .dashboard-theme-scope .sc-pu-lines .sc-od-field:not(.is-product) > span:first-child,
+    .dashboard-theme-scope .sc-pu-line-total > .sc-muted {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+    .dashboard-theme-scope .sc-pu-items > li {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      padding-block: 12px;
+    }
+    .dashboard-theme-scope .sc-pu-items dl {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
   }
 }
 

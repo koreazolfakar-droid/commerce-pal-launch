@@ -213,7 +213,9 @@ export default function ProductFeedbackPage() {
   const [pageNumber, setPageNumber] = useDashboardQueryState<number>("page", 1);
   const page = Math.max(0, pageNumber - 1);
   const [picked, setPicked] = useState("");
-  const [dirty, setDirty] = useState(false);
+  /** The review being answered. It stays open as it is while the list behind it refreshes. */
+  const [answering, setAnswering] = useState<FeedbackRow | null>(null);
+  const dirty = answering !== null;
   useDashboardUnsavedChanges(dirty);
   const wide = useMediaQuery(SIDE_PANEL_QUERY);
   const client = useQueryClient();
@@ -234,11 +236,12 @@ export default function ProductFeedbackPage() {
   const rows = Array.isArray(query.data) ? query.data : [];
   const shown = rows.slice(0, PAGE);
   // Beside the list there is always one open; on smaller screens a press opens it.
-  const selected = shown.find((item) => item.id === picked) ?? (wide ? shown[0] : undefined);
+  const selected =
+    answering ?? shown.find((item) => item.id === picked) ?? (wide ? shown[0] : undefined);
   /** A typed answer is never dropped without asking. */
   const leave = (then: () => void) => {
     if (dirty && !window.confirm(t("Discard unsaved changes?"))) return;
-    setDirty(false);
+    setAnswering(null);
     then();
   };
   const move = (state: Filter, next: number) =>
@@ -251,7 +254,10 @@ export default function ProductFeedbackPage() {
     <FeedbackEditor
       key={selected.id + selected.updated_at}
       item={selected}
-      onDirty={setDirty}
+      onDirty={(typed) => {
+        setPicked(selected.id);
+        setAnswering(typed ? selected : null);
+      }}
       onSaved={async () => {
         if (!wide) setPicked("");
         await client.invalidateQueries({ queryKey: ["dashboard-product-feedback"] });
@@ -317,7 +323,7 @@ export default function ProductFeedbackPage() {
             {ar ? "تحقق مجدداً" : "Check again"}
           </button>
         </div>
-      ) : !shown.length && query.isError ? (
+      ) : !shown.length && !answering && query.isError ? (
         <div className="sc-box sc-empty" role="alert">
           <AlertCircle className="sc-bad" aria-hidden="true" />
           <strong>{ar ? "تعذّر تحميل المراجعات" : "Couldn't load feedback"}</strong>
@@ -336,7 +342,7 @@ export default function ProductFeedbackPage() {
             {ar ? "إعادة المحاولة" : "Retry"}
           </button>
         </div>
-      ) : shown.length ? (
+      ) : shown.length || answering ? (
         <>
           {query.isError ? (
             <div className="sc-notice" data-tone="bad" role="alert">

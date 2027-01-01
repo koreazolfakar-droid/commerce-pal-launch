@@ -518,9 +518,9 @@ export default function PurchaseOrderDetailPage({ id }: { id: string }) {
                         <div>
                           <dt>{t("Ordered")}</dt>
                           <dd>
-                            {item.expectedQuantity}
+                            <bdi>{item.expectedQuantity}</bdi>
                             {item.freeQuantity > 0 ? (
-                              <small>
+                              <small dir="auto">
                                 {ar ? `${item.freeQuantity} مجاني` : `${item.freeQuantity} free`}
                               </small>
                             ) : null}

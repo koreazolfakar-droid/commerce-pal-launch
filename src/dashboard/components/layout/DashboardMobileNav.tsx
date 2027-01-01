@@ -26,19 +26,24 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
     { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
     { label: "Products", href: "/dashboard/products", icon: Package },
   ];
+  const isOpen = (href: string) =>
+    href === "/dashboard"
+      ? location === href || location === "/dashboard/"
+      : href === "/dashboard/products"
+        ? location === href ||
+          (location.startsWith(href + "/") && !location.startsWith("/dashboard/products/new"))
+        : location === href || location.startsWith(href + "/");
+  // Every other page is opened from More, so More stands for it.
+  const underMore =
+    !items.some((item) => isOpen(item.href)) && !location.startsWith("/dashboard/products/new");
+  const moreActive = open || underMore;
   const renderItem = ({
     label,
     href,
     icon: Icon,
     short,
   }: (typeof items)[number] & { short?: string }) => {
-    const active =
-      href === "/dashboard"
-        ? location === href || location === "/dashboard/"
-        : href === "/dashboard/products"
-          ? location === href ||
-            (location.startsWith(href + "/") && !location.startsWith("/dashboard/products/new"))
-          : location.startsWith(href);
+    const active = isOpen(href);
     return (
       <button
         key={href}
@@ -101,10 +106,11 @@ export default function MobileBottomNav({ onMore, open }: { onMore: () => void; 
           onClick={onMore}
           aria-controls="dashboard-sidebar-navigation"
           aria-expanded={open}
-          className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${open ? "is-active text-primary" : "text-muted-foreground"}`}
+          aria-current={underMore ? "true" : undefined}
+          className={`dashboard-mobile-nav-item flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium ${moreActive ? "is-active text-primary" : "text-muted-foreground"}`}
         >
           <span className="dashboard-mobile-nav-icon grid size-9 place-items-center rounded-xl">
-            <Ellipsis className="size-[22px]" strokeWidth={1.7} />
+            <Ellipsis className="size-[22px]" strokeWidth={moreActive ? 2 : 1.7} />
           </span>
           <span>{t("More")}</span>
         </button>

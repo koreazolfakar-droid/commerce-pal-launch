@@ -22,7 +22,13 @@ function fixtures(url, request) {
     if (list === "missing") return { status: 404, json: { code: "PGRST202", message: "no" } };
     if (list === "down") return { status: 500, json: { code: "XX000", message: "no" } };
   }
-  return dashboardSampleData(url, request);
+  const answer = dashboardSampleData(url, request);
+  if (list === "newer" && url.pathname.endsWith("/rpc/list_product_feedback_admin")) {
+    const rows = answer.json ?? JSON.parse(answer.body);
+    const added = { ...rows[0], id: "00000000-0000-4000-8000-000000001899", body: "Just in" };
+    return { json: [added, ...rows] };
+  }
+  return answer;
 }
 
 const { browser, context } = await createDashboardBrowser({ role: "admin", fixtures });
@@ -79,6 +85,25 @@ try {
   await page.getByRole("button", { name: "Return to review", exact: true }).click();
   await page.waitForTimeout(300);
   assert.equal(saved.at(-1).p_state, "pending");
+
+  // A new review that arrives while an answer is typed changes the list, not the answer.
+  const typing = await context.newPage();
+  await typing.setViewportSize({ width: 1440, height: 900 });
+  await typing.clock.install();
+  await typing.goto(`${origin}/dashboard/reviews`);
+  const answer = typing.getByRole("textbox", { name: "Store response" });
+  await answer.fill("A long answer");
+  const about = await typing.locator(".sc-feedback-body").innerText();
+  list = "newer";
+  await typing.clock.fastForward("10:00");
+  await context.setOffline(true);
+  await typing.waitForTimeout(200);
+  await context.setOffline(false);
+  await typing.getByText("Just in").waitFor();
+  assert.equal(await answer.inputValue(), "A long answer");
+  assert.equal(await typing.locator(".sc-feedback-body").innerText(), about);
+  list = "rows";
+  await typing.close();
 
   // Phones: the list, then one item in a dialog.
   await page.setViewportSize({ width: 390, height: 844 });

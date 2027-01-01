@@ -280,7 +280,7 @@ export default function ReceivingPage({
   );
 }
 
-/** A new purchase order; `?supplier=` and `?variant=` fill it in from other pages. */
+/** A new purchase order; `?supplier=`, `?variant=` and `?quantity=` fill it in from other pages. */
 function CreateOrder({
   workspace,
   loading,
@@ -302,6 +302,9 @@ function CreateOrder({
   const search = useSearch();
   const [draft, setDraft] = useState<PurchaseOrderDraft>(EMPTY_PURCHASE_ORDER);
   const [opening, setOpening] = useState("");
+  const [touched, setTouched] = useState(false);
+  /** What the link asked for and this form cannot offer. */
+  const [missing, setMissing] = useState({ supplier: false, product: false });
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -320,20 +323,42 @@ function CreateOrder({
   useEffect(() => {
     if (!workspace || opening) return;
     const wanted = new URLSearchParams(search);
+    const wantedSupplier = wanted.get("supplier");
+    const wantedVariant = wanted.get("variant");
     const active = workspace.suppliers.filter((supplier) => supplier.isActive);
-    const supplier = active.find((row) => row.id === wanted.get("supplier")) ?? active[0];
-    const option =
-      workspace.productOptions.find((row) => row.variantId === wanted.get("variant")) ??
-      workspace.productOptions[0];
+    // A link to something that cannot be ordered leaves the choice open, never another one.
+    const supplier = wantedSupplier ? active.find((row) => row.id === wantedSupplier) : active[0];
+    const option = wantedVariant
+      ? workspace.productOptions.find((row) => row.key === wantedVariant)
+      : workspace.productOptions[0];
+    const line = option || wantedVariant ? newDraftLine(option?.key ?? "") : null;
+    const wantedQuantity = wanted.get("quantity") ?? "";
+    // 1 to 9999; anything else is not a quantity this app wrote.
+    if (line && option && /^[1-9]\d{0,3}$/.test(wantedQuantity))
+      line.expectedQuantity = wantedQuantity;
+    setMissing({
+      supplier: Boolean(wantedSupplier && !supplier),
+      product: Boolean(wantedVariant && !option),
+    });
     const next = {
       ...EMPTY_PURCHASE_ORDER,
       supplierId: supplier?.id ?? "",
       locationId: workspace.locations.find((location) => location.isActive)?.id ?? "",
-      lines: option ? [newDraftLine(option.key)] : [],
+      lines: line ? [line] : [],
     };
     setDraft(next);
     setOpening(JSON.stringify(next));
   }, [opening, search, workspace]);
+
+  // What fills itself in (a supplier's cost, its minimum order) is not the user's work:
+  // until the first change by hand the form as it stands is where it started.
+  useEffect(() => {
+    if (!touched) setOpening((current) => (current ? JSON.stringify(draft) : current));
+  }, [draft, touched]);
+  const change = (update: (current: PurchaseOrderDraft) => PurchaseOrderDraft) => {
+    setTouched(true);
+    setDraft(update);
+  };
 
   const setLines = useCallback(
     (update: (current: PurchaseOrderDraft["lines"]) => PurchaseOrderDraft["lines"]) =>
@@ -355,7 +380,8 @@ function CreateOrder({
     () => optionsLinkedToSupplier(prefill.links, draft.supplierId, options),
     [draft.supplierId, options, prefill.links],
   );
-  const addLinked = () =>
+  const addLinked = () => {
+    setTouched(true);
     setLines((current) => {
       const used = new Set(current.map((line) => line.optionKey));
       const [first] = current;
@@ -370,8 +396,13 @@ function CreateOrder({
         ...linked.filter((option) => !used.has(option.key)).map((row) => newDraftLine(row.key)),
       ];
     });
+  };
 
-  const dirty = Boolean(opening) && JSON.stringify(draft) !== opening;
+  const productGap =
+    missing.product &&
+    draft.lines.some((line) => !options.some((row) => row.key === line.optionKey));
+  const supplierGap = missing.supplier && !draft.supplierId;
+  const dirty = touched && Boolean(opening) && JSON.stringify(draft) !== opening;
   const markSaved = useDashboardUnsavedChanges(dirty);
   const leave = () => {
     if (lock.current || (dirty && !window.confirm(t("Discard unsaved changes?")))) return;
@@ -440,10 +471,28 @@ function CreateOrder({
               </span>
             </div>
           ) : null}
+          {productGap ? (
+            <div className="sc-notice" role="status" data-testid="po-product-gap">
+              <span className="grow">
+                {ar
+                  ? "المنتج المطلوب ما بينضاف على أمر شراء: مخزونه مش متتبَّع، أو هو متوقّف أو محذوف. اختار منتج تاني."
+                  : "The requested product cannot be added to a purchase order: its stock is not tracked, or it is turned off or deleted. Choose another product."}
+              </span>
+            </div>
+          ) : null}
+          {supplierGap ? (
+            <div className="sc-notice" role="status" data-testid="po-supplier-gap">
+              <span className="grow">
+                {ar
+                  ? "المورّد المطلوب غير نشط أو ما عاد موجود. اختار مورّد تاني."
+                  : "The requested supplier is inactive or no longer exists. Choose another supplier."}
+              </span>
+            </div>
+          ) : null}
           {opening ? (
             <PurchaseOrderForm
               draft={draft}
-              onChange={setDraft}
+              onChange={change}
               suppliers={suppliers}
               locations={locations}
               options={options}
@@ -458,7 +507,7 @@ function CreateOrder({
           )}
         </RecordPage>
       </fieldset>
-      {supplierDialog((supplierId) => setDraft((current) => ({ ...current, supplierId })))}
+      {supplierDialog((supplierId) => change((current) => ({ ...current, supplierId })))}
     </>
   );
 }

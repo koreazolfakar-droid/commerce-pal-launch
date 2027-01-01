@@ -206,6 +206,15 @@ export const messageTranslationsAr: Record<string, string> = {
   "Purchase order draft created.": "تم إنشاء مسودة أمر الشراء.",
   "Purchase order draft deleted.": "تم حذف مسودة أمر الشراء.",
   "Purchase order draft updated.": "تم تحديث مسودة أمر الشراء.",
+  "Purchase order was not found.": "أمر الشراء غير موجود.",
+  "Only PDF, JPEG, PNG, WebP, HEIC or HEIF files can be attached.":
+    "فيك ترفق ملفات PDF أو JPEG أو PNG أو WebP أو HEIC أو HEIF بس.",
+  "Enter at least one received or damaged unit.": "اكتب قطعة واحدة على الأقل، مستلمة أو تالفة.",
+  "Confirm the warning before receiving more than the remaining PO quantity.":
+    "أكّد الكمية الزائدة قبل ما تستلم أكتر من الباقي بأمر الشراء.",
+  "A reason is required for excess delivery.": "اكتب سبب الكمية الزائدة.",
+  "The excess delivery reason must be 500 characters or fewer.":
+    "سبب الكمية الزائدة لازم ما يزيد عن 500 حرف.",
   "Purchase order refreshed.": "تم تحديث أمر الشراء.",
   "Purchase order update failed.": "تعذّر تحديث أمر الشراء.",
   "Purchase orders and receiving refreshed.": "تم تحديث أوامر الشراء والاستلام.",

@@ -133,6 +133,34 @@ export default function SuppliersPage() {
     </button>
   );
 
+  /** On phones the actions stand in the search row of both views. */
+  const phoneActions = phone ? (
+    <>
+      <button
+        type="button"
+        className="sc-btn is-icon is-primary"
+        aria-label={t("New supplier")}
+        title={t("New supplier")}
+        disabled={!workspace}
+        onClick={() => setSupplierForm("new")}
+      >
+        <Plus aria-hidden="true" />
+      </button>
+      <MoreMenu
+        label={ar ? "إجراءات الموردين" : "Supplier actions"}
+        items={[
+          {
+            key: "location",
+            icon: MapPin,
+            label: t("New location"),
+            disabled: !workspace,
+            onSelect: () => setLocationForm("new"),
+          },
+        ]}
+      />
+    </>
+  ) : null;
+
   return (
     <div className="sc-page has-late-actions sc-suppliers" aria-busy={loading}>
       <PageHeader
@@ -140,24 +168,28 @@ export default function SuppliersPage() {
         title="Suppliers & Locations"
         description="Manage supplier contacts, purchasing history and receiving destinations."
       >
-        <button
-          type="button"
-          className="sc-btn"
-          disabled={!workspace}
-          onClick={() => setLocationForm("new")}
-        >
-          <MapPin aria-hidden="true" />
-          {t("New location")}
-        </button>
-        <button
-          type="button"
-          className="sc-btn is-primary"
-          disabled={!workspace}
-          onClick={() => setSupplierForm("new")}
-        >
-          <Plus aria-hidden="true" />
-          {t("New supplier")}
-        </button>
+        {phone ? null : (
+          <>
+            <button
+              type="button"
+              className="sc-btn"
+              disabled={!workspace}
+              onClick={() => setLocationForm("new")}
+            >
+              <MapPin aria-hidden="true" />
+              {t("New location")}
+            </button>
+            <button
+              type="button"
+              className="sc-btn is-primary"
+              disabled={!workspace}
+              onClick={() => setSupplierForm("new")}
+            >
+              <Plus aria-hidden="true" />
+              {t("New supplier")}
+            </button>
+          </>
+        )}
       </PageHeader>
 
       <div className="sc-tabs-row">
@@ -185,7 +217,7 @@ export default function SuppliersPage() {
       ) : null}
 
       {view === "mapping" ? (
-        <SupplierProductMapping suppliers={suppliers} />
+        <SupplierProductMapping suppliers={suppliers} actions={phoneActions} />
       ) : (
         <>
           <div className="sc-tools">
@@ -207,6 +239,7 @@ export default function SuppliersPage() {
                 }
               />
             </label>
+            {phoneActions}
           </div>
 
           <div className="sc-split has-side sc-suppliers-split">

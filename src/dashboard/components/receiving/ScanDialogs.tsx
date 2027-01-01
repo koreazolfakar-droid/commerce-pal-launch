@@ -183,6 +183,7 @@ export function DismissExceptionDialog({
       <PurchaseTextarea
         label={L("What happened to it?", "شو صار فيه؟")}
         required
+        autoFocus
         rows={3}
         value={note}
         placeholder={L("Sent back with the driver", "رجع مع السائق")}

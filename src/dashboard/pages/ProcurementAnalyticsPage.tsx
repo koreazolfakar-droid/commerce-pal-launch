@@ -101,7 +101,7 @@ export default function ProcurementAnalyticsPage() {
 
   if (!workspace || !analytics) {
     return (
-      <div className="sc-page has-late-actions sc-buying" aria-busy={loading}>
+      <div className="sc-page sc-buying" aria-busy={loading}>
         {header}
         {loading ? (
           <div role="status" className="sc-box">
@@ -169,7 +169,7 @@ export default function ProcurementAnalyticsPage() {
   ];
 
   return (
-    <div aria-busy={loading} className="sc-page has-late-actions sc-buying">
+    <div aria-busy={loading} className="sc-page sc-buying">
       {header}
 
       {error ? (
@@ -303,7 +303,11 @@ export default function ProcurementAnalyticsPage() {
                     {item.variantId ? (
                       <Link
                         className="sc-btn is-small"
-                        href={orderPath(item.variantId, item.recommendedSupplierId)}
+                        href={orderPath(
+                          item.variantId,
+                          item.recommendedSupplierId,
+                          item.suggestedQuantity,
+                        )}
                         aria-label={`${tr("Order", "اطلب")} ${item.title}`}
                       >
                         {tr("Order", "اطلب")}
@@ -434,9 +438,10 @@ export default function ProcurementAnalyticsPage() {
   );
 }
 
-/** Opens a new order with the item as its first line and its last supplier chosen. */
-function orderPath(variantId: string, supplierId: string | null) {
+/** Opens a new order with the item as its first line, as many as suggested, and its last supplier. */
+function orderPath(variantId: string, supplierId: string | null, quantity: number) {
   const params = new URLSearchParams({ variant: variantId });
   if (supplierId) params.set("supplier", supplierId);
+  params.set("quantity", String(quantity));
   return `/dashboard/purchase-orders/new?${params}`;
 }

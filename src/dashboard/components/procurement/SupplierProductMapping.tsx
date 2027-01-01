@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
   History,
@@ -62,7 +62,14 @@ function formatMoney(value: number | null, currency = "USD") {
   }
 }
 
-export default function SupplierProductMapping({ suppliers }: { suppliers: ReceivingSupplier[] }) {
+export default function SupplierProductMapping({
+  suppliers,
+  actions,
+}: {
+  suppliers: ReceivingSupplier[];
+  /** The page's own buttons, beside the search on phones. */
+  actions?: ReactNode;
+}) {
   const { t, lang } = useLanguage();
   const phone = useMediaQuery("(max-width: 1023px)");
   const formId = useId();
@@ -195,6 +202,14 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
       if (mounted.current) setSaving(false);
     }
   };
+
+  // The control that was pressed may be gone after a save: the focus stays in the dialog.
+  useEffect(() => {
+    if (saving || document.activeElement !== document.body) return;
+    const open = document.querySelector<HTMLElement>('[role="dialog"]');
+    const next = open?.querySelector<HTMLElement>(".sc-dialog-foot .is-primary:not([disabled])");
+    (next ?? open)?.focus();
+  }, [saving]);
 
   const saveDraft = () =>
     run(async () => {
@@ -374,6 +389,7 @@ export default function SupplierProductMapping({ suppliers }: { suppliers: Recei
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
+        {actions}
         <FilterSelect
           label={L("Filter by supplier", "فلترة حسب المورّد")}
           value={supplierFilter}

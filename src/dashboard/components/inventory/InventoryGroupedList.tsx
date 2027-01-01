@@ -107,7 +107,8 @@ function StatePill({ state, count }: { state: State; count?: number }) {
 
 function Stepper(props: RowProps) {
   const { row, savingId, draftStocks, onDraftChange, onCommit, onChangeBy } = props;
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ar = lang === "ar";
   const { blocked, pendingDraft, quickBlocked, label } = useRowState(props);
   const value = draftStocks[row.variantId] ?? String(row.stock);
   return (
@@ -121,7 +122,7 @@ function Stepper(props: RowProps) {
         type="button"
         onClick={() => onChangeBy(row, -1)}
         disabled={quickBlocked || row.stock <= 0}
-        aria-label={`Decrease stock for ${label}`}
+        aria-label={`${ar ? "إنقاص كمية" : "Decrease stock for"} ${label}`}
         className="sc-inv-step"
       >
         <Minus aria-hidden="true" />
@@ -134,7 +135,7 @@ function Stepper(props: RowProps) {
           if (event.key === "Enter") event.currentTarget.blur();
         }}
         disabled={blocked}
-        aria-label={`Set stock for ${label}`}
+        aria-label={`${ar ? "كمية" : "Set stock for"} ${label}`}
         type="number"
         min={0}
         step={1}
@@ -147,7 +148,7 @@ function Stepper(props: RowProps) {
         type="button"
         onClick={() => onChangeBy(row, 1)}
         disabled={quickBlocked}
-        aria-label={`Increase stock for ${label}`}
+        aria-label={`${ar ? "زيادة كمية" : "Increase stock for"} ${label}`}
         className="sc-inv-step"
       >
         {savingId === row.variantId ? (

@@ -222,6 +222,7 @@ export function ReasonDialog({
     >
       <PurchaseInput
         label={lang === "ar" ? "السبب" : "Reason"}
+        autoFocus
         value={reason}
         maxLength={500}
         dir="auto"

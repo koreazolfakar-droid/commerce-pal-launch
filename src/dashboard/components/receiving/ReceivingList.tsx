@@ -82,7 +82,7 @@ export default function ReceivingList({
   );
 
   return (
-    <div className="sc-page has-late-actions rc-list" aria-busy={busy || refreshing}>
+    <div className="sc-page rc-list" aria-busy={busy || refreshing}>
       <PageHeader
         eyebrow="Commerce / Operations"
         title="Receiving"

@@ -296,6 +296,7 @@ export default function InventoryMovementHistoryDrawer({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        closeLabel={t("Close")}
         side="right"
         className="dashboard-theme-scope sc-inv-drawer w-full max-w-none overflow-hidden p-0 sm:w-[560px] sm:max-w-[92vw]"
       >

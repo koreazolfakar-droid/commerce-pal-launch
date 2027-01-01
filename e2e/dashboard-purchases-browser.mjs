@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { createDashboardBrowser } from "./helpers/dashboard-browser.mjs";
 import { dashboardSampleData } from "./helpers/dashboard-sample-data.mjs";
+import { pressHeight } from "./helpers/press-area.mjs";
 
 const origin = process.env.SPACE_CALL_DASHBOARD_ORIGIN || "http://127.0.0.1:4173";
 const views = (process.env.SPACE_CALL_DASHBOARD_VIEWS || "desktop-en,phone-ar").split(",");
@@ -20,6 +21,8 @@ const refused = new Set();
 const statuses = new Map();
 /** A delivery date for the draft, late in the evening so a time zone slip shows. */
 let draftDate = "";
+/** The orders do not load at all. */
+let down = false;
 const REFUSAL = "Refused by the test database";
 const WRITES =
   /^(create|update|submit|approve|issue|close|reject|reopen|cancel|delete)_store_purchase_order/;
@@ -36,6 +39,8 @@ function fixtures(url, request) {
     if (rpc) return { json: args.p_purchase_order_id ?? id(899) };
     return { json: { id: id(898), name: "New", is_active: true, unit_cost: 1, ...args } };
   }
+  if (down && name === "store_purchase_orders")
+    return { status: 500, json: { message: "Read failed" } };
   const answer = dashboardSampleData(url, request);
   if (name === "store_purchase_orders" && answer && (statuses.size || draftDate)) {
     const body = JSON.parse(answer.body ?? JSON.stringify(answer.json));
@@ -103,6 +108,14 @@ async function run(view) {
       return only(name).at(-1).args;
     };
 
+    // A first load that fails says so in the language of the page.
+    down = true;
+    await open("/purchase-orders");
+    await page
+      .getByText(L("Purchase orders could not be loaded.", "تعذر تحميل أوامر الشراء."))
+      .waitFor();
+    down = false;
+
     // The list: stages, overdue, search, and its filters in the address.
     await open("/purchase-orders");
     const orders = phone ? page.locator(".sc-cards > li") : page.locator(".sc-table tbody tr");
@@ -130,13 +143,25 @@ async function run(view) {
     await button(L("Clear filters", "مسح الفلاتر")).first().click();
     assert.equal(await orders.count(), all);
     await fits();
+    if (phone) {
+      // The page lives under "More", so that tab alone is lit in the bottom bar.
+      assert.deepEqual(await page.locator(".dashboard-mobile-nav .is-active").allInnerTexts(), [
+        L("More", "المزيد"),
+      ]);
+      // The page's actions stand beside the search, not under the list.
+      const add = button(L("New PO", "أمر شراء جديد"));
+      assert.ok((await add.boundingBox()).y < 300, "a new order is at the top");
+      await button(L("Purchasing actions", "إجراءات المشتريات")).click();
+      assert.equal(await page.getByRole("menuitem").count(), 2);
+      await page.keyboard.press("Escape");
+    }
     if (!phone) {
       const submit = page.getByRole("button", { name: L(/^Submit PO /, /^إرسال أمر الشراء /) });
       const sent = await refusedThenSaved("submit_store_purchase_order", () => submit.click());
       assert.equal(sent.p_purchase_order_id, DRAFT);
       assert.ok(sent.p_expected_updated_at, "a submit says which version it read");
       const approve = page.locator(".sc-table tbody").getByRole("button", {
-        name: L(/^Approve PO /, /^الموافقة على أمر الشراء |^موافقة/),
+        name: L(/^Approve PO /, /^الموافقة على أمر الشراء |^موافقة|^اعتماد/),
       });
       const dialog = page.getByRole("dialog");
       await approve.click();
@@ -175,6 +200,7 @@ async function run(view) {
         await press.click();
         const dialog = page.getByRole("dialog");
         const confirm = dialog.locator("button[type=submit]");
+        await page.waitForFunction(() => document.activeElement?.matches("[role=dialog] input"));
         assert.ok(await confirm.isDisabled(), "a refusal needs a reason");
         await dialog.getByRole("textbox").fill("Too expensive");
         refused.add(rpc);
@@ -205,6 +231,30 @@ async function run(view) {
     await page.getByRole("dialog").waitFor({ state: "detached" });
     assert.equal(only("cancel_store_purchase_order")[0].args.p_reason, "Not needed");
     statuses.clear();
+
+    // A file of another kind, and an order that is not there, in the page's language.
+    await open(`/purchase-orders/${LATE}`);
+    await page.locator("input[type=file]:enabled").setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("x"),
+    });
+    await page.getByText(L("Only PDF, JPEG", "فيك ترفق ملفات PDF")).waitFor();
+    await open(`/purchase-orders/${id(999)}`);
+    await page.getByText(L("Purchase order was not found.", "أمر الشراء غير موجود.")).waitFor();
+
+    // What a supplier link fills in is not typed: leaving does not ask.
+    const asked = messages.length;
+    await open(`/purchase-orders/new?variant=${id(404)}&supplier=${id(702)}&quantity=10000`);
+    await page.getByTestId("po-line-supplier-hint").waitFor();
+    assert.equal(
+      await page.getByRole("spinbutton", { name: L("Paid qty", "الكمية المدفوعة") }).inputValue(),
+      "10",
+      "a quantity out of range is ignored; the supplier's minimum stands",
+    );
+    await button(L("Cancel", "إلغاء")).click();
+    await page.waitForURL(/\/purchase-orders$/);
+    assert.equal(messages.length, asked);
 
     // Create: the reorder link brings the item and its supplier.
     await open(`/purchase-orders/new?variant=${id(403)}&supplier=${id(702)}`);
@@ -243,6 +293,25 @@ async function run(view) {
       [[id(403), 6]],
     );
     assert.equal(created[1].args.p_shipping_amount, 5);
+
+    // A link to something that cannot be ordered opens with nothing chosen, and says so.
+    await open(`/purchase-orders/new?variant=${id(408)}&supplier=${id(799)}`);
+    await page.getByTestId("po-product-gap").waitFor();
+    await page.getByTestId("po-supplier-gap").waitFor();
+    const product = page.getByRole("combobox", { name: L("Product / Variant", /المنتج/) });
+    assert.equal(await product.inputValue(), "");
+    assert.equal(await page.getByRole("combobox").first().inputValue(), "");
+    await product.selectOption({ index: 1 });
+    await page.getByTestId("po-product-gap").waitFor({ state: "detached" });
+
+    // Beside the menu and the summary the product keeps room for its name.
+    if (!phone)
+      for (const width of [1024, 1100, 1180, 1240, 1280, 1366, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const box = await page.locator(".sc-pu-lines .is-product").first().boundingBox();
+        assert.ok(box.width >= 200, `the product field is ${box.width}px wide at ${width}`);
+        await fits();
+      }
 
     // Edit: the delivery date survives a save, and leaving asks first.
     draftDate = "2027-01-15T22:30:00.000Z";
@@ -305,6 +374,25 @@ async function run(view) {
     assert.equal(linked.unit_cost, 11);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
+    // Escape and Tab close an open menu alone; the dialog under it stays.
+    await page.locator(".sc-stages button").first().click();
+    await products.filter({ hasText: "Anker Nano" }).first().click();
+    const menu = page.getByRole("menu");
+    for (const key of ["Escape", "Tab"]) {
+      await dialog.locator(".sc-more > button").first().click();
+      await menu.waitFor();
+      await page.keyboard.press(key);
+      await menu.waitFor({ state: "detached" });
+      assert.equal(await dialog.count(), 1, `${key} closes the menu alone`);
+    }
+    // A removed link leaves the focus in the dialog.
+    await dialog.locator(".sc-more > button").first().click();
+    await page.getByRole("menuitem").last().click();
+    await page.waitForFunction(() =>
+      document.activeElement?.matches("[role=dialog] .sc-dialog-foot button"),
+    );
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
     await button(L("Suggest from purchase orders", "اقتراحات من أوامر الشراء")).click();
     await dialog.getByRole("button", { name: L("Link", "اربط"), exact: true }).waitFor();
     await page.keyboard.press("Escape");
@@ -317,8 +405,28 @@ async function run(view) {
     await page.locator("#procurement-target-error").waitFor();
     await target.fill("25");
     await page.getByRole("link", { name: L(/^Order iPhone/, /^اطلب iPhone/) }).click();
-    await page.waitForURL(/\/purchase-orders\/new\?variant=.+&supplier=/);
+    await page.waitForURL(/\/purchase-orders\/new\?variant=.+&supplier=.+&quantity=\d+$/);
+    assert.equal(
+      await page.getByRole("spinbutton", { name: L("Paid qty", "الكمية المدفوعة") }).inputValue(),
+      new URL(page.url()).searchParams.get("quantity"),
+    );
     await fits();
+
+    // Receiving more than was ordered: the warning is in the page's language.
+    await open(`/receiving/${LATE}`);
+    const arrived = page.getByRole("spinbutton", { name: L(/^Received · /, /^مستلم · /) }).first();
+    await arrived.fill("500");
+    await page.getByLabel(L("Invoice number", "رقم الفاتورة")).fill("INV-1");
+    await button(L("Create receiving draft", "إنشاء مسودة استلام")).click();
+    await page
+      .getByText(L("Confirm the warning before receiving more", "أكّد الكمية الزائدة قبل ما تستلم"))
+      .waitFor();
+    if (phone) {
+      await open(`/receiving-scan/${LATE}`);
+      const good = button(L("Good", "سليم"));
+      await good.waitFor();
+      assert.ok((await pressHeight(good)) >= 44, "a finger hits Good and Damaged");
+    }
 
     assert.deepEqual(errors, []);
     assert.ok(messages.length, "a submit asks first");

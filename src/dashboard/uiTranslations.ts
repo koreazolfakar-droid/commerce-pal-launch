@@ -1497,6 +1497,7 @@ export const dashboardUiArabic: Record<string, string> = {
   "Group products into collections for the storefront.": "جمّع المنتجات في مجموعات تظهر بالمتجر.",
   "Reason required": "السبب مطلوب",
   "Receiving could not be loaded.": "تعذر تحميل الاستلام.",
+  "Purchase orders could not be loaded.": "تعذر تحميل أوامر الشراء.",
   "Receiving notes": "ملاحظات الاستلام",
   "Receiving quality": "جودة الاستلام",
   "References are checked again immediately before deletion.":

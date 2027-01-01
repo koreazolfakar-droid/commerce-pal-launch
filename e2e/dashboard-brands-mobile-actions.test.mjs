@@ -5,8 +5,9 @@ import test from "node:test";
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("category and brand rows open the dashboard's shared, keyboard-ready menu", async () => {
-  const [menu, row, brands, categories, products, css] = await Promise.all([
+  const [menu, menuKeys, row, brands, categories, products, css] = await Promise.all([
     read("src/dashboard/components/page/MoreMenu.tsx"),
+    read("src/dashboard/hooks/useLayerKeys.ts"),
     read("src/dashboard/components/catalog/CatalogRow.tsx"),
     read("src/dashboard/components/brands/BrandList.tsx"),
     read("src/dashboard/components/categories/CategoryList.tsx"),
@@ -17,7 +18,8 @@ test("category and brand rows open the dashboard's shared, keyboard-ready menu",
   assert.match(menu, /role="menu"/);
   assert.match(menu, /role="menuitem"/);
   assert.match(menu, /aria-haspopup="menu"/);
-  assert.match(menu, /event.key === "Escape"/);
+  assert.match(menu, /useLayerKeys\(open, root, close/);
+  assert.match(menuKeys, /event.key !== "Escape"[\s\S]*onEscape/);
   assert.match(menu, /event.key === "ArrowDown"/);
   // Never wider than the phone, and its entries stay big enough for a finger.
   assert.match(css, /max-width: min\(20rem, calc\(100vw - 2rem\)\)/);
