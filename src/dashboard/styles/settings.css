@@ -37,7 +37,7 @@
 }
 .dashboard-theme-scope .sc-set-nav-group > p {
   margin: 0;
-  color: var(--ds-faint);
+  color: var(--color-muted-foreground);
   font-size: 12px;
   line-height: 18px;
 }

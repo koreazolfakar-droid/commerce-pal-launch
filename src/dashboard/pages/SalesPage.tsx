@@ -11,7 +11,7 @@ import {
   type DashboardSale,
   type DashboardSalesResult,
 } from "@/dashboard/data/sales";
-import { MONEY_LOCALE, dashboardLocale, formatDayMonth } from "@/dashboard/lib/format";
+import { MONEY_LOCALE, dashboardLocale, formatDateTime } from "@/dashboard/lib/format";
 import { useSay } from "@/dashboard/hooks/useSay";
 import "@/dashboard/styles/reports.css";
 
@@ -314,7 +314,13 @@ export default function SalesPage() {
                   <span className="sc-card-row mt-1">
                     <span className="grow sc-sub-line">
                       <bdi dir="ltr">#{sale.orderNumber}</bdi> ·{" "}
-                      {formatDayMonth(sale.completedAt, lang)}
+                      {formatDateTime(sale.completedAt, lang)}
+                      {sale.customerPhone ? (
+                        <>
+                          {" · "}
+                          <bdi dir="ltr">{sale.customerPhone}</bdi>
+                        </>
+                      ) : null}
                       <br />
                       {codeLabel(sale.paymentMethod, METHOD_NAMES, lang)} · {t("Delivery")}:{" "}
                       {delivery(sale)}

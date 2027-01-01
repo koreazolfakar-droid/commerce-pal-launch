@@ -202,7 +202,7 @@
   width: 34px;
   height: 20px;
   border-radius: 10px;
-  background: var(--ds-faint);
+  background: var(--color-border);
   transition: background-color 0.15s ease;
 }
 .dashboard-theme-scope :is(.hp-switch, .hp-switch-row) > i::after {
@@ -1239,5 +1239,12 @@
   .dashboard-theme-scope .hp-loading > i {
     animation: none;
     transition: none;
+  }
+}
+
+/* Short messages stand above the save bar: they used to cover Save. */
+@media (max-width: 1023px) {
+  body:has(.hp-bar) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }

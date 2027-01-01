@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { Loader2, Save, Store } from "lucide-react";
 import {
@@ -128,6 +128,10 @@ export default function BillingSettingsPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Another language must not read the settings again over typed values.
+  const langRef = useRef(lang);
+  langRef.current = lang;
+
   const load = useCallback(async () => {
     setError("");
     try {
@@ -135,9 +139,9 @@ export default function BillingSettingsPage() {
       setSettings(next);
       setDraft(toDraft(next));
     } catch (cause) {
-      setError(billingErrorMessage(cause, lang));
+      setError(billingErrorMessage(cause, langRef.current));
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     void load();

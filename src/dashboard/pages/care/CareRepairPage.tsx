@@ -1,3 +1,4 @@
+import { useDashboardUnsavedChanges } from "@/dashboard/hooks/useDashboardUnsavedChanges";
 import { dashboardLocale } from "@/dashboard/lib/format";
 import { useDashboardRecordLabel } from "@/dashboard/lib/recordLabel";
 import { ExternalLink, KeyRound, Loader2, RefreshCw, SearchX } from "lucide-react";
@@ -638,6 +639,8 @@ function NotesCard({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  // A note that is typed but not added asks before the page is left.
+  useDashboardUnsavedChanges(Boolean(body.trim()));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

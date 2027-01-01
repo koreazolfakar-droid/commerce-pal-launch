@@ -84,6 +84,8 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
     getImageCompressionPreset(),
   );
   const [rows, setRows] = useState<Row[]>([]);
+  const latestRows = useRef(rows);
+  latestRows.current = rows;
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
@@ -319,7 +321,8 @@ export default function GlobalLegacyImageOptimizer({ enabled }: { enabled: boole
     previewRunId.current += 1;
     setAnalyzing(false);
     setOptimizing(true);
-    const next = [...rows];
+    // The analysis went on while the question was open.
+    const next = [...latestRows.current];
     const savedByKey = new Map<string, GlobalLegacyImageAsset>();
 
     for (let index = 0; index < next.length; index += 1) {

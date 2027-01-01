@@ -396,6 +396,17 @@ export function DealsManager({
                       </div>
                     </li>
                   ))}
+                  {discounted.length > limit ? (
+                    <li>
+                      <button
+                        type="button"
+                        className="sc-btn"
+                        onClick={() => setLimit((count) => count + 25)}
+                      >
+                        {label("Show more products", "عرض المزيد")}
+                      </button>
+                    </li>
+                  ) : null}
                 </ul>
               ) : (
                 <p className="hp-none">

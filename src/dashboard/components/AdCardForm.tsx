@@ -1,6 +1,6 @@
 import { ImagePlus, Loader2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import { toast } from "@/dashboard/lib/toast";
+import { localizeMessage, toast } from "@/dashboard/lib/toast";
 
 import { AdCardHeading } from "@/components/AdCardHeading";
 import {
@@ -219,7 +219,7 @@ export default function AdCardForm({
       footer={
         <>
           <span className="st-foot-state">
-            {error ? <span role="alert">{t(error)}</span> : dirty ? t("Unsaved changes") : ""}
+            {error ? <span role="alert">{localizeMessage(error)}</span> : dirty ? t("Unsaved changes") : ""}
           </span>
           <button type="button" className="sc-btn is-tall" onClick={requestClose} disabled={saving}>
             {t("Cancel")}

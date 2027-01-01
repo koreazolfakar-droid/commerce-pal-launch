@@ -68,13 +68,14 @@ export function DashboardMediaPicker({
       setAssets((current) => [asset, ...current]);
       onChange(asset.url);
       setOpen(false);
+      setPendingFile(null);
       toast.success("Image uploaded to the media library.");
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Image upload failed.");
     } finally {
       setUploading(false);
+      // A refused picture stays ready for another try.
       if (fileRef.current) fileRef.current.value = "";
-      setPendingFile(null);
     }
   };
 

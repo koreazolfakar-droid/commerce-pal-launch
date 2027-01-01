@@ -463,6 +463,107 @@ export const messageTranslationsAr: Record<string, string> = {
   "Save failed.": "تعذّر الحفظ.",
   "Upload failed.": "تعذّر الرفع.",
   "Clipboard unavailable": "الحافظة غير متاحة.",
+  "A service package variant no longer exists. Reload and try again.":
+    "في باقة ما بقى موجودة. حدّث الصفحة وجرّب.",
+  "The package image could not be linked. Retry saving the packages.":
+    "صورة الباقة ما انربطت. احفظ الباقات مرة تانية.",
+  "Enter the name or subject of this form first.": "اكتب الاسم أو الموضوع بالأول.",
+  "Source information must be 12,000 characters or fewer.":
+    "معلومات المصدر لازم تكون 12,000 حرف أو أقل.",
+  "The form context is too large. Shorten the supplied information and try again.":
+    "المعلومات طويلة كتير. اختصرها وجرّب مرة تانية.",
+  "Image uploaded to the media library.": "ارتفعت الصورة عالمكتبة.",
+  "Could not remove the background.": "ما قدرنا نشيل الخلفية.",
+  "Could not save the edited image.": "ما قدرنا نحفظ الصورة المعدّلة.",
+  "Turnstile failed to load.": "ما تحمّل فحص الأمان. حدّث الصفحة وجرّب.",
+  "Collection creation failed.": "تعذّر إنشاء المجموعة.",
+  "Unable to load inventory.": "تعذّر تحميل المخزون.",
+  "Order not found.": "الطلب مش موجود.",
+  "The picture could not be opened.": "ما قدرنا نفتح الصورة.",
+  "Only JPG, PNG, WebP or AVIF images up to 20 MB are accepted.":
+    "بس صور JPG أو PNG أو WebP أو AVIF لحد 20 MB.",
+  "Compare-at price cannot be below the variant selling price.":
+    "السعر قبل الخصم ما بيصير يكون أقل من سعر بيع النسخة.",
+  "Only admins can permanently delete published sections.":
+    "حذف الأقسام المنشورة نهائياً للمسؤول فقط.",
+  "Orders export failed.": "تعذّر تصدير الطلبات.",
+  "Unable to load procurement analytics.": "تعذّر تحميل تحليلات المشتريات.",
+  "Moderation failed": "تعذّر تحديث التقييم.",
+  "Feedback unavailable": "التقييمات مش متاحة هلق.",
+  "Receiving record is not loaded.": "سجل الاستلام ما تحمّل بعد.",
+  "Receiving draft is not loaded.": "مسودة الاستلام ما تحمّلت بعد.",
+  "Inbox upgrade unavailable": "علبة الرسائل مش متاحة هلق.",
+  "Homepage changes saved.": "انحفظت تعديلات الصفحة الرئيسية.",
+  "Homepage sections published.": "انتشرت أقسام الصفحة الرئيسية.",
+  "Duplicate homepage section internal ID.": "في قسمين بنفس المعرّف الداخلي.",
+  "Only dashboard admins can permanently delete homepage sections.":
+    "حذف أقسام الصفحة الرئيسية نهائياً للمسؤول فقط.",
+  "The optimized image must be 10 MB or smaller.": "الصورة بعد الضغط لازم تكون 10 MB أو أقل.",
+  "Brand website must be a site path, #anchor, or a valid http(s) URL without embedded credentials.":
+    "رابط موقع العلامة غلط. اكتبه متل https://example.com.",
+  "Import 1–100 brands.": "فيك تستورد من علامة لـ 100 علامة.",
+  "Sign-in security check is temporarily unavailable. Try again shortly.":
+    "فحص أمان الدخول مش متاح هلق. جرّب بعد شوي.",
+  "Passkey verification could not be confirmed.": "ما تأكد مفتاح المرور.",
+  "Passkey verification could not be started. Sign in again and try once more.":
+    "ما بلّش التحقق من مفتاح المرور. سجّل دخولك من جديد وجرّب.",
+  "Passkey verification did not produce a valid proof.": "ما تأكد مفتاح المرور. جرّب مرة تانية.",
+  "Passkey verification did not unlock this dashboard session.":
+    "ما انفتحت الجلسة بمفتاح المرور. جرّب مرة تانية.",
+  "Supabase did not return a complete TOTP enrollment.":
+    "ما اكتمل إعداد تطبيق المصادقة. جرّب مرة تانية.",
+  "MFA verification did not promote this session to AAL2.":
+    "ما اكتمل التحقق بخطوتين. جرّب مرة تانية.",
+  "Dashboard security session is unavailable.": "الجلسة مش متاحة. سجّل دخولك من جديد.",
+  "AAL2 multi-factor verification is required before changing the password.":
+    "لازم التحقق بخطوتين قبل تغيير كلمة السر.",
+  "Secure password update was rejected. Verify MFA and try a different password.":
+    "انرفض تغيير كلمة السر. اعمل التحقق بخطوتين وجرّب كلمة تانية.",
+  "CSV validation returned an invalid result.": "ما اكتمل فحص ملف CSV. جرّب مرة تانية.",
+  "Import returned an invalid result.": "ما وصل تأكيد الاستيراد. حدّث الصفحة وتأكد قبل ما تعيد.",
+  "Converted product image must be 10 MB or smaller.":
+    "صورة المنتج بعد الضغط لازم تكون 10 MB أو أقل.",
+  "Image no longer exists or cannot be edited.": "الصورة ما بقى موجودة أو ما فيك تعدّلها.",
+  "Open this category in Categories to add its specification fields.":
+    "افتح هالتصنيف من صفحة التصنيفات لتضيف خاناته.",
+  "Open this category in Categories to show it in the store.":
+    "افتح هالتصنيف من صفحة التصنيفات لتظهره بالمتجر.",
+  "Converted category image must be 10 MB or smaller.":
+    "صورة التصنيف بعد الضغط لازم تكون 10 MB أو أقل.",
+  "Invalid hero schedule date.": "تاريخ البنر غلط.",
+  "Optimized hero image must be 10MB or smaller.": "صورة البنر بعد الضغط لازم تكون 10 MB أو أقل.",
+  "Only dashboard admins can bulk-optimize media.": "ضغط كل الصور سوا للمسؤول فقط.",
+  "Invalid navigation area.": "مكان الرابط غلط.",
+  "Invalid navigation icon type.": "نوع أيقونة الرابط غلط.",
+  "Staff access is required": "هالصفحة لفريق المتجر بس.",
+  dashboard_staff_required: "هالصفحة لفريق المتجر بس.",
+  "Optimized variant image must be 10 MB or smaller.":
+    "صورة النسخة بعد الضغط لازم تكون 10 MB أو أقل.",
+  "Attachment must belong to a PO or receiving.": "المرفق لازم يكون تابع لأمر شراء أو استلام.",
+  "Only administrators can view the staff directory.": "لائحة الفريق للمسؤول فقط.",
+  "Analytics returned an invalid response. Refresh and try again.":
+    "ما وصلت أرقام التحليلات كاملة. حدّث الصفحة وجرّب.",
+  "Choose valid start and end dates.": "اختار تاريخ بداية وتاريخ نهاية صحيحين.",
+  "The end date cannot be in the future.": "تاريخ النهاية ما بيصير يكون بالمستقبل.",
+  "The end date must be on or after the start date.":
+    "تاريخ النهاية لازم يكون بعد البداية أو بنفس اليوم.",
+  "Choose a date range of up to 366 days.": "اختار فترة لحد 366 يوم.",
+  "Canonical URL must point to a Space Call product.":
+    "الرابط الأساسي لازم يكون لمنتج من Space Call.",
+  "CSV needs a header and at least one data row.":
+    "ملف CSV لازم يكون فيه سطر عناوين وسطر بيانات واحد على الأقل.",
+  "Invalid product condition.": "حالة المنتج غلط.",
+  "Use the condition column for product condition.": "اكتب حالة المنتج بعمود condition.",
+  "Duplicate product or variant. Variants require the same explicit slug and distinct options.":
+    "في منتج أو نسخة مكررة. النسخ لازم يكون إلها نفس الرابط وخيارات مختلفة.",
+  "Duplicate SKU in the file.": "في SKU مكرر بالملف.",
+  "Duplicate barcode in the file.": "في باركود مكرر بالملف.",
+  "Security check is temporarily unavailable. Your password was not changed. Try again shortly.":
+    "فحص الأمان مش متاح هلق، وكلمة السر ما تغيّرت. جرّب بعد شوي.",
+  "Secure password screening is unavailable in this browser.":
+    "هالمتصفح ما بيقدر يفحص أمان كلمة السر.",
+  "Password breach screening timed out. Try again.": "طوّل فحص كلمة السر. جرّب مرة تانية.",
+  "Password breach screening is temporarily unavailable.": "فحص كلمة السر مش متاح هلق.",
   "File cleanup failed and the library entry could not be restored. Refresh and contact support.":
     "تعذّر حذف الملف وما رجعت الصورة عالمكتبة. حدّث الصفحة وتواصل مع الدعم.",
   "File cleanup failed. The library entry was restored; try again.":
@@ -838,10 +939,7 @@ export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
     /^Server verification downgraded the match because variant token "(.+)" is missing from the canonical entity\.$/,
     "خفّضنا المطابقة لأن «$1» مش موجودة بالاسم الرسمي.",
   ],
-  [
-    /^Server verification downgraded the entity match: (.+)$/,
-    "خفّضنا المطابقة بعد التحقق: ⁨$1⁩",
-  ],
+  [/^Server verification downgraded the entity match: (.+)$/, "خفّضنا المطابقة بعد التحقق: ⁨$1⁩"],
   [/ returned no (?:record|row|id|result|valid result)\.$/, NO_RESULT],
   [/^Product save completed without a valid result\.$/, NO_RESULT],
   [/^Open Graph image must be a valid URL\.$/, "رابط صورة المشاركة غلط."],
@@ -856,4 +954,58 @@ export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
   [/^Listing storage folder .+ failed: (.+)$/, "تعذّر فحص ملفات التخزين: ⁨$1⁩"],
   [/^Unable to create a backup for (.+)\.$/, "ما قدرنا ناخد نسخة احتياطية عن ⁨$1⁩."],
   [/^Unsupported (?:legacy|source) format: (.+)\.$/, "صيغة الصورة غير مدعومة: ⁨$1⁩"],
+  [
+    /^(Sign out|Signing out other sessions|Signing out all sessions) failed(?:: .+)?$/,
+    "تعذّر تسجيل الخروج. جرّب مرة تانية.",
+  ],
+  [/^Starting MFA enrollment failed(?:: .+)?$/, "تعذّر إعداد تطبيق المصادقة. جرّب مرة تانية."],
+  [/^Password reset request failed(?:: .+)?$/, "تعذّر إرسال رابط كلمة السر. جرّب مرة تانية."],
+  [
+    /^Password recovery (?:link|session) failed(?:: .+)?$/,
+    "رابط كلمة السر ما اشتغل. اطلب رابط جديد.",
+  ],
+  [/^CSV validation failed(?:: (.+))?$/, "تعذّر فحص ملف CSV. ⁨$1⁩"],
+  [/^Import failed(?:: (.+))?$/, "تعذّر الاستيراد. ⁨$1⁩"],
+  [/^HIBP password screening failed with status \d+\.$/, "فحص كلمة السر مش متاح هلق."],
+  [
+    /^Section ID "(.*)" must use only lowercase letters, numbers, hyphens or underscores\.$/,
+    "معرّف القسم «$1» بيقبل أحرف إنجليزية صغيرة وأرقام و - و _ بس.",
+  ],
+  [/^Homepage section "(.+)" has an invalid internal ID\.$/, "القسم ⁨$1⁩ معرّفه الداخلي غلط."],
+  [/^Duplicate homepage Section ID: (.+)$/, "في قسمين بنفس المعرّف: ⁨$1⁩"],
+  [/^(.+) must be a valid URL\.$/, "⁨$1⁩: الرابط غلط."],
+  [/^(.+) must use http:\/\/ or https:\/\/\.$/, "⁨$1⁩: الرابط لازم يبلّش بـ https://"],
+  [/^(.+) is not a valid email address\.$/, "⁨$1⁩: البريد الإلكتروني غلط."],
+  [
+    /^(.+) must be a non-negative whole number within the stock limit\.$/,
+    "⁨$1⁩: لازم رقم صحيح، صفر أو أكتر.",
+  ],
+  [/^(.+): receiving draft data is missing\.$/, "⁨$1⁩: معلومات الاستلام ناقصة."],
+  [/^Row (\d+): column limit exceeded\.$/, "السطر $1: أعمدة أكتر من المسموح."],
+  [/^Row (\d+): invalid control character\.$/, "السطر $1: في رمز غير مقبول."],
+  [/^Row (\d+): (?:invalid|unterminated) quoted field\.$/, "السطر $1: علامات التنصيص مش مزبوطة."],
+  [/^Import up to (\d+) data rows\.$/, "فيك تستورد لحد $1 سطر."],
+  [/^(.+) must be a JSON object\.$/, "⁨$1⁩: لازم يكون كائن JSON."],
+  [/^Invalid (.+) entries\.$/, "⁨$1⁩: في قيم غلط."],
+  [
+    /^(.+) must be an amount with up to two decimal places\.$/,
+    "⁨$1⁩: لازم مبلغ بخانتين بعد الفاصلة بالأكتر.",
+  ],
+  [/^Found (\d+) image references? across the dashboard\.$/, "لقينا $1 صورة بالداشبورد."],
+  [/^Found (\d+) safe old originals? · (.+) reclaimable\.$/, "فيك تحذف $1 نسخة قديمة وتوفّر ⁨$2⁩."],
+  [/^Deleted (\d+) safe old originals? · reclaimed (.+)\.$/, "انحذفت $1 نسخة قديمة وتوفّر ⁨$2⁩."],
+  [
+    /^(\d+) files? could not be deleted and were left untouched\.$/,
+    "$1 ملف ما انحذف وبقي متل ما هو.",
+  ],
+  [
+    /^Generated (\d+) product card thumbnails? · about (.+) lighter for card requests\.$/,
+    "انعملت $1 صورة مصغّرة، أخف بحوالي ⁨$2⁩.",
+  ],
+  [
+    /^(\d+) thumbnails? could not be generated and the original images remain untouched\.$/,
+    "$1 صورة مصغّرة ما انعملت، والصور الأصلية متل ما هي.",
+  ],
+  [/^(\d+) old image references? optimized\.$/, "انضغطت $1 صورة قديمة."],
+  [/^(\d+) images? need manual review\.$/, "$1 صورة بدها مراجعة منك."],
 ];

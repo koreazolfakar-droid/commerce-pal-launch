@@ -163,6 +163,14 @@ try {
   await page.getByRole("button", { name: "Edit Best sellers" }).click();
   await page.getByRole("heading", { name: "Best sellers", level: 1 }).waitFor();
   assert.ok(new URL(page.url()).searchParams.get("edit"));
+  // "Display order" counts the rows on screen, the promises under the banners too.
+  const place = page.getByLabel("Display order");
+  const stood = Number(await place.inputValue());
+  assert.ok(stood > 3);
+  await place.selectOption("3");
+  assert.equal(await place.inputValue(), "3");
+  await place.selectOption(String(stood));
+  assert.equal(await place.inputValue(), String(stood));
   await page.getByLabel("Products source").selectOption("collection");
   await page.getByLabel("Collection", { exact: true }).selectOption({ label: "Fast charging" });
   await page.getByLabel("Number of products").fill("");

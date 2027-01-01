@@ -359,7 +359,8 @@
   padding: 0;
   border: 0;
   border-inline: 1px solid var(--color-border);
-  border-radius: 0;
+  /* Every other field of the dashboard is rounded by a longer selector. */
+  border-radius: 0 !important;
   outline: none;
   background: transparent;
   box-shadow: none;
@@ -376,7 +377,8 @@
   min-width: 72px;
   flex: none;
   font-weight: 500;
-  text-align: end;
+  /* Amounts read left to right in both languages, so they line up on the right. */
+  text-align: right;
 }
 .dashboard-theme-scope .sc-pos-line-net > s {
   display: block;

@@ -493,7 +493,8 @@ function Editor({
   section,
   update,
   moveTo,
-  total,
+  position,
+  places,
   brands,
   products,
   productsReady,
@@ -509,7 +510,9 @@ function Editor({
   productsLoading: boolean;
   retryProducts: () => void;
   section: HomepageSection;
-  total: number;
+  /** Where the section stands among the rows, and where it may go, counted from 1. */
+  position: number;
+  places: number[];
   update: (patch: Partial<HomepageSection>) => void;
   moveTo: (position: number) => void;
   openBanners: () => void;
@@ -530,6 +533,8 @@ function Editor({
         ...settings,
         source,
         sourceValue: source === "manual" ? manualProductIds.join(",") : "",
+        // An emptied own choice leaves a count of 0, which would show one product.
+        ...(source !== "manual" && !(Number(settings.count ?? 5) >= 1) ? { count: 5 } : {}),
         ...(source === "manual" ? { manualProductIds } : {}),
         ...(typeof settings.collection === "string" ? { collection: "" } : {}),
       },
@@ -917,7 +922,8 @@ function Editor({
               <TextField
                 ltr
                 type={
-                  /^$|^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text("targetDate"))
+                  // A browser's date box shows no date with an offset: that one stays as text.
+                  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?)?$/.test(text("targetDate"))
                     ? "datetime-local"
                     : "text"
                 }
@@ -1012,11 +1018,8 @@ function Editor({
           {section.sectionId === "trust" ? null : (
             <SelectField
               label={t("Display order")}
-              value={String(section.order)}
-              options={Array.from({ length: total }, (_, index) => ({
-                value: String(index + 1),
-                label: String(index + 1),
-              }))}
+              value={String(position)}
+              options={places.map((place) => ({ value: String(place), label: String(place) }))}
               onChange={(value) => moveTo(Number(value))}
             />
           )}
@@ -1691,7 +1694,8 @@ export default function HomepageBuilderPage({
         <Editor
           key={edited.id}
           section={edited}
-          total={rows.length}
+          position={rows.findIndex((row) => row.id === edited.id) + 1}
+          places={rows.flatMap((row, index) => (row.sectionId === "trust" ? [] : [index + 1]))}
           update={(patch) => change(edited.id, patch)}
           moveTo={(position) => moveTo(edited.id, position)}
           brands={brands}

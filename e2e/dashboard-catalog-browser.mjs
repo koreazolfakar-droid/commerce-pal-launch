@@ -389,6 +389,18 @@ try {
   await edit.getByRole("button", { name: "Save Brand" }).click();
   await edit.waitFor({ state: "detached" });
   assert.equal(last("PATCH cms_brands")[1].seo_title, "Apple in Lebanon");
+  // The logo's zoom and place are saved with the brand; a taken name is refused.
+  await quick.getByRole("button", { name: "Edit & SEO", exact: true }).click();
+  await edit.getByLabel(/^Zoom/).fill("1.5");
+  await edit.getByLabel(/^Horizontal position/).fill("-10");
+  await edit.getByLabel("Brand Name").fill("samsung");
+  await edit.getByRole("button", { name: "Save Brand" }).click();
+  await said(page, "A brand with that name already exists.");
+  await edit.getByLabel("Brand Name").fill("Apple");
+  await edit.getByRole("button", { name: "Save Brand" }).click();
+  await edit.waitFor({ state: "detached" });
+  const logo = last("PATCH cms_brands")[1];
+  assert.deepEqual([logo.logo_scale, logo.logo_offset_x, logo.logo_offset_y], [1.5, -10, 0]);
 
   // Import: a wrong file says why; a right one is shown first and comes in hidden.
   await page.getByRole("button", { name: "Import CSV" }).click();
