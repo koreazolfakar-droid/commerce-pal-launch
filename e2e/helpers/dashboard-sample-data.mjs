@@ -1382,6 +1382,82 @@ const feedbackRows = [
 }));
 rpcs.list_product_feedback_admin = (args) =>
   args.p_offset ? [] : feedbackRows.filter((row) => !args.p_state || row.state === args.p_state);
+// Settings: the store's own values, the team, and what happened lately.
+Object.assign(tables, {
+  cms_site_settings: [
+    ["site_name", "Space Call"],
+    ["brand_color", "#2563eb"],
+    ["tagline_en", "Everything for your phone"],
+    ["tagline_ar", "كل شي للتليفون"],
+    ["whatsapp_number", "96170123456"],
+    ["store_phone", "+961 1 234 567"],
+    ["store_email", "hello@space-call.example"],
+    ["support_email", "support@space-call.example"],
+    ["address_line", "شارع الحمرا، بناية النجمة"],
+    ["city", "بيروت"],
+    ["country_code", "LB"],
+    ["instagram_url", "https://instagram.com/spacecall.example"],
+    ["facebook_url", "https://facebook.com/spacecall.example"],
+    ["x_url", ""],
+    ["youtube_url", ""],
+    ["tiktok_url", ""],
+    ["delivery_fee", "2.00"],
+  ].map(([key, value_text]) => ({ key, value_text, value_json: null, is_public: true })),
+  store_catalog_audit_log: [
+    ["update", "product", 0, 0.1],
+    ["insert", "product", 3, 0.6],
+    ["update", "variant", 2, 1.2],
+    ["category_merged", "store_category", null, 3],
+    ["delete", "product", null, 6],
+  ].map(([action, entity_type, product, days], index) => ({
+    id: index + 1,
+    action,
+    entity_type,
+    product_id: product === null ? null : products[product].id,
+    created_at: iso(days),
+  })),
+  cms_audit_log: [
+    ["publish", "hero_slide", 0.3],
+    ["update", "site_setting", 2],
+  ].map(([action, entity_type, days], index) => ({
+    id: uuid(1901 + index),
+    action,
+    entity_type,
+    created_at: iso(days),
+  })),
+});
+tables.dashboard_security_events = [
+  ["login_success", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0 Safari/537.36", 0.1],
+  ["passkey_registered", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1", 3],
+  ["signout_others", "Mozilla/5.0 (Windows NT 10.0; Win64) Chrome/131.0 Safari/537.36", 9],
+].map(([event_type, user_agent, days], index) => ({
+  id: uuid(1950 + index),
+  event_type,
+  user_agent,
+  metadata: {},
+  created_at: iso(days),
+}));
+const passkeys = [
+  ["MacBook Pro", 90, 0.1],
+  ["iPhone 16", 3, null],
+].map(([friendly_name, added, used], index) => ({
+  id: uuid(1970 + index),
+  friendly_name,
+  created_at: iso(added),
+  last_used_at: used === null ? null : iso(used),
+}));
+// Asked for one row (the signed-in person's role) the shared answer stands.
+const staffRows = [
+  ["admin", true, 210],
+  ["editor", true, 96],
+  ["staff", false, 12],
+].map(([role, enrolled, days], index) => ({
+  user_id: uuid(2001 + index),
+  role,
+  mfa_required: true,
+  mfa_enrolled_at: enrolled ? iso(days - 1) : null,
+  created_at: iso(days),
+}));
 const chatRpcs = new Set(["support_inbox_v2", "support_customer_profiles", "read_store_support_thread"]);
 
 // The storefront home page: its sections, banners and ad cards.
@@ -1488,9 +1564,12 @@ export function dashboardSampleData(url, request) {
     return { status: 200, contentType: "image/svg+xml", body: artwork[Number(drawing[1])] ?? "" };
   if (url.pathname === "/api/support-chat" && request.method() === "POST" && request.postDataJSON()?.action === "status")
     return json(chatSecurity);
+  if (url.pathname.endsWith("/auth/v1/passkeys") && request.method() === "GET") return json(passkeys);
   const match = url.pathname.match(/\/rest\/v1\/(rpc\/)?([a-z0-9_]+)$/);
   if (!match) return undefined;
   const [, rpc, name] = match;
+  if (name === "user_roles" && url.searchParams.get("order")?.includes("user_id"))
+    return json(staffRows, staffRows.length);
   if (rpc) {
     const answer = rpcs[name];
     if (!answer) return undefined;

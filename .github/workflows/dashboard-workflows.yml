@@ -92,6 +92,7 @@ jobs:
           node e2e/dashboard-products-browser.mjs
           node e2e/dashboard-homepage-browser.mjs
           node e2e/dashboard-store-content-browser.mjs
+          node e2e/dashboard-settings-browser.mjs
           node e2e/dashboard-purchases-browser.mjs
           node e2e/dashboard-catalog-browser.mjs
           node e2e/dashboard-product-variants-browser.mjs

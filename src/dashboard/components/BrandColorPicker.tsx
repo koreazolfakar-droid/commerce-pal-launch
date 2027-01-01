@@ -1,3 +1,5 @@
+import { Plus } from "lucide-react";
+import type { CSSProperties } from "react";
 import { brandPalette, normalizeBrandColor } from "@/lib/brandColor";
 
 const PRESETS = [
@@ -19,90 +21,97 @@ export function BrandColorPicker({
   arabic: boolean;
 }) {
   const palette = brandPalette(value);
-  const invalid = Boolean(value.trim()) && !normalizeBrandColor(value);
-  const label = arabic ? "لون هوية المتجر" : "Store brand color";
+  const current = normalizeBrandColor(value);
+  const invalid = Boolean(value.trim()) && !current;
+  const own = current && !PRESETS.some(([, , color]) => color === current) ? current : "";
+  const samples = [
+    {
+      name: arabic ? "فاتح" : "Light",
+      tone: "light",
+      color: palette?.light ?? "#2563eb",
+      text: palette?.lightText ?? "#ffffff",
+    },
+    {
+      name: arabic ? "داكن" : "Dark",
+      tone: "dark",
+      color: palette?.dark ?? "#93c5fd",
+      text: palette?.darkText ?? "#000000",
+    },
+  ];
 
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-foreground">
-      <h2 className="text-sm font-semibold">{label}</h2>
-      <p className="text-xs text-muted-foreground">
-        {arabic
-          ? "اختر لون الأزرار والروابط والعناصر النشطة. احفظ الإعدادات لنشره في المتجر."
-          : "Choose the color of buttons, links and active elements. Save settings to publish it."}
-      </p>
-      <div className="flex flex-wrap gap-2">
+    <div role="group" aria-label={arabic ? "لون هوية المتجر" : "Store brand color"}>
+      <div className="sc-set-colors">
         {PRESETS.map(([en, ar, color]) => (
           <button
             key={color}
             type="button"
-            aria-pressed={normalizeBrandColor(value) === color}
+            aria-pressed={current === color}
+            aria-label={arabic ? ar : en}
+            title={arabic ? ar : en}
             onClick={() => onChange(color)}
-            className="flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs aria-pressed:ring-2 aria-pressed:ring-ring"
-          >
-            <span
-              aria-hidden="true"
-              className="size-4 rounded-full border border-border"
-              style={{ backgroundColor: color }}
-            />
-            {arabic ? ar : en}
-          </button>
+            className="sc-set-color"
+            style={{ "--color": color } as CSSProperties}
+          />
         ))}
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-xs">
-          {arabic ? "اختيار لون" : "Pick a color"}
+        <input
+          type="text"
+          dir="ltr"
+          maxLength={7}
+          placeholder="#2563EB"
+          aria-label="HEX"
+          value={value}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? "settings-color-error" : undefined}
+          onChange={(event) => onChange(event.target.value)}
+          className="sc-set-input is-hex"
+        />
+        <label
+          className="sc-set-color is-own"
+          data-chosen={own ? true : undefined}
+          title={arabic ? "اختيار لون" : "Pick a color"}
+          style={own ? ({ "--color": own } as CSSProperties) : undefined}
+        >
+          <Plus aria-hidden="true" />
           <input
             type="color"
-            value={normalizeBrandColor(value) ?? "#2563eb"}
+            aria-label={arabic ? "اختيار لون" : "Pick a color"}
+            value={current ?? "#2563eb"}
             onChange={(event) => onChange(event.target.value)}
-            className="h-11 w-16 cursor-pointer rounded-lg border border-border"
           />
         </label>
-        <label className="grid gap-1 text-xs">
-          HEX
-          <input
-            type="text"
-            dir="ltr"
-            maxLength={7}
-            placeholder="#2563eb"
-            value={value}
-            aria-invalid={invalid}
-            onChange={(event) => onChange(event.target.value)}
-            className="h-11 w-32 rounded-lg border border-border px-3 font-mono"
-          />
-        </label>
-        <button type="button" className="dashboard-button" onClick={() => onChange("")}>
+        <button
+          type="button"
+          className="sc-btn is-ghost"
+          disabled={!value}
+          onClick={() => onChange("")}
+        >
           {arabic ? "استعادة الافتراضي" : "Restore default"}
         </button>
       </div>
-      {invalid && (
-        <p role="alert" className="text-xs text-destructive">
+      {invalid ? (
+        <p id="settings-color-error" role="alert" className="sc-set-help is-bad">
           {arabic ? "أدخل رمز HEX من ست خانات." : "Enter a six-digit HEX color."}
         </p>
-      )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {[
-          { name: arabic ? "فاتح" : "Light", bg: "#f5f5f5", fg: "#171717", color: palette?.light ?? "#2563eb", text: palette?.lightText ?? "#ffffff" },
-          { name: arabic ? "داكن" : "Dark", bg: "#373737", fg: "#ffffff", color: palette?.dark ?? "#93c5fd", text: palette?.darkText ?? "#000000" },
-        ].map((preview) => (
-          <div
-            key={preview.name}
-            className="space-y-3 rounded-lg border border-border p-3"
-            style={{ backgroundColor: preview.bg, color: preview.fg }}
-          >
-            <p className="text-xs font-medium">{preview.name}</p>
-            <span
-              className="inline-block rounded-lg px-3 py-2 text-xs font-semibold"
-              style={{ backgroundColor: preview.color, color: preview.text }}
-            >
-              {arabic ? "أضف إلى السلة" : "Add to cart"}
+      ) : null}
+      <div className="sc-set-samples">
+        {samples.map((sample) => (
+          <div key={sample.tone} className="sc-set-sample" data-tone={sample.tone}>
+            <p>{sample.name}</p>
+            <span className="sc-set-sample-row">
+              <span
+                className="sc-set-sample-button"
+                style={{ backgroundColor: sample.color, color: sample.text }}
+              >
+                {arabic ? "أضف إلى السلة" : "Add to cart"}
+              </span>
+              <span className="sc-set-sample-link" style={{ color: sample.color }}>
+                {arabic ? "عرض المنتجات" : "View products"}
+              </span>
             </span>
-            <p className="text-xs font-semibold" style={{ color: preview.color }}>
-              {arabic ? "عرض المنتجات" : "View products"}
-            </p>
           </div>
         ))}
       </div>
-    </section>
+    </div>
   );
 }

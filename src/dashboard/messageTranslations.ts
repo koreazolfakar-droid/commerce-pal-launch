@@ -379,6 +379,31 @@ export const messageTranslationsAr: Record<string, string> = {
     "انتهت الجلسة بعد 30 دقيقة بدون نشاط.",
   "Passkey authentication is not available for this dashboard yet.":
     "الدخول بمفاتيح المرور غير متاح بعد لهذه اللوحة.",
+  "Brand color must be a six-digit hexadecimal color.": "لون الهوية لازم يكون رمز HEX من ستة أحرف.",
+  "Optimized logo must be 5 MB or smaller.": "حجم الشعار بعد الضغط لازم ما يتخطى 5 MB.",
+  "Dashboard authentication is required.": "لازم تسجّل الدخول للوحة التحكم.",
+  "Dashboard MFA activation is incomplete.": "تفعيل التحقق بخطوتين ما اكتمل.",
+  "Dashboard staff access is required before MFA enrollment.":
+    "لازم يكون إلك صلاحية فريق قبل تفعيل التحقق بخطوتين.",
+  "A verified authenticator factor already exists for this account.":
+    "في تطبيق مصادقة مفعّل لهالحساب.",
+  "Verification service is temporarily unavailable. Try again shortly.":
+    "خدمة التحقق مش متاحة هلق. جرّب بعد شوي.",
+  "Passkey service is temporarily unavailable. Try again shortly.":
+    "خدمة مفاتيح المرور مش متاحة هلق. جرّب بعد شوي.",
+  "Passkey settings could not be updated.": "تعذّر تحديث مفاتيح المرور.",
+  "Passkey sign-in could not be completed.": "تعذّر إكمال الدخول بمفتاح المرور.",
+  "Passkey verification failed. Try again.": "تعذّر التحقق من مفتاح المرور. جرّب من جديد.",
+  "Passkey request was cancelled or timed out.": "انلغى طلب مفتاح المرور أو خلص وقته.",
+  "Passkey authentication is not available on this site origin.":
+    "الدخول بمفاتيح المرور مش متاح على هالعنوان.",
+  "No matching passkey could be verified.": "ما في مفتاح مرور مطابق.",
+  "The passkey request expired. Try again.": "خلص وقت طلب مفتاح المرور. جرّب من جديد.",
+  "This account has reached the maximum number of registered passkeys.":
+    "وصل الحساب لأكبر عدد من مفاتيح المرور.",
+  "This passkey is already registered to the account.": "مفتاح المرور هيدا مسجّل بالحساب من قبل.",
+  "Too many passkey requests. Wait a moment and try again.":
+    "طلبات مفاتيح المرور كتيرة. انطر شوي وجرّب من جديد.",
   "Passkey removed.": "تمت إزالة مفتاح المرور.",
   "Passkey renamed.": "تمت إعادة تسمية مفتاح المرور.",
   "Passkey could not be registered. Try again.": "تعذّر تسجيل مفتاح المرور. جرّب من جديد.",
@@ -648,6 +673,10 @@ export const messagePatternsAr: readonly (readonly [RegExp, string])[] = [
     /^Remove (.+)\? You will no longer be able to use it to sign in\.$/,
     "إزالة ⁨$1⁩؟ لن تقدر تستعمله لتسجيل الدخول بعد ذلك.",
   ],
+  [/^Store email is not a valid email address\.$/, "بريد المتجر مش صحيح."],
+  [/^Support email is not a valid email address\.$/, "بريد الدعم مش صحيح."],
+  [/^(.+) URL must be a valid URL\.$/, "رابط ⁨$1⁩ مش صحيح."],
+  [/^(.+) URL must use http:\/\/ or https:\/\/\.$/, "رابط ⁨$1⁩ لازم يبدأ بـ ⁨https://⁩."],
   [/^Passkey added(?:: (.+?))?\.?$/, "تمت إضافة مفتاح المرور. ⁨$1⁩"],
   [/^Category created\. Image converted to WebP: (.+)\.$/, "تم إنشاء التصنيف. حجم الصورة: ⁨$1⁩."],
   [/^Category saved\. Image converted to WebP: (.+)\.$/, "تم حفظ التصنيف. حجم الصورة: ⁨$1⁩."],
