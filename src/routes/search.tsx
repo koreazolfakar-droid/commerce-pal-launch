@@ -5,6 +5,8 @@ import { CatalogView } from "@/components/CatalogView";
 import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
+import { quickBrandOptions } from "@/lib/quickChoices";
 import { catalogQueryOptions, storefrontSearchQueryOptions } from "@/lib/queries";
 import { absoluteUrl, canonicalLink } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
@@ -53,6 +55,7 @@ function SearchPage() {
   const { language } = useLanguage();
   const ar = language === "ar";
   const { data: catalog } = useSuspenseQuery(catalogQueryOptions());
+  const { data: cms } = useQuery(cmsQueryOptions());
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { data: nativeSearch } = useQuery(storefrontSearchQueryOptions(filters.q ?? ""));
@@ -71,13 +74,12 @@ function SearchPage() {
               ? "البحث عن المنتجات"
               : "Search products"
         }
-        description={
-          ar
-            ? `${products.length} منتج مطابق من متجر Space Call.`
-            : `${products.length} matching product${products.length === 1 ? "" : "s"} from Space Call.`
-        }
         products={products}
-        total={catalog.products.length}
+        total={sourceProducts.length}
+        quickRow={{
+          kind: "brand",
+          options: quickBrandOptions(sourceProducts, catalog, cms?.brands ?? []),
+        }}
         filters={filters}
         facets={{ categories: catalog.categories, brands: catalog.brands }}
         priceMin={catalog.priceMin}
@@ -86,7 +88,8 @@ function SearchPage() {
         onChange={(patch: Partial<ProductFilters>) =>
           navigate({ search: (prev: ProductFilters) => ({ ...prev, ...patch }) })
         }
-        onReset={() => navigate({ search: {} })}
+        // Clearing the filters keeps what the shopper searched for.
+        onReset={() => navigate({ search: (prev: ProductFilters) => ({ q: prev.q }) })}
       />
     </StoreLayout>
   );

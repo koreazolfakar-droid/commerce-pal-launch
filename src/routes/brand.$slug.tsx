@@ -1,17 +1,23 @@
 import { CatalogPending } from "@/components/CatalogPending";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { CatalogView } from "@/components/CatalogView";
+import { BrandDiscovery } from "@/components/BrandDiscovery";
+import { BrandLogo } from "@/components/BrandLogo";
+import { CatalogView, SMALL_CATALOG_SIZE } from "@/components/CatalogView";
 import { categoryLabel, useLanguage } from "@/lib/i18n";
 import { CatalogLoadError } from "@/components/CatalogLoadError";
 import { StoreLayout } from "@/components/StoreLayout";
 import { publicSupabase } from "@/integrations/supabase/publicClient";
+import { brandCountLabel } from "@/lib/brandDirectory";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
+import { quickBrandOptions, quickCategoryOptions } from "@/lib/quickChoices";
 import { sectionCatalog, sectionNavigation } from "@/lib/sectionCatalog";
 import { breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd, socialMeta } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
-import { buildCatalogIndex, type CatalogIndex } from "@/lib/taxonomy";
+import { buildCatalogIndex } from "@/lib/taxonomy";
 import type { StoreProduct } from "@/lib/storeTypes";
 
 export const Route = createFileRoute("/brand/$slug")({
@@ -56,6 +62,9 @@ export const Route = createFileRoute("/brand/$slug")({
       // Catalog facets contain React icon components. Only plain product data
       // may cross the loader serialization boundary; rebuild facets in the page.
       products: indexedProducts,
+      categoryNames: quickCategoryOptions(buildCatalogIndex(indexedProducts)).map(
+        (category) => category.label,
+      ),
     };
   },
   head: ({ params, loaderData }) => {
@@ -72,7 +81,8 @@ export const Route = createFileRoute("/brand/$slug")({
     const description =
       loaderData.seoDescription ||
       loaderData.description ||
-      `Shop ${label} phones, tablets, wearables, audio and accessories in Lebanon at ${STORE_NAME}, with live stock and direct Space Call checkout.`;
+      // Name only what the brand really has in the store.
+      `Shop ${[label, ...(loaderData.categoryNames.length ? [`(${loaderData.categoryNames.slice(0, 4).join(", ")})`] : [])].join(" ")} in Lebanon at ${STORE_NAME}, with live stock and direct Space Call checkout.`;
     const path = `/brand/${params.slug}`;
     return {
       meta: [
@@ -105,70 +115,66 @@ function BrandPage() {
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
+  const { data: cms } = useQuery(cmsQueryOptions());
+
   const inBrand = catalog.products.filter(
     (product: StoreProduct) => catalog.brandOf.get(product.node.handle)?.slug === slug,
   );
   const products = applyFilters(inBrand, catalog, filters);
-
-  const categories = catalog.categories.filter((category: CatalogIndex["categories"][number]) =>
-    inBrand.some((product: StoreProduct) =>
-      (catalog.categoryOf.get(product.node.handle) ?? []).includes(category.slug),
-    ),
+  const categories = quickCategoryOptions(catalog);
+  const categoryNames = categories.map((category) => categoryLabel(category, language));
+  const small = inBrand.length <= SMALL_CATALOG_SIZE;
+  const logo = quickBrandOptions(inBrand, catalog, cms?.brands ?? []).find(
+    (brand) => brand.slug === slug,
   );
-
-  const header = (
-    <div className="mb-6 space-y-4">
-      <div className="rounded-2xl border bg-card p-4 sm:p-5">
-        <h2 className="text-base font-extrabold tracking-tight sm:text-lg">
-          {language === "ar"
-            ? `تسوّق منتجات ${brandLabel} في لبنان`
-            : `Shop ${brandLabel} in Lebanon`}
-        </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-          {language === "ar"
-            ? `تصفح منتجات ${brandLabel} المتوفرة لدى Space Call، بما في ذلك الهواتف والأجهزة والإكسسوارات، مع مخزون مباشر وأسعار واضحة وإتمام طلب آمن.`
-            : `Browse ${brandLabel} products available at Space Call, including phones, devices and accessories, with live availability, clear pricing and secure checkout.`}
-        </p>
-      </div>
-      {categories.length ? (
-        <div className="flex flex-wrap gap-2" aria-label="Brand categories">
-          {categories.map((category: CatalogIndex["categories"][number]) => (
-            <button
-              key={category.slug}
-              type="button"
-              onClick={() =>
-                navigate({
-                  search: (prev: ProductFilters) => ({ ...prev, category: [category.slug] }),
-                })
-              }
-              aria-pressed={filters.category?.includes(category.slug) ?? false}
-              className="min-h-10 rounded-full border bg-surface px-4 py-2 text-xs font-semibold text-foreground hover:border-primary aria-pressed:border-primary aria-pressed:bg-accent"
-            >
-              {categoryLabel(category, language)}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
+  const count = brandCountLabel(inBrand.length, language);
 
   return (
     <StoreLayout>
       <CatalogView
         title={language === "ar" ? `منتجات ${brandLabel}` : `${brandLabel} products`}
-        description={
-          language === "ar"
-            ? `${inBrand.length} منتج متوفّر من ${brandLabel}.`
-            : `${inBrand.length} product${inBrand.length === 1 ? "" : "s"} from ${brandLabel} available in the catalogue.`
+        description={small ? [count, ...categoryNames].join(" · ") : count}
+        titleLogo={
+          <span className="grid h-14 min-w-14 shrink-0 place-items-center overflow-hidden rounded-xl border bg-white px-2">
+            <BrandLogo
+              slug={slug}
+              label={brandLabel}
+              size={30}
+              wordmark
+              logoScale={logo?.logoScale}
+              logoOffsetX={logo?.logoOffsetX}
+              logoOffsetY={logo?.logoOffsetY}
+              {...(logo?.image ? { imageUrl: logo.image } : {})}
+            />
+          </span>
         }
         products={products}
         total={inBrand.length}
+        quickRow={{ kind: "category", options: categories }}
         filters={filters}
         facets={{ categories }}
         priceMin={catalog.priceMin}
         priceMax={catalog.priceMax}
         currency={catalog.currency}
-        header={header}
+        header={
+          <div className="space-y-8">
+            {small && categories[0] ? (
+              <BrandDiscovery brandSlug={slug} category={categories[0]} />
+            ) : null}
+            <div>
+              <h2 className="text-base font-bold tracking-tight">
+                {language === "ar"
+                  ? `تسوّق منتجات ${brandLabel} في لبنان`
+                  : `Shop ${brandLabel} in Lebanon`}
+              </h2>
+              <p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground">
+                {language === "ar"
+                  ? `منتجات ${brandLabel} لدى Space Call: ${categoryNames.join("، ")}. مخزون مباشر وأسعار واضحة وإتمام طلب آمن.`
+                  : `${brandLabel} at Space Call: ${categoryNames.join(", ")}. Live availability, clear pricing and secure checkout.`}
+              </p>
+            </div>
+          </div>
+        }
         onChange={(patch: Partial<ProductFilters>) =>
           navigate({ search: (prev: ProductFilters) => ({ ...prev, ...patch }) })
         }

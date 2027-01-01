@@ -8,8 +8,8 @@ import { navigationCatalogQueryOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 /**
- * Mobile category tabs shown while browsing the catalog (category, brand,
- * search, collection and used-phone pages).
+ * Mobile category tabs shown while browsing the catalog (category, search,
+ * collection and used-phone pages).
  *
  * This is intentionally a separate lazy chunk. The homepage does not render the
  * category rail, so it should not pay the parse/evaluation cost of the catalog,

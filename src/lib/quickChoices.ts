@@ -1,7 +1,11 @@
 import { applyCmsBrands, buildStoreBrands, type StoreBrand } from "@/lib/brandDirectory";
 import type { CmsBrand } from "@/lib/cms";
 import type { StoreProduct } from "@/lib/storeTypes";
-import type { CatalogIndex } from "@/lib/taxonomy";
+import type { CatalogFacet, CatalogIndex } from "@/lib/taxonomy";
+
+/** What the one-row picker of a product list offers: brands, or categories. */
+export type QuickRow =
+  { kind: "brand"; options: StoreBrand[] } | { kind: "category"; options: CatalogFacet[] };
 
 /**
  * Brands a shopper can pick inside one section, best stocked first. Counts come
@@ -28,8 +32,16 @@ export function quickBrandOptions(
     .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
 }
 
-/** One tap shows one brand; tapping a chosen brand lets go of it. */
-export function nextQuickBrand(selected: string[] | undefined, slug: string): string[] | undefined {
+/** Categories of a brand or of the whole store, most products first. */
+export function quickCategoryOptions(index: CatalogIndex): CatalogFacet[] {
+  return [...index.categories].sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+}
+
+/** One tap shows one choice; tapping a chosen one lets go of it. */
+export function nextQuickChoice(
+  selected: string[] | undefined,
+  slug: string,
+): string[] | undefined {
   if (!selected?.includes(slug)) return [slug];
   const rest = selected.filter((item) => item !== slug);
   return rest.length ? rest : undefined;

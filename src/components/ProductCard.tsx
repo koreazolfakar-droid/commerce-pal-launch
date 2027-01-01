@@ -1,4 +1,5 @@
 import {
+  discountBadge,
   discountPercent,
   formatPrice,
   productCompareAt,
@@ -48,6 +49,7 @@ export const ProductCard = memo(function ProductCard({
   const price = selectedVariant?.price ?? node.priceRange.minVariantPrice;
   const compareAt = productCompareAt(product);
   const discount = discountPercent(price.amount, compareAt);
+  const savingBadge = discountBadge(discount);
   const summary = variantSummary(selectedVariant?.selectedOptions);
   const inStock = selectedVariant?.availableForSale ?? node.availableForSale ?? true;
   const brand = resolveBrand(product);
@@ -128,9 +130,9 @@ export const ProductCard = memo(function ProductCard({
               {badge}
             </span>
           )}
-          {discount !== null && (
+          {savingBadge !== null && (
             <span className="rounded-full bg-destructive px-2.5 py-1 text-[10px] font-bold text-destructive-foreground">
-              -{discount}%
+              -{savingBadge}%
             </span>
           )}
         </div>

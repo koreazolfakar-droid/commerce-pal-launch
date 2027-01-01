@@ -49,12 +49,11 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   // Order history and the account are about the customer, not the catalog.
   const onCustomerPage = onOrdersPage || pathname === "/account";
   const onProductPage = pathname.startsWith("/product/");
-  // Category tabs only help while browsing the catalog; /shop has its own filters
-  // and /categories already lists every category.
+  // Category tabs only help while browsing the catalog; /shop and brand pages list
+  // their own categories, and /categories already lists every category.
   const onBrowsePage =
     pathname.startsWith("/category/") ||
     pathname === "/brands" ||
-    pathname.startsWith("/brand/") ||
     pathname === "/search" ||
     pathname.startsWith("/collections") ||
     pathname === "/used-phones";

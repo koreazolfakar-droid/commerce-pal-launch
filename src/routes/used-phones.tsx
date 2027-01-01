@@ -7,7 +7,9 @@ import { useLanguage } from "@/lib/i18n";
 import { usedPhoneProducts } from "@/lib/usedPhones";
 import { applyFilters, parseProductSearch, type ProductFilters } from "@/lib/filters";
 import { catalogQueryOptions, collectionsQueryOptions } from "@/lib/queries";
-import { displayCollections } from "@/lib/taxonomy";
+import { useDisplayCollections } from "@/hooks/useDisplayCollections";
+import { cmsQueryOptions } from "@/lib/cmsQuery";
+import { quickBrandOptions } from "@/lib/quickChoices";
 import { cdnImage } from "@/lib/image";
 import { absoluteUrl, breadcrumbJsonLd, canonicalLink, itemListJsonLd, jsonLd } from "@/lib/seo";
 import { STORE_NAME } from "@/lib/storeConfig";
@@ -41,7 +43,8 @@ export const Route = createFileRoute("/used-phones")({
 
 function UsedPhonesPage() {
   const { data: catalog } = useSuspenseQuery(catalogQueryOptions());
-  const { data: collections } = useQuery(collectionsQueryOptions());
+  const collections = useDisplayCollections();
+  const { data: cms } = useQuery(cmsQueryOptions());
   const filters = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { t, language } = useLanguage();
@@ -53,11 +56,12 @@ function UsedPhonesPage() {
     <StoreLayout>
       <CatalogView
         title={t("usedPhonesTitle")}
-        description={`${used.length} ${used.length === 1 ? t("product") : t("products")} • ${t("usedPhonesDescription")}`}
+        description={t("usedPhonesDescription")}
         products={products}
         total={used.length}
+        quickRow={{ kind: "brand", options: quickBrandOptions(used, catalog, cms?.brands ?? []) }}
         filters={filters}
-        facets={{ brands: catalog.brands, collections: displayCollections(collections ?? []) }}
+        facets={{ brands: catalog.brands, collections }}
         priceMin={catalog.priceMin}
         priceMax={catalog.priceMax}
         currency={catalog.currency}
@@ -69,7 +73,7 @@ function UsedPhonesPage() {
           <section className="mb-6 overflow-hidden rounded-[1.75rem] border bg-hero text-hero-foreground shadow-card">
             <div className="grid items-center gap-5 px-5 py-6 sm:px-7 sm:py-8 lg:grid-cols-[1fr_auto] lg:px-9">
               <div className={language === "ar" ? "text-right" : "text-start"}>
-                <span className="inline-flex rounded-full border border-hero-border bg-white/5 px-3 py-1 text-[11px] font-bold tracking-wide text-primary">
+                <span className="inline-flex rounded-full border border-hero-border bg-white/5 px-3 py-1 text-[11px] font-bold tracking-wide text-hero-foreground">
                   {t("usedPhonesBadge")}
                 </span>
                 <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">

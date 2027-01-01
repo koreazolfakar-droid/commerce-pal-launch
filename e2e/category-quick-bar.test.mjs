@@ -14,7 +14,9 @@ const server = await createServer({
 });
 test.after(() => server.close());
 
-const { nextQuickBrand, quickBrandOptions } = await server.ssrLoadModule("/src/lib/quickBrands.ts");
+const { nextQuickChoice, quickBrandOptions, quickCategoryOptions } = await server.ssrLoadModule(
+  "/src/lib/quickChoices.ts",
+);
 const { buildCatalogIndex } = await server.ssrLoadModule("/src/lib/taxonomy.ts");
 const { CatalogQuickBar } = await server.ssrLoadModule("/src/components/CatalogQuickBar.tsx");
 const { CatalogView } = await server.ssrLoadModule("/src/components/CatalogView.tsx");
@@ -55,25 +57,25 @@ test("a dashboard brand with nothing in the section is not offered", () => {
 });
 
 test("a tap shows one brand, a tap on another switches, a second tap clears", () => {
-  assert.deepEqual(nextQuickBrand(undefined, "apple"), ["apple"]);
-  assert.deepEqual(nextQuickBrand(["apple"], "samsung"), ["samsung"]);
-  assert.equal(nextQuickBrand(["apple"], "apple"), undefined);
+  assert.deepEqual(nextQuickChoice(undefined, "apple"), ["apple"]);
+  assert.deepEqual(nextQuickChoice(["apple"], "samsung"), ["samsung"]);
+  assert.equal(nextQuickChoice(["apple"], "apple"), undefined);
 });
 
 test("a tap on one of several brands picked in the filter panel removes only that one", () => {
-  assert.deepEqual(nextQuickBrand(["apple", "samsung"], "apple"), ["samsung"]);
+  assert.deepEqual(nextQuickChoice(["apple", "samsung"], "apple"), ["samsung"]);
 });
 
 const render = (patch = {}) =>
   renderToStaticMarkup(
     h(CatalogQuickBar, {
-      brands: quickBrandOptions(phones, index, []),
+      row: { kind: "brand", options: quickBrandOptions(phones, index, []) },
       total: phones.length,
       selected: undefined,
       sort: undefined,
       viewMode: "grid",
       filterTrigger: h("button", { type: "button" }, "filter"),
-      onBrandChange() {},
+      onChoiceChange() {},
       onSortChange() {},
       onViewModeChange() {},
       ...patch,
@@ -96,7 +98,10 @@ test("the chosen brand is the pressed one", () => {
 });
 
 test("a section with one brand shows its product count instead of a lone All", () => {
-  const html = render({ brands: quickBrandOptions(phones, index, []).slice(0, 1), total: 2 });
+  const html = render({
+    row: { kind: "brand", options: quickBrandOptions(phones, index, []).slice(0, 1) },
+    total: 2,
+  });
   assert.deepEqual(pressed(html), []);
   assert.ok(!html.includes('aria-label="All'));
   assert.ok(html.includes("2 products"));
@@ -120,7 +125,7 @@ const renderView = (filters, patch = {}) =>
       currency: "USD",
       onChange() {},
       onReset() {},
-      quickBrands: quickBrandOptions(phones, index, []),
+      quickRow: { kind: "brand", options: quickBrandOptions(phones, index, []) },
       ...patch,
     }),
   );
@@ -138,14 +143,53 @@ test("a brand in the link that the section does not have stays removable", () =>
   assert.doesNotMatch(activeFilters(renderView({ brand: ["sony"] })), /(^| )hidden( |$)/);
 });
 
-test("pages without section brands keep the category chips and the toolbar", () => {
-  const html = renderView({}, { quickBrands: undefined });
-  assert.ok(!html.includes("catalog-quick-bar"));
-  assert.match(html, /aria-pressed="true"[^>]*>All</);
+test("a brand page offers its categories, most products first", () => {
+  const options = quickCategoryOptions(buildCatalogIndex(products));
+  const counts = options.map(({ count }) => count);
+  assert.equal(options[0].count, Math.max(...counts));
+  assert.deepEqual(
+    counts,
+    [...counts].sort((a, b) => b - a),
+  );
+
+  const phonesOption = options.find(({ slug }) => slug === "smartphones");
+  const html = renderView(
+    { category: [phonesOption.slug] },
+    { quickRow: { kind: "category", options }, facets: { categories: options }, total: 9 },
+  );
+  assert.ok(html.includes('aria-label="All, 9 products"'));
+  assert.deepEqual(
+    pressed(html).filter((label) => label?.includes("product")),
+    [`${phonesOption.label}, ${phonesOption.count} products`],
+  );
+  // Marked in the row already, so phones do not repeat it below.
+  assert.match(activeFilters(html), /(^| )hidden( |$)/);
+});
+
+const controls = (html) => ({
+  bar: html.includes("catalog-quick-bar"),
+  sidebar: html.includes("<aside"),
+  sort: html.includes("<select"),
+});
+
+test("a page with four products or fewer shows its count instead of controls", () => {
+  const html = renderView({}, { total: 4 });
+  assert.deepEqual(controls(html), { bar: false, sidebar: false, sort: false });
+  assert.ok(html.includes("4 products"));
+  assert.deepEqual(controls(renderView({}, { total: 5 })), {
+    bar: true,
+    sidebar: true,
+    sort: true,
+  });
+});
+
+test("a small page opened with a filter keeps the controls that clear it", () => {
+  const html = renderView({ min: 9000 }, { total: 2 });
+  assert.deepEqual(controls(html), { bar: true, sidebar: true, sort: true });
 });
 
 test("an empty section shows no controls", () => {
-  const html = renderView({}, { quickBrands: [], total: 0 });
+  const html = renderView({}, { quickRow: { kind: "brand", options: [] }, total: 0 });
   assert.ok(!html.includes("catalog-quick-bar"));
   assert.doesNotMatch(html, /aria-pressed="true"[^>]*>All</);
 });

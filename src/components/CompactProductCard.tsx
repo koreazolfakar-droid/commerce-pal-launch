@@ -1,4 +1,5 @@
 import {
+  discountBadge,
   discountPercent,
   formatPrice,
   productCompareAt,
@@ -60,6 +61,7 @@ export const CompactProductCard = memo(function CompactProductCard({
   const price = variant?.price ?? node.priceRange.minVariantPrice;
   const compareAt = productCompareAt(product);
   const discount = discountPercent(price.amount, compareAt);
+  const badge = discountBadge(discount);
   // Colour names follow the shopper's language; "Default" placeholders never show.
   const cardOptions = productCardOptions(variant?.selectedOptions, language);
   const summary = productCardSummary(cardOptions);
@@ -215,14 +217,14 @@ export const CompactProductCard = memo(function CompactProductCard({
             </div>
           )}
 
-          {discount !== null && (
+          {badge !== null && (
             <span
               className={cn(
                 "absolute rounded-md bg-destructive px-1.5 py-0.5 text-[8px] font-bold text-destructive-foreground",
                 recommendation ? "start-2 top-2 text-[11px]" : "start-0 top-0",
               )}
             >
-              <bdi>-{discount}%</bdi>
+              <bdi>-{badge}%</bdi>
             </span>
           )}
           <QuickViewButton product={product} />
@@ -384,8 +386,8 @@ export const CompactProductCard = memo(function CompactProductCard({
     // One corner label, and only from data the product carries: a real saving first, then "new".
     const cornerBadge = !inStock
       ? null
-      : discount !== null
-        ? { kind: "discount", text: `-${discount}%` }
+      : badge !== null
+        ? { kind: "discount", text: `-${badge}%` }
         : isNewProduct(node.createdAt)
           ? { kind: "new", text: arabic ? "جديد" : "New" }
           : null;
@@ -611,9 +613,9 @@ export const CompactProductCard = memo(function CompactProductCard({
             </div>
           </>
         )}
-        {discount !== null && (
+        {badge !== null && (
           <span className="absolute start-2.5 top-2.5 z-20 rounded-full bg-destructive px-2 py-0.5 text-[9px] font-bold tracking-wide text-destructive-foreground">
-            -{discount}%
+            -{badge}%
           </span>
         )}
 

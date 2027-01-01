@@ -12,10 +12,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ProductViewMode } from "@/hooks/useProductViewMode";
-import { brandCountLabel, type StoreBrand } from "@/lib/brandDirectory";
+import { brandCountLabel } from "@/lib/brandDirectory";
 import { SORT_LABEL_KEYS, SORT_OPTIONS, type SortValue } from "@/lib/filters";
-import { useLanguage } from "@/lib/i18n";
-import { nextQuickBrand } from "@/lib/quickBrands";
+import { categoryLabel, useLanguage } from "@/lib/i18n";
+import { nextQuickChoice, type QuickRow } from "@/lib/quickChoices";
 import { cn } from "@/lib/utils";
 
 /** Round 44px button shared by the filter and sort actions of the bar. */
@@ -26,32 +26,38 @@ const pillClass =
   "press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border bg-card text-[13px] font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 /**
- * Phone and tablet controls of a section page in one row: filters, order, and
- * the brands of the section. From `lg` the sidebar and toolbar take over.
+ * Phone and tablet controls of a product list in one row: filters, order, and
+ * its brands or categories. From `lg` the sidebar and toolbar take over.
  */
 export function CatalogQuickBar({
-  brands,
+  row,
   total,
   selected,
   sort = "featured",
   viewMode,
   filterTrigger,
-  onBrandChange,
+  onChoiceChange,
   onSortChange,
   onViewModeChange,
 }: {
-  brands: StoreBrand[];
+  row: QuickRow;
   total: number;
   selected: string[] | undefined;
   sort?: SortValue | undefined;
   viewMode: ProductViewMode;
   filterTrigger: ReactNode;
-  onBrandChange: (brand: string[] | undefined) => void;
+  onChoiceChange: (choice: string[] | undefined) => void;
   onSortChange: (sort: SortValue) => void;
   onViewModeChange: (mode: ProductViewMode) => void;
 }) {
   const { t, language, direction } = useLanguage();
   const totalLabel = brandCountLabel(total, language);
+  const choiceProps = ({ slug, count }: { slug: string; count: number }, label: string) => ({
+    type: "button" as const,
+    onClick: () => onChoiceChange(nextQuickChoice(selected, slug)),
+    "aria-pressed": selected?.includes(slug) ?? false,
+    "aria-label": `${label}, ${brandCountLabel(count, language)}`,
+  });
 
   return (
     <div data-testid="catalog-quick-bar" className="mb-4 flex items-center gap-2 lg:hidden">
@@ -99,15 +105,15 @@ export function CatalogQuickBar({
 
       <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
 
-      {brands.length > 1 ? (
+      {row.options.length > 1 ? (
         <div
           role="group"
-          aria-label={t("brands")}
+          aria-label={t(row.kind === "brand" ? "brands" : "allCategories")}
           className="scroll-rail -me-3 flex flex-1 items-center gap-2 pe-3 min-[390px]:-me-4 min-[390px]:pe-4 sm:me-0 sm:pe-0"
         >
           <button
             type="button"
-            onClick={() => onBrandChange(undefined)}
+            onClick={() => onChoiceChange(undefined)}
             aria-pressed={!selected?.length}
             aria-label={`${t("all")}, ${totalLabel}`}
             className={cn(pillClass, "px-4")}
@@ -115,32 +121,43 @@ export function CatalogQuickBar({
             {t("all")}
             <span className="font-medium tabular-nums opacity-70">{total}</span>
           </button>
-          {brands.map((brand) => (
-            <button
-              key={brand.slug}
-              type="button"
-              onClick={() => onBrandChange(nextQuickBrand(selected, brand.slug))}
-              aria-pressed={selected?.includes(brand.slug) ?? false}
-              aria-label={`${brand.label}, ${brandCountLabel(brand.count, language)}`}
-              className={cn(pillClass, "ps-1.5 pe-3.5")}
-            >
-              {/* Logos are drawn for white, so their plate stays white on a dark or chosen pill. */}
-              <span className="grid h-8 place-items-center overflow-hidden rounded-full bg-white px-2.5">
-                <BrandLogo
-                  slug={brand.slug}
-                  label={brand.label}
-                  size={22}
-                  wordmark
-                  logoScale={brand.logoScale}
-                  logoOffsetX={brand.logoOffsetX}
-                  logoOffsetY={brand.logoOffsetY}
-                  className="!rounded-none [&>span]:!text-[11px]"
-                  {...(brand.image ? { imageUrl: brand.image } : {})}
-                />
-              </span>
-              <span className="font-medium tabular-nums opacity-70">{brand.count}</span>
-            </button>
-          ))}
+          {row.kind === "brand"
+            ? row.options.map((brand) => (
+                <button
+                  key={brand.slug}
+                  {...choiceProps(brand, brand.label)}
+                  className={cn(pillClass, "ps-1.5 pe-3.5")}
+                >
+                  {/* Logos are drawn for white, so their plate stays white on a dark or chosen pill. */}
+                  <span className="grid h-8 place-items-center overflow-hidden rounded-full bg-white px-2.5">
+                    <BrandLogo
+                      slug={brand.slug}
+                      label={brand.label}
+                      size={22}
+                      wordmark
+                      logoScale={brand.logoScale}
+                      logoOffsetX={brand.logoOffsetX}
+                      logoOffsetY={brand.logoOffsetY}
+                      className="!rounded-none [&>span]:!text-[11px]"
+                      {...(brand.image ? { imageUrl: brand.image } : {})}
+                    />
+                  </span>
+                  <span className="font-medium tabular-nums opacity-70">{brand.count}</span>
+                </button>
+              ))
+            : row.options.map((category) => {
+                const label = categoryLabel(category, language);
+                return (
+                  <button
+                    key={category.slug}
+                    {...choiceProps(category, label)}
+                    className={cn(pillClass, "px-4")}
+                  >
+                    {label}
+                    <span className="font-medium tabular-nums opacity-70">{category.count}</span>
+                  </button>
+                );
+              })}
         </div>
       ) : (
         // A single choice is no choice: say how many products there are instead.
