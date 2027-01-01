@@ -50,7 +50,7 @@ try {
     await page.setViewportSize({ width: view.width, height: view.height });
     await page.addInitScript(({ lang, theme }) => {
       localStorage.setItem("spacecall-language", lang);
-      localStorage.setItem("space-cell:theme", theme);
+      localStorage.setItem("spacecall-dashboard-theme", theme);
     }, view);
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));

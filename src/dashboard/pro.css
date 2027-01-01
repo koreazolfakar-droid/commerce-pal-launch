@@ -89,7 +89,7 @@ html:not(.dark) .dashboard-theme-scope {
   --ds-ink-hover: #ffffff;
   --ds-line-soft: #1d1f24;
   --ds-hover: #17191d;
-  --ds-faint: #737985;
+  --ds-faint: #7b818d;
 }
 
 /* Every older token family on the dashboard reads from the roles above, so
