@@ -523,6 +523,10 @@ html:not(.dark) .dashboard-theme-scope {
     overflow-y: auto;
     scrollbar-width: thin;
   }
+  /* A dialog opened from the sticky panel dims the menu too, like any other. */
+  .dashboard-theme-scope .sc-side:has(.sc-dialog-back) {
+    z-index: 110;
+  }
 }
 .dashboard-theme-scope .sc-table-box {
   overflow: hidden;
