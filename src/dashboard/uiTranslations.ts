@@ -572,7 +572,6 @@ export const dashboardUiArabic: Record<string, string> = {
   Disabled: "معطّل",
   All: "الكل",
   "All products": "كل المنتجات",
-  "Categories & brands": "التصنيفات والعلامات",
   "Sales & analytics": "المبيعات والتحليلات",
   "Purchase orders & receiving": "أوامر الشراء والاستلام",
   "Homepage & banners": "الصفحة الرئيسية والبنرات",
